@@ -587,6 +587,15 @@ window.unknownKkutus = [
         tags: []
     },
     {
+        name: '연끄투',
+        url: '#',
+        startYear: null,
+        endYear: null,
+        operator: 'yeon',
+        description: 'yeon님이 여신 서버예요. 정식으로 도메인을 등록하지 않고 그때그때 임시 도메인을 주는 식으로, 가끔만 열려요.',
+        tags: []
+    },
+    {
         name: '원투',
         url: '#',
         startYear: null,

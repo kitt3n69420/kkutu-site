@@ -29,6 +29,18 @@ window.events = {
             startDate: '2026-06-28',
             endDate:   '2026-07-19',
             link: 'https://cafe.naver.com/f-e/cafes/30131388/articles/3592?boardtype=L&menuid=9&referrerAllArticles=false'
+        },
+        {
+            title: '모레미의 편지 배달 작전!',
+            startDate: '2026-12-08',
+            endDate:   '2027-01-01',
+            link: 'https://cafe.naver.com/f-e/cafes/30131388/articles/3978'
+        },
+        {
+            title: '끄투리오 학예회 시상식',
+            startDate: '2026-12-08',
+            endDate:   '2026-12-22',
+            link: 'https://cafe.naver.com/f-e/cafes/30131388/articles/3979'
         }
     ],
     'kkutun': [
@@ -55,6 +67,18 @@ window.events = {
             startDate: '2026-11-14',
             endDate:   '2026-12-15',
             link: 'https://kkutu-n.xyz/event/events_1st.html'
+        },
+        {
+            title: '우리의 트리를 꾸며줘!',
+            startDate: '2026-12-16',
+            endDate:   '2027-01-15',
+            link: 'https://kkutu-n.xyz/event/events_26xmas.html'
+        },
+        {
+            title: '맛있는 겨울 간식',
+            startDate: '2027-01-16',
+            endDate:   '2027-02-15',
+            link: 'https://kkutu-n.xyz/event/events_27winter.html'
         }
     ],
 };
