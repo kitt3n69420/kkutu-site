@@ -757,15 +757,20 @@ const serversData = [
             },
             /*
             {
-                id: 'kkutus_watts011',
-                name: '끄투어스',
-                tags: [],
-                url: '#',
+                id: 'kkutun_watts011',
+                name: '끄투엔',
+                tags: [
+                    '24시간',
+                    '뜻추가',
+                    '우리말샘',
+                    '언노운워드'
+                    ],
+                url: 'https://kkutu.xyz/',
                 url2: '#',
-                startYear: 9999,
+                startYear: 2027,
                 endYear: null,
                 operator: 'watts011',
-                description: 'watts011님이 준비 중인 새로운 끄투 서버예요. 현재 오픈 준비 중이지만 학업으로 인해 개발이 늦어지고 있어요.',
+                description: '글자로 놀자! 끄투엔\n\nwatts011님이 이전 운영자로부터 운영권을 넘겨 받아서 운영 중인 서버에요.',
                 relatedLinks: []
             }
             */
