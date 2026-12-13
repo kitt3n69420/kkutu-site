@@ -296,6 +296,10 @@ const detailDesc = document.getElementById('detailDesc');
 const detailRelatedLinks = document.getElementById('detailRelatedLinks');
 const connectBtn = document.getElementById('connectBtn');
 const backBtn = document.getElementById('backBtn');
+const bulletinBackBtn = document.getElementById('bulletinBackBtn');
+const bulletinStatus = document.getElementById('bulletinStatus');
+const bulletinFrameWrap = document.getElementById('bulletinFrameWrap');
+const bulletinMessage = document.getElementById('bulletinMessage');
 
 let activeCardId = null;
 
@@ -922,8 +926,151 @@ const unknownRepoOnlyGrid = document.getElementById('unknownRepoOnlyGrid');
 const unknownKkutusRepoOnly = [...(window.unknownKkutusRepoOnly || [])].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 unknownKkutusRepoOnly.forEach(entry => renderUnknownKkutuCard(entry, unknownRepoOnlyGrid));
 
+// ========== 업데이트 로그 (서버의 kkutu_bulletin.html) ==========
+// 워커가 2시간 캐시하고, 받아온 내용을 저장해 두었다가 서버가 꺼져도 마지막 내용을 내줌.
+// 새 창을 띄우지 않고 상세 카드 안에서 서버 정보 대신 보여줌
+const BULLETIN_PROXY_URL = COUNT_PROXY_URL + 'bulletin?url=';
+
+// 업데이트 로그 페이지 안에서 실행되는 보조 스크립트
+const BULLETIN_HELPER_SCRIPT = `(function () {
+    // 목차처럼 페이지 안에서 이동하는 링크(#...)는 <base> 때문에 원래 서버 주소로 새 탭이 열리므로
+    // 이 문서 안에서 #만 바꿔 줌 (:target으로 탭을 바꾸는 페이지도 있음)
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented) return;
+        var a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
+        if (!a) return;
+        e.preventDefault();
+        var hash = a.getAttribute('href');
+        try {
+            location.hash = hash;
+        } catch (err) {
+            var id = decodeURIComponent(hash.slice(1));
+            var el = id && (document.getElementById(id) || document.getElementsByName(id)[0]);
+            if (el) el.scrollIntoView();
+        }
+    });
+    // 게임 화면 위에 띄우려고 배경을 투명하게 둔 페이지는 글자색에 맞춰 배경을 깔아줌
+    function nums(c) { return String(c).match(/[\\d.]+/g) || []; }
+    function opaque(style) {
+        var n = nums(style.backgroundColor);
+        return style.backgroundImage !== 'none' || (n.length >= 3 && (n.length < 4 || parseFloat(n[3]) > 0.5));
+    }
+    window.addEventListener('load', function () {
+        var root = document.documentElement, body = document.body;
+        if (!body || opaque(getComputedStyle(root)) || opaque(getComputedStyle(body))) return;
+        var n = nums(getComputedStyle(body).color);
+        var light = n.length >= 3 && (0.299 * n[0] + 0.587 * n[1] + 0.114 * n[2]) > 160;
+        root.style.setProperty('background-color', light ? '#1e1e1e' : '#ffffff', 'important');
+    });
+})();`;
+
+const bulletinRequests = new Map(); // 업데이트 로그 주소 -> 요청 Promise (한 번 받은 건 다시 받지 않음)
+let bulletinToken = 0; // 다른 서버로 넘어간 뒤 늦게 도착한 응답을 버리기 위함
+
+function loadBulletin(url) {
+    if (!bulletinRequests.has(url)) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 20000);
+        const request = fetch(BULLETIN_PROXY_URL + encodeURIComponent(url), { signal: controller.signal })
+            .then(res => {
+                if (!res.ok) throw new Error('Network error');
+                return res.json();
+            })
+            .then(data => {
+                if (!data || typeof data.html !== 'string') throw new Error((data && data.error) || 'No bulletin');
+                return data;
+            })
+            .finally(() => clearTimeout(timeoutId));
+        // 실패한 요청은 기억하지 않아서 다음에 열 때 다시 시도함
+        request.catch(() => bulletinRequests.delete(url));
+        bulletinRequests.set(url, request);
+    }
+    return bulletinRequests.get(url);
+}
+
+// 받아온 HTML의 상대 주소가 원래 서버 기준으로 풀리도록 <base>를 넣고, 보조 스크립트를 붙임
+function buildBulletinDocument(html, pageUrl) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const base = doc.createElement('base');
+    base.setAttribute('href', pageUrl);
+    base.setAttribute('target', '_blank'); // 업데이트 로그 속 외부 링크는 새 탭으로
+    const helper = doc.createElement('script');
+    helper.textContent = BULLETIN_HELPER_SCRIPT;
+    doc.head.prepend(base, helper);
+
+    // DOCTYPE 유무에 따라 렌더링 모드가 달라지므로 원래 것을 그대로 살림
+    const dt = doc.doctype;
+    let doctype = '';
+    if (dt) {
+        doctype = `<!DOCTYPE ${dt.name}`;
+        if (dt.publicId) doctype += ` PUBLIC "${dt.publicId}"`;
+        if (dt.systemId) doctype += `${dt.publicId ? '' : ' SYSTEM'} "${dt.systemId}"`;
+        doctype += '>';
+    }
+    return doctype + doc.documentElement.outerHTML;
+}
+
+function formatBulletinTime(ms) {
+    if (!ms) return '';
+    return new Date(ms).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+function removeBulletinFrame() {
+    const frame = bulletinFrameWrap.querySelector('iframe');
+    if (frame) frame.remove();
+}
+
+function showBulletin(server) {
+    const token = ++bulletinToken;
+    detailCard.classList.add('bulletin-mode');
+    detailCard.scrollTop = 0;
+    removeBulletinFrame();
+    bulletinStatus.textContent = '';
+    bulletinStatus.classList.remove('warning');
+    bulletinMessage.textContent = '불러오는 중...';
+
+    loadBulletin(server.bulletin)
+        .then(data => {
+            if (token !== bulletinToken) return;
+            const time = formatBulletinTime(data.checkedAt);
+            if (data.backup) {
+                bulletinStatus.textContent = `서버에 연결할 수 없어서 ${time}에 저장해 둔 내용을 보여줘요`;
+                bulletinStatus.classList.add('warning');
+            } else {
+                bulletinStatus.textContent = time ? `${time} 기준` : '';
+            }
+
+            // 스크립트는 허용하되 allow-same-origin을 주지 않아서 이 사이트에는 접근하지 못함
+            const frame = document.createElement('iframe');
+            frame.title = `${server.name} 업데이트 로그`;
+            frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
+            frame.setAttribute('referrerpolicy', 'no-referrer');
+            frame.className = 'loading';
+            frame.addEventListener('load', () => {
+                frame.classList.remove('loading');
+                if (token === bulletinToken) bulletinMessage.textContent = '';
+            }, { once: true });
+            frame.srcdoc = buildBulletinDocument(data.html, data.url || server.bulletin);
+            bulletinFrameWrap.prepend(frame);
+        })
+        .catch(() => {
+            if (token !== bulletinToken) return;
+            bulletinMessage.textContent = '업데이트 로그를 불러오지 못했어요.';
+        });
+}
+
+function hideBulletin() {
+    bulletinToken++;
+    detailCard.classList.remove('bulletin-mode');
+    removeBulletinFrame();
+    bulletinMessage.textContent = '';
+}
+
+bulletinBackBtn.addEventListener('click', hideBulletin);
+
 // Animation Logic
 function openDetail(server, sourceCard) {
+    hideBulletin();
     activeCardId = server.id;
 
     // Populate Content
@@ -965,6 +1112,16 @@ function openDetail(server, sourceCard) {
         eventBtn.textContent = `🎉 ${ev.title || '이벤트 공지 보기'}`;
         detailRelatedLinks.appendChild(eventBtn);
     });
+
+    // 업데이트 로그 버튼: 이벤트 공지 다음 줄을 통째로 차지
+    if (server.bulletin) {
+        const bulletinBtn = document.createElement('button');
+        bulletinBtn.type = 'button';
+        bulletinBtn.className = 'related-btn bulletin-btn';
+        bulletinBtn.textContent = '📋 업데이트 로그';
+        bulletinBtn.addEventListener('click', () => showBulletin(server));
+        detailRelatedLinks.appendChild(bulletinBtn);
+    }
 
     if (server.relatedLinks && server.relatedLinks.length > 0) {
         server.relatedLinks.forEach(link => {
@@ -1035,6 +1192,7 @@ function closeDetail() {
     const sourceCard = document.querySelector(`.card[data-id="${activeCardId}"]`);
     if (!sourceCard) {
         detailView.classList.remove('active');
+        hideBulletin();
         return;
     }
 
@@ -1056,6 +1214,7 @@ function closeDetail() {
         detailView.classList.remove('active');
         detailCard.removeEventListener('transitionend', onEnd);
         activeCardId = null;
+        hideBulletin(); // 닫힌 뒤에도 업데이트 로그 페이지가 돌지 않도록 정리
     };
     detailCard.addEventListener('transitionend', onEnd, { once: true });
 }

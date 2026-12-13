@@ -1,0 +1,5 @@
+# Wrangler 로컬 캐시·개발 데이터 (Cloudflare 계정 ID와 계정 이름이 들어 있음)
+.wrangler/
+node_modules/
+.dev.vars
+.env
