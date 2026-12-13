@@ -898,7 +898,7 @@ const serversData = [
                 ]
             },
             {
-                id: 'legendkkutu_26',
+                id: 'legendkkutu_26_old',
                 tags: [
                     '뜻추가',
                     '언노운워드',

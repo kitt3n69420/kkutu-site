@@ -472,6 +472,31 @@ const serverPlayerCounts = {};
 // 예: 'https://kkutu-coun  t.<내 서브도메인>.workers.dev/'
 const COUNT_PROXY_URL = 'https://kkutu-count.kitt3n6974.workers.dev/';
 
+// 워커 응답은 60초 캐시 + 60초 갱신 유예라 정상이면 2분을 넘지 않음. 이보다 오래된 응답은 무시
+const MAX_COUNT_AGE_SECONDS = 300;
+
+// 인원수 API 응답에서 총 인원을 꺼냄. 켜져 있는 채널이 하나도 없으면 null(= 알 수 없음)
+// 끄투 웹서버는 게임서버와 연결이 끊긴 채널을 null로 돌려줌: {"list":[null],"max":400}
+// 웹서버만 살아 있고 게임서버가 꺼진 상태라서, null을 0으로 더하면 꺼진 서버가 "0명"으로 보임
+function getTotalPlayers(data) {
+    if (!data || typeof data !== 'object') return null;
+    const isCount = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+    // 끄투게임: {"online":0,"servers":[0,0],"updatedAt":...}
+    if (typeof data.online === 'number') {
+        if (Array.isArray(data.servers) && !data.servers.some(isCount)) return null;
+        return isCount(data.online) ? data.online : null;
+    }
+
+    const list = data.list || data.servers;
+    if (!Array.isArray(list)) return null;
+    // 채널별 상태를 따로 주는 서버도 있음: {"list":[0],"details":[{"online":false,...}]}
+    const details = Array.isArray(data.details) ? data.details : [];
+    const onlineCounts = list.filter((v, i) => isCount(v) && !(details[i] && details[i].online === false));
+    if (onlineCounts.length === 0) return null;
+    return onlineCounts.reduce((acc, v) => acc + v, 0);
+}
+
 function renderServers(sortType = 'default') {
     // Clear existing grid
     grid.innerHTML = '';
@@ -629,16 +654,15 @@ function renderServers(sortType = 'default') {
                     fetch(fetchUrl, { signal: controller.signal })
                         .then(res => {
                             if (!res.ok) throw new Error('Network error');
+                            // 워커 캐시가 오래된 응답을 내준 경우(서버가 꺼지기 전의 인원수)는 믿지 않음
+                            const age = Number(res.headers.get('Age'));
+                            if (age > MAX_COUNT_AGE_SECONDS) throw new Error('Stale response');
                             return res.json();
                         })
                         .then(data => {
                             clearTimeout(timeoutId);
-                            // 끄투게임: {"online":0,"servers":[0,0],"updatedAt":...}
-                            const list = data && (data.list || (typeof data.online !== 'number' ? data.servers : null));
-                            if (data && (list || typeof data.online === 'number')) {
-                                const total = typeof data.online === 'number'
-                                    ? data.online
-                                    : list.reduce((acc, val) => acc + (val || 0), 0);
+                            const total = getTotalPlayers(data);
+                            if (total !== null) {
                                 serverPlayerCounts[server.id] = total;
                                 playerCount.textContent = `${total}명`;
                                 if (!window.activeServers.includes(server)) {
