@@ -1,9 +1,18 @@
 // ========== Universe View ==========
 window.UniverseView = (function () {
 
+    // 유니버스는 왼쪽부터 3(알려지지 않은 끄투) · 1(끄투) · 2(Blue) 순서로 놓임
+    const UNIVERSE_ORDER = [3, 1, 2];
+    const UNIVERSE_NAMES = {
+        1: { name: '끄투 Universe', sub: '끄투 서버' },
+        2: { name: 'Blue Universe', sub: '유틸리티 · 다른 끝말잇기 웹게임' },
+        3: { name: '알려지지 않은 끄투', sub: '이름만 남은, 아직 아무도 탐사하지 못한 옛 서버들' },
+    };
+
     const state = {
         planets: [],
         planets2: [],
+        planets3: [],
         stars: [],
         cam: { x: 0, y: 0, zoom: 1, targetX: 0, targetY: 0, targetZoom: 1 },
         focusedPlanet: null,
@@ -156,25 +165,75 @@ window.UniverseView = (function () {
         };
     }
 
-    function makePlanet2(item, index, orbitRadius, existingAngles, existingAlphas) {
-        const hexColor = item.color || '#4488ff';
+    // 유니버스 중심의 x 좌표
+    function originOf(num) {
+        if (num === 2) return state.separation;
+        if (num === 3) return -state.separation;
+        return 0;
+    }
+
+    function hasUniverse3() {
+        return !!(window.unknownKkutus && window.unknownKkutus.length);
+    }
+
+    // 알려지지 않은 끄투: 바랜 사진 같은 세피아 계열 색을 이름마다 조금씩 다르게
+    function sepiaHex(seed, faint) {
+        const h = serverHash(seed);
+        const hue = 28 + h * 18;
+        const sat = faint ? 12 : 22 + h * 14;
+        const light = faint ? 42 : 46 + ((h * 7) % 1) * 16;
+        const s = sat / 100, l = light / 100;
+        const k = function (n) { return (n + hue / 30) % 12; };
+        const a = s * Math.min(l, 1 - l);
+        const f = function (n) { return l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); };
+        return rgbToHex(f(0), f(8), f(4));
+    }
+
+    let universe3Cache = null;
+    function getUniverse3Data() {
+        if (universe3Cache) return universe3Cache;
+        const named = (window.unknownKkutus || []).slice().sort(function (a, b) {
+            return (a.startYear != null ? a.startYear : 9999) - (b.startYear != null ? b.startYear : 9999);
+        }).map(function (item) {
+            return Object.assign({}, item, {
+                tags: item.tags && item.tags.length ? item.tags : ['알려지지 않은 끄투'],
+            });
+        });
+        // 이름 없이 저장소만 남은 것들은 바깥쪽의 작고 흐린 행성으로
+        const repoOnly = (window.unknownKkutusRepoOnly || []).map(function (item) {
+            return Object.assign({}, item, { repoOnly: true, tags: ['저장소만 남음'] });
+        });
+        universe3Cache = named.concat(repoOnly);
+        return universe3Cache;
+    }
+
+    // Blue Universe(2)와 알려지지 않은 끄투(3)의 행성. 1과 달리 인원수가 없어서 크기가 고정
+    function makeSimplePlanet(item, index, orbitRadius, existingAngles, existingAlphas, num) {
+        const isUnknown = num === 3;
+        const hexColor = item.color || (isUnknown ? sepiaHex(item.name, item.repoOnly) : '#4488ff');
         const minR = state.baseSize * 0.14;
-        const radius = Math.max(10, Math.min(state.baseSize * 0.044, state.baseSize * 0.12));
+        const h = serverHash(item.name);
+        let radius;
+        if (!isUnknown) radius = Math.max(10, Math.min(state.baseSize * 0.044, state.baseSize * 0.12));
+        else if (item.repoOnly) radius = Math.max(5, state.baseSize * 0.018);
+        else radius = Math.max(7, state.baseSize * (0.024 + h * 0.014));
 
         const defaultAngle = (index * 2.399963) % (Math.PI * 2);
         const orbitAngle = existingAngles[item.name] != null ? existingAngles[item.name] : defaultAngle;
 
-        const h = serverHash(item.name);
-        const speedMult = 0.8 + h * 1.2;
+        const speedMult = (0.8 + h * 1.2) * (isUnknown ? 0.45 : 1); // 옛 유니버스는 느릿느릿
         const orbitDir = index % 2 === 0 ? 1 : -1;
         const orbitSpeed = 0.000085 / Math.sqrt(orbitRadius / minR) * speedMult * orbitDir;
+        const originX = originOf(num);
 
         return {
             _id: item.name,
-            _universe: 2,
+            _universe: num,
             server: item,
             inst: item,
-            originX: state.separation,
+            faded: isUnknown,
+            dim: !!item.repoOnly,
+            originX: originX,
             orbitRadius: orbitRadius,
             targetOrbitRadius: orbitRadius,
             orbitAngle: orbitAngle,
@@ -182,7 +241,7 @@ window.UniverseView = (function () {
             hexColor: hexColor,
             color: hexToNormalizedOklch(hexColor),
             radius: radius,
-            cx: state.separation + Math.cos(orbitAngle) * orbitRadius,
+            cx: originX + Math.cos(orbitAngle) * orbitRadius,
             cy: Math.sin(orbitAngle) * orbitRadius,
             satellites: buildSatellites(item, hexColor, index, speedMult),
             alpha: existingAlphas[item.name] != null ? existingAlphas[item.name] : 0,
@@ -293,12 +352,15 @@ window.UniverseView = (function () {
         }
     }
 
-    function buildPlanets2(forceFull) {
-        if (!window.universe2Data) return;
+    // Blue Universe(2) · 알려지지 않은 끄투(3): 지금 시점에 있던 것만 궤도에 올림
+    function buildSimplePlanets(num, forceFull) {
+        const data = num === 2 ? window.universe2Data : getUniverse3Data();
+        if (!data) return;
+        const key = 'planets' + num;
         const effectiveTime = getEffectiveTime();
 
         const visible = [];
-        window.universe2Data.forEach(function (item) {
+        data.forEach(function (item) {
             const start = item.startYear != null ? item.startYear : -Infinity;
             const end = item.endYear != null ? item.endYear : Infinity;
             if (effectiveTime >= start && effectiveTime < end) {
@@ -314,12 +376,12 @@ window.UniverseView = (function () {
         if (forceFull) {
             const existingAngles = {};
             const existingAlphas = {};
-            state.planets2.forEach(function (p) {
+            state[key].forEach(function (p) {
                 existingAngles[p._id] = p.orbitAngle;
                 existingAlphas[p._id] = p.alpha != null ? p.alpha : 1;
             });
-            state.planets2 = visible.map(function (item, i) {
-                return makePlanet2(item, i, minR + step * i, existingAngles, existingAlphas);
+            state[key] = visible.map(function (item, i) {
+                return makeSimplePlanet(item, i, minR + step * i, existingAngles, existingAlphas, num);
             });
         } else {
             const newOrbitMap = new Map();
@@ -328,16 +390,16 @@ window.UniverseView = (function () {
             });
 
             const currentIds = new Set();
-            state.planets2.forEach(function (p) { if (!p.removing) currentIds.add(p._id); });
+            state[key].forEach(function (p) { if (!p.removing) currentIds.add(p._id); });
 
-            state.planets2.forEach(function (p) {
+            state[key].forEach(function (p) {
                 if (!newOrbitMap.has(p._id) && !p.removing) {
                     p.removing = true;
                     p.targetAlpha = 0;
                 }
             });
 
-            state.planets2.forEach(function (p) {
+            state[key].forEach(function (p) {
                 if (p.removing) return;
                 const entry = newOrbitMap.get(p._id);
                 if (entry) {
@@ -347,11 +409,21 @@ window.UniverseView = (function () {
 
             newOrbitMap.forEach(function (entry, name) {
                 if (!currentIds.has(name)) {
-                    const p = makePlanet2(entry.item, entry.index, entry.orbitRadius, {}, {});
-                    state.planets2.push(p);
+                    const p = makeSimplePlanet(entry.item, entry.index, entry.orbitRadius, {}, {}, num);
+                    state[key].push(p);
                 }
             });
         }
+    }
+
+    function buildAllPlanets(forceFull) {
+        buildPlanets(forceFull);
+        buildSimplePlanets(2, forceFull);
+        if (hasUniverse3()) buildSimplePlanets(3, forceFull);
+    }
+
+    function allPlanets() {
+        return state.planets.concat(state.planets2, state.planets3);
     }
 
     // ---- Camera ----
@@ -393,10 +465,27 @@ window.UniverseView = (function () {
 
     function unfocus() {
         state.focusedPlanet = null;
-        state.cam.targetX = state.activeUniverse === 2 ? state.separation : 0;
+        state.cam.targetX = originOf(state.activeUniverse);
         state.cam.targetY = 0;
         state.cam.targetZoom = 1;
         hideServerInfo();
+    }
+
+    // 왼쪽(-1)/오른쪽(+1) 옆 유니버스로 카메라를 옮김
+    function goToNeighbor(dir) {
+        const order = availableOrder();
+        const idx = order.indexOf(state.activeUniverse);
+        const next = order[idx + dir];
+        if (next == null) return;
+        state.focusedPlanet = null;
+        hideServerInfo();
+        state.cam.targetX = originOf(next);
+        state.cam.targetY = 0;
+        state.cam.targetZoom = 1;
+    }
+
+    function availableOrder() {
+        return UNIVERSE_ORDER.filter(function (n) { return n !== 3 || hasUniverse3(); });
     }
 
     // ---- Active universe tracking ----
@@ -404,14 +493,38 @@ window.UniverseView = (function () {
     function updateActiveUniverse() {
         if (state.separation === 0) return;
         const prev = state.activeUniverse;
-        state.activeUniverse = state.cam.targetX > state.separation / 2 ? 2 : 1;
-        if (prev !== state.activeUniverse) onActiveUniverseChanged();
+        if (state.cam.targetX > state.separation / 2) state.activeUniverse = 2;
+        else if (hasUniverse3() && state.cam.targetX < -state.separation / 2) state.activeUniverse = 3;
+        else state.activeUniverse = 1;
+        if (prev !== state.activeUniverse) onActiveUniverseChanged(true);
     }
 
-    function onActiveUniverseChanged() {
+    function onActiveUniverseChanged(showName) {
         updateNavArrows();
         updateInfoPanelSide();
         updateUniverseDots();
+        if (showName) showCaption(state.activeUniverse);
+    }
+
+    // 다른 유니버스로 넘어가면 그 이름을 위쪽에 잠깐 띄움
+    let captionTimer = null;
+    function showCaption(num) {
+        const el = document.getElementById('universeCaption');
+        const info = UNIVERSE_NAMES[num];
+        if (!el || !info) return;
+        el.innerHTML = '';
+        const name = document.createElement('div');
+        name.className = 'uc-name';
+        name.textContent = info.name;
+        const sub = document.createElement('div');
+        sub.className = 'uc-sub';
+        sub.textContent = info.sub;
+        el.appendChild(name);
+        el.appendChild(sub);
+        el.classList.toggle('uc-unknown', num === 3);
+        el.classList.add('visible');
+        clearTimeout(captionTimer);
+        captionTimer = setTimeout(function () { el.classList.remove('visible'); }, 2400);
     }
 
     function updateNavArrows() {
@@ -419,8 +532,14 @@ window.UniverseView = (function () {
         const rightArrow = document.getElementById('universeNavRight');
         const leftArrow = document.getElementById('universeNavLeft');
         if (!rightArrow || !leftArrow) return;
-        rightArrow.classList.toggle('visible', state.activeUniverse === 1);
-        leftArrow.classList.toggle('visible', state.activeUniverse === 2);
+        const order = availableOrder();
+        const idx = order.indexOf(state.activeUniverse);
+        const right = order[idx + 1];
+        const left = order[idx - 1];
+        rightArrow.classList.toggle('visible', right != null);
+        leftArrow.classList.toggle('visible', left != null);
+        if (right != null) rightArrow.setAttribute('aria-label', UNIVERSE_NAMES[right].name + '로 이동');
+        if (left != null) leftArrow.setAttribute('aria-label', UNIVERSE_NAMES[left].name + '로 이동');
     }
 
     function updateInfoPanelSide() {
@@ -446,12 +565,15 @@ window.UniverseView = (function () {
 
     function showServerInfo(planet) {
         setLogoHidden(true);
+        if (overlay) overlay.classList.add('planet-focused');
         if (!serverInfoPanel) return;
         const srv = planet.server;
         const inst = planet.inst || {};
 
         serverInfoName.textContent = (isSomedayMode() ? srv.displayName : srv.name) || srv.name || '';
-        serverInfoName.style.color = planet.hexColor;
+        // 세피아 행성은 색이 어두워서 이름만 조금 밝게
+        serverInfoName.style.color = planet.faded ? lightenHexForCanvas(planet.hexColor, 0.2) : planet.hexColor;
+        serverInfoPanel.classList.toggle('usi-unknown', !!planet.faded);
 
         serverInfoTags.innerHTML = '';
         const tags = inst.tags || srv.tags || [];
@@ -479,6 +601,7 @@ window.UniverseView = (function () {
 
     function hideServerInfo() {
         setLogoHidden(false);
+        if (overlay) overlay.classList.remove('planet-focused');
         if (!serverInfoPanel) return;
         serverInfoPanel.classList.remove('visible');
     }
@@ -486,9 +609,9 @@ window.UniverseView = (function () {
     // ---- Hit testing ----
 
     function hitTestPlanets(wx, wy) {
-        const allPlanets = state.planets.concat(state.planets2);
-        for (let i = 0; i < allPlanets.length; i++) {
-            const p = allPlanets[i];
+        const list = allPlanets();
+        for (let i = 0; i < list.length; i++) {
+            const p = list[i];
             if (p.removing) continue;
             const dist = Math.hypot(wx - p.cx, wy - p.cy);
             if (dist < p.radius * 2.0) return p;
@@ -570,6 +693,70 @@ window.UniverseView = (function () {
         ctx.restore();
     }
 
+    // 알려지지 않은 끄투: 빛이 바랜 오래된 별과, 주위를 덮은 갈색 먼지 안개
+    function drawUnknownHaze() {
+        const R = state.baseSize * 1.05;
+        ctx.save();
+        ctx.translate(-state.separation, 0);
+        const haze = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+        haze.addColorStop(0, 'rgba(150,115,70,0.16)');
+        haze.addColorStop(0.55, 'rgba(120,92,58,0.08)');
+        haze.addColorStop(1, 'rgba(100,80,50,0)');
+        ctx.beginPath();
+        ctx.arc(0, 0, R, 0, Math.PI * 2);
+        ctx.fillStyle = haze;
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawSun3() {
+        const r = state.baseSize * 0.08;
+        // 천천히 깜빡이는 희미한 빛
+        const flicker = 0.85 + 0.15 * Math.sin(state.totalTime * 0.0011);
+        ctx.save();
+        ctx.translate(-state.separation, 0);
+
+        const glow = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 3);
+        glow.addColorStop(0, 'rgba(225,195,140,' + (0.26 * flicker).toFixed(3) + ')');
+        glow.addColorStop(0.5, 'rgba(170,130,80,0.08)');
+        glow.addColorStop(1, 'rgba(120,90,50,0)');
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 3, 0, Math.PI * 2);
+        ctx.fillStyle = glow;
+        ctx.fill();
+
+        const core = ctx.createRadialGradient(-r * 0.2, -r * 0.2, 0, 0, 0, r);
+        core.addColorStop(0, '#f1e4c6');
+        core.addColorStop(0.5, '#c9a66b');
+        core.addColorStop(0.85, '#8a6a3e');
+        core.addColorStop(1, '#5e472b');
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = core;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+    }
+
+    function drawOrbitRings3() {
+        state.planets3.forEach(function (p) {
+            const palpha = p.alpha != null ? p.alpha : 1;
+            const isFocused = state.focusedPlanet === p;
+            const alpha = (state.focusedPlanet
+                ? (isFocused ? 0.22 : 0.04)
+                : 0.11) * palpha;
+            ctx.beginPath();
+            ctx.arc(-state.separation, 0, p.orbitRadius, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(215,185,140,' + alpha + ')';
+            ctx.lineWidth = 0.8;
+            ctx.setLineDash([2, 9]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        });
+    }
+
     function drawOrbitRings() {
         state.planets.forEach(function (p) {
             const palpha = p.alpha != null ? p.alpha : 1;
@@ -611,9 +798,9 @@ window.UniverseView = (function () {
         const dimmed = state.focusedPlanet && !isFocused;
 
         if (!dimmed) {
-            const glowR = radius * 2.8;
+            const glowR = radius * (p.faded ? 2.2 : 2.8);
             const glow = ctx.createRadialGradient(cx, cy, radius * 0.3, cx, cy, glowR);
-            glow.addColorStop(0, hexColor + '88');
+            glow.addColorStop(0, hexColor + (p.faded ? '40' : '88'));
             glow.addColorStop(1, hexColor + '00');
             ctx.globalAlpha = palpha;
             ctx.beginPath();
@@ -629,11 +816,21 @@ window.UniverseView = (function () {
         );
         grad.addColorStop(0, light);
         grad.addColorStop(1, hexColor);
-        ctx.globalAlpha = (dimmed ? 0.28 : 1) * palpha;
+        const bodyAlpha = p.dim ? 0.55 : (p.faded ? 0.85 : 1);
+        ctx.globalAlpha = (dimmed ? 0.28 : 1) * bodyAlpha * palpha;
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.fillStyle = grad;
         ctx.fill();
+        if (p.faded && !isFocused) {
+            ctx.setLineDash([2, 3]);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(235,210,165,0.45)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius + 2.5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
         ctx.globalAlpha = 1;
 
         if (isFocused) {
@@ -691,8 +888,7 @@ window.UniverseView = (function () {
         ctx.textBaseline = 'top';
 
         const somedayMode = isSomedayMode();
-        const allPlanets = state.planets.concat(state.planets2);
-        allPlanets.forEach(function (p) {
+        allPlanets().forEach(function (p) {
             const { sx, sy } = worldToScreen(p.cx, p.cy);
 
             if (sx < -100 || sx > state.W + 100 || sy < -80 || sy > state.H + 80) return;
@@ -703,13 +899,15 @@ window.UniverseView = (function () {
             const isFocused = state.focusedPlanet === p;
             const dimmed = state.focusedPlanet && !isFocused;
             const palpha = p.alpha != null ? p.alpha : 1;
-            const alpha = (dimmed ? 0.22 : 0.9) * palpha;
-            const fontSize = isFocused ? 14 : 12;
+            const alpha = (dimmed ? 0.22 : (p.dim ? 0.55 : 0.9)) * palpha;
+            const fontSize = isFocused ? 14 : (p.faded ? 11 : 12);
 
             ctx.font = fontSize + 'px "Noto Sans KR", sans-serif';
             ctx.shadowColor = 'rgba(0,0,0,0.9)';
             ctx.shadowBlur = 5;
-            ctx.fillStyle = 'rgba(255,255,255,' + alpha + ')';
+            ctx.fillStyle = p.faded
+                ? 'rgba(232,214,182,' + alpha + ')'
+                : 'rgba(255,255,255,' + alpha + ')';
             ctx.fillText((somedayMode ? p.server.displayName : p.server.name) || p.server.name, sx, labelY);
         });
 
@@ -751,10 +949,13 @@ window.UniverseView = (function () {
         ctx.scale(state.cam.zoom, state.cam.zoom);
         ctx.translate(-state.cam.x, -state.cam.y);
 
+        if (state.planets3.length) drawUnknownHaze();
         drawOrbitRings();
         drawOrbitRings2();
+        drawOrbitRings3();
         drawSun();
         drawSun2();
+        if (state.planets3.length) drawSun3();
 
         if (state.focusedPlanet) {
             drawSatelliteOrbits(state.focusedPlanet);
@@ -762,6 +963,7 @@ window.UniverseView = (function () {
 
         state.planets.forEach(drawPlanet);
         state.planets2.forEach(drawPlanet);
+        state.planets3.forEach(drawPlanet);
 
         if (state.focusedPlanet) {
             drawSatellites(state.focusedPlanet);
@@ -799,6 +1001,7 @@ window.UniverseView = (function () {
 
         updateList(state.planets);
         updateList(state.planets2);
+        updateList(state.planets3);
     }
 
     function loop(ts) {
@@ -840,8 +1043,7 @@ window.UniverseView = (function () {
         if (!state.open) return;
         resize();
         buildStars();
-        buildPlanets(true);
-        buildPlanets2(true);
+        buildAllPlanets(true);
     });
 
     // ---- Touch handling ----
@@ -986,49 +1188,37 @@ window.UniverseView = (function () {
         state.savedTheme = null;
     }
 
-    // ---- Universe button ----
-
-    function updateUniverseBtn(isOpen) {
-        const btn = document.getElementById('universeBtn');
-        if (!btn) return;
-        const icon = btn.querySelector('.universe-icon');
-        const text = btn.querySelector('.universe-text');
-        if (isOpen) {
-            if (icon) icon.textContent = '📋';
-            if (text) text.textContent = '목록';
-            btn.classList.add('universe-btn-back');
-        } else {
-            if (icon) icon.textContent = '🚀';
-            if (text) text.textContent = '유니버스';
-            btn.classList.remove('universe-btn-back');
-        }
-    }
-
     // ---- Camera pan bounds ----
 
     function clampCamera() {
         if (state.W > 600) {
-            // Desktop: loose bounds to prevent panning infinitely past both universes
+            // Desktop: loose bounds to prevent panning infinitely past the outer universes
             if (state.separation > 0) {
                 const limRight = state.separation + state.baseSize * 1.0;
-                const limLeft = -state.baseSize * 1.0;
+                const limLeft = (hasUniverse3() ? -state.separation : 0) - state.baseSize * 1.0;
                 state.cam.targetX = Math.max(limLeft, Math.min(limRight, state.cam.targetX));
             }
             return;
         }
-        // Mobile: clamp to cover both universes
-        let maxOrbit1 = 0;
-        state.planets.forEach(function (p) { maxOrbit1 = Math.max(maxOrbit1, p.orbitRadius + p.radius); });
-        let maxOrbit2 = 0;
-        state.planets2.forEach(function (p) { maxOrbit2 = Math.max(maxOrbit2, p.orbitRadius + p.radius); });
-        if (maxOrbit1 === 0 && maxOrbit2 === 0) return;
+        // Mobile: clamp to cover all universes
+        function maxOrbit(list) {
+            let m = 0;
+            list.forEach(function (p) { m = Math.max(m, p.orbitRadius + p.radius); });
+            return m;
+        }
+        const maxOrbit1 = maxOrbit(state.planets);
+        const maxOrbit2 = maxOrbit(state.planets2);
+        const maxOrbit3 = maxOrbit(state.planets3);
+        if (maxOrbit1 === 0 && maxOrbit2 === 0 && maxOrbit3 === 0) return;
 
         const halfW = (state.W / 2) / state.cam.zoom;
         const halfH = (state.H / 2) / state.cam.zoom;
 
-        const limXLeft = Math.max(0, maxOrbit1 - halfW);
+        const limXLeft = state.planets3.length
+            ? state.separation + Math.max(0, maxOrbit3 - halfW)
+            : Math.max(0, maxOrbit1 - halfW);
         const limXRight = state.separation + Math.max(0, maxOrbit2 - halfW);
-        const limY = Math.max(0, Math.max(maxOrbit1, maxOrbit2) - halfH);
+        const limY = Math.max(0, Math.max(maxOrbit1, maxOrbit2, maxOrbit3) - halfH);
 
         state.cam.x = Math.max(-limXLeft, Math.min(limXRight, state.cam.x));
         state.cam.y = Math.max(-limY, Math.min(limY, state.cam.y));
@@ -1060,12 +1250,10 @@ window.UniverseView = (function () {
         saveAndForceDark();
         resize();
         buildStars();
-        buildPlanets(true);
-        buildPlanets2(true);
+        buildAllPlanets(true);
         unfocus();
         overlay.classList.add('active');
         document.body.classList.add('universe-active');
-        updateUniverseBtn(true);
         state.lastTime = performance.now();
         state.totalTime = 0;
         state.rafId = requestAnimationFrame(loop);
@@ -1080,7 +1268,6 @@ window.UniverseView = (function () {
         overlay.classList.remove('active');
         document.body.classList.remove('universe-active');
         restoreTheme();
-        updateUniverseBtn(false);
         state.focusedPlanet = null;
         hideServerInfo();
         setTimeout(function () {
@@ -1092,8 +1279,7 @@ window.UniverseView = (function () {
     }
 
     function refresh() {
-        buildPlanets(false);
-        buildPlanets2(false);
+        buildAllPlanets(false);
         if (state.focusedPlanet && state.focusedPlanet.removing) {
             unfocus();
         }
@@ -1120,23 +1306,17 @@ window.UniverseView = (function () {
 
         var navRight = document.getElementById('universeNavRight');
         var navLeft = document.getElementById('universeNavLeft');
-        if (navRight) {
-            navRight.addEventListener('click', function () {
-                state.focusedPlanet = null;
-                hideServerInfo();
-                state.cam.targetX = state.separation;
-                state.cam.targetY = 0;
-                state.cam.targetZoom = 1;
-            });
-        }
-        if (navLeft) {
-            navLeft.addEventListener('click', function () {
-                state.focusedPlanet = null;
-                hideServerInfo();
-                state.cam.targetX = 0;
-                state.cam.targetY = 0;
-                state.cam.targetZoom = 1;
-            });
+        if (navRight) navRight.addEventListener('click', function () { goToNeighbor(1); });
+        if (navLeft) navLeft.addEventListener('click', function () { goToNeighbor(-1); });
+
+        // 왼쪽 위 로고를 누르면 목록으로 돌아감
+        var logo = document.getElementById('universeLogo');
+        if (logo) logo.addEventListener('click', close);
+
+        // 알려지지 않은 끄투 데이터가 없으면 그 점은 숨김
+        if (!hasUniverse3()) {
+            var dot3 = document.querySelector('.universe-dot[data-universe="3"]');
+            if (dot3) dot3.style.display = 'none';
         }
     }
 

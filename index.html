@@ -5,10 +5,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>끄투 서버 모음 사이트</title>
-    <link rel="stylesheet" href="style.css">
+    <script>
+        // 저장된 테마·디자인을 화면이 그려지기 전에 적용해서 깜빡임을 막음
+        (function () {
+            try {
+                var root = document.documentElement;
+                root.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');
+                root.setAttribute('data-design', localStorage.getItem('design') === 'classic' ? 'classic' : 'modern');
+            } catch (e) { }
+        })();
+    </script>
+    <link rel="stylesheet" href="style.css?v=20261214b">
+    <link rel="stylesheet" href="classic.css?v=20261214b">
+    <link rel="stylesheet" href="encyclopedia.css?v=20261214b">
+    <link rel="stylesheet" href="operation.css?v=20261214a">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'Noto Sans KR', sans-serif;
@@ -29,6 +42,11 @@
             <button class="category-tab tab-mobile-only" data-category="유틸리티">유틸리티</button>
             <button class="category-tab tab-mobile-only" data-category="다른 끝말잇기 웹게임">다른 끝말잇기 웹게임</button>
             <button class="category-tab" data-category="알려지지 않은 끄투">알려지지 않은 끄투</button>
+            <button class="category-tab" data-category="게임 모드">게임 모드</button>
+            <button class="category-tab" data-category="특수 규칙">특수 규칙</button>
+            <button class="category-tab" data-category="끄투 운영">끄투 운영</button>
+            <!-- 화면을 바꾸지 않고 유니버스를 엶 (script.js) -->
+            <button class="category-tab category-tab-universe" type="button" data-action="universe">유니버스</button>
         </div>
 
         <!-- Main Content Container -->
@@ -99,6 +117,16 @@
                     </div>
                 </section>
             </div>
+
+            <!-- 게임 모드·특수 규칙 백과 (encyclopedia.js가 채움) -->
+            <div class="view-section" id="encyclopedia-view">
+                <div class="ency-root" id="encyclopediaRoot"></div>
+            </div>
+
+            <!-- 끄투 운영 문서 (operation.js가 채움, 원본은 docs/operation/*.md) -->
+            <div class="view-section" id="operation-view">
+                <div class="ency-root ops-root" id="operationRoot"></div>
+            </div>
         </div>
 
         <div class="contact-section">
@@ -112,23 +140,13 @@
         </footer>
     </div>
 
-    <!-- Modals -->
-    <div class="time-machine-modal" id="timeMachineModal">
-        <div class="modal-overlay" id="timeMachineOverlay"></div>
-        <div class="time-machine-popup" id="timeMachinePopup">
-            <div class="tm-popup-title" id="timeMachinePopupDisplay">2026년 전반기</div>
-            <input type="range" id="timeMachineSlider" min="2016" step="0.5">
-            <div class="tm-popup-notice">자료가 부족해서 일부 서버는 정보가 잘못되었거나 빠져있을 수 있어요.<br>이런 정보를 발견하면 디스코드에 제보해주세요!
-            </div>
-        </div>
-    </div>
-
     <div class="detail-view" id="detailView">
         <div class="detail-overlay"></div>
         <div class="detail-card" id="detailCard">
             <button class="close-btn" id="backBtn">&times;</button>
             <!-- Content injected via JS -->
             <div id="detailStatic">
+                <div class="card-avatar" id="detailAvatar"></div>
                 <div class="card-title" id="detailTitle">Title</div>
                 <div class="card-tags" id="detailTags"></div>
             </div>
@@ -136,6 +154,8 @@
                 <div class="description" id="detailDesc"></div>
                 <div class="detail-related-links" id="detailRelatedLinks"></div>
                 <div class="detail-actions">
+                    <!-- 닫기 버튼은 클래식 디자인에서만 보임 -->
+                    <button type="button" class="detail-dismiss-btn" id="detailDismissBtn">닫기</button>
                     <a href="#" class="btn" id="connectBtn">접속하기</a>
                 </div>
             </div>
@@ -152,17 +172,65 @@
         </div>
     </div>
 
-    <!-- Always-visible floating controls (must be before scripts) -->
-    <div class="floating-header-controls">
-        <button class="universe-btn" id="universeBtn">
-            <span class="universe-icon">🚀</span>
-            <span class="universe-text">유니버스</span>
+    <!-- 오른쪽 위에 늘 떠 있는 설정 버튼 (스크립트보다 앞에 있어야 함).
+         타임머신을 쓰는 중이면 버튼에 그 시점을 보여줌 -->
+    <div class="floating-header-controls" id="floatingControls">
+        <button class="settings-btn" id="settingsBtn" type="button" aria-haspopup="dialog" aria-controls="settingsModal" title="설정">
+            <svg class="settings-icon settings-icon-gear" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <svg class="settings-icon settings-icon-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span class="settings-text" id="settingsText">설정</span>
         </button>
-        <button class="time-machine-btn" id="timeMachineBtn">
-            <span class="tm-icon">⏳</span>
-            <span class="tm-text" id="timeMachineDisplay">2026년 전반기</span>
-        </button>
-        <button class="theme-toggle" id="themeToggle">Dark Mode</button>
+    </div>
+
+    <!-- 좁은 화면 전용: 왼쪽 위 메뉴 버튼과, 왼쪽에서 밀려 나오는 메뉴 서랍.
+         메뉴 탭(.category-tabs)은 좁은 화면에서만 script.js가 서랍 안으로 옮김 -->
+    <button class="nav-toggle" id="navToggle" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="navDrawer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="nav-drawer" id="navDrawer">
+        <div class="nav-drawer-backdrop" data-nav-close></div>
+        <nav class="nav-drawer-panel" id="navDrawerPanel" aria-label="메뉴">
+            <div class="nav-drawer-head">
+                <span class="nav-drawer-title"><span class="accent-text">끄투</span>.사이트</span>
+                <button class="nav-drawer-close" type="button" data-nav-close aria-label="메뉴 닫기">&times;</button>
+            </div>
+            <div class="nav-drawer-body" id="navDrawerBody"></div>
+        </nav>
+    </div>
+
+    <!-- 설정 창: 화면 가운데에 뜸 -->
+    <div class="settings-modal" id="settingsModal" hidden>
+        <div class="settings-backdrop" data-settings-close></div>
+        <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+            <div class="settings-head">
+                <h2 class="settings-title" id="settingsTitle">설정</h2>
+                <button class="settings-close" type="button" data-settings-close aria-label="닫기">&times;</button>
+            </div>
+            <!-- 유니버스를 연 동안에만 보임 -->
+            <button class="settings-universe-exit" id="universeExitBtn" type="button">목록으로 돌아가기</button>
+            <div class="settings-row settings-display">
+                <span class="settings-label">테마</span>
+                <div class="settings-segment" id="themeSegment">
+                    <button type="button" data-value="dark">다크</button>
+                    <button type="button" data-value="light">라이트</button>
+                </div>
+            </div>
+            <div class="settings-row settings-display">
+                <span class="settings-label">디자인</span>
+                <div class="settings-segment" id="designSegment">
+                    <button type="button" data-value="modern">오리지널</button>
+                    <button type="button" data-value="classic">심플</button>
+                </div>
+            </div>
+            <div class="settings-time">
+                <div class="settings-time-head">
+                    <span class="settings-label">타임머신</span>
+                    <span class="settings-time-value" id="timeMachinePopupDisplay">지금</span>
+                </div>
+                <input type="range" id="timeMachineSlider" min="2016" step="0.5" aria-label="타임머신 시점">
+                <div class="tm-popup-notice">자료가 부족해서 일부 서버는 정보가 잘못되었거나 빠져있을 수 있어요.<br>이런 정보를 발견하면 디스코드에 제보해주세요!</div>
+            </div>
+        </div>
     </div>
 
     <!-- Data files -->
@@ -175,15 +243,20 @@
     <script src="data/unknown.js"></script>
     <script src="data/universe2.js"></script>
     <script src="data/announcement.js"></script>
+    <script src="data/encyclopedia.js?v=20261214i"></script>
+    <script src="data/operation.js?v=20261214a"></script>
 
-    <script src="script.js?v=20260820b"></script>
+    <script src="script.js?v=20261214g"></script>
+    <script src="encyclopedia.js?v=20261214c"></script>
+    <script src="operation.js?v=20261214a"></script>
 
     <!-- Universe Overlay -->
     <div class="universe-overlay" id="universeOverlay">
         <canvas id="universeCanvas"></canvas>
-        <div class="universe-logo" id="universeLogo">
+        <!-- 로고를 누르면 목록으로 돌아감 -->
+        <button class="universe-logo" id="universeLogo" type="button" title="목록으로 돌아가기">
             <span class="universe-logo-accent">끄투</span>.사이트
-        </div>
+        </button>
         <div class="universe-server-info" id="universeServerInfo">
             <div class="usi-name" id="usiName"></div>
             <div class="usi-tags" id="usiTags"></div>
@@ -191,14 +264,18 @@
             <a class="usi-btn" id="usiBtn" href="#" target="_blank">접속하기</a>
         </div>
         <!-- Desktop navigation arrows -->
-        <button class="universe-nav-arrow universe-nav-right" id="universeNavRight" aria-label="Blue Universe로 이동">&#10095;</button>
-        <button class="universe-nav-arrow universe-nav-left" id="universeNavLeft" aria-label="끄투 Universe로 이동">&#10094;</button>
+        <!-- 유니버스는 왼쪽부터 알려지지 않은 끄투(3) · 끄투(1) · Blue(2) 순서. 화살표 대상은 universe.js가 정함 -->
+        <button class="universe-nav-arrow universe-nav-right" id="universeNavRight" aria-label="오른쪽 유니버스로 이동">&#10095;</button>
+        <button class="universe-nav-arrow universe-nav-left" id="universeNavLeft" aria-label="왼쪽 유니버스로 이동">&#10094;</button>
         <!-- Mobile universe position indicator -->
         <div class="universe-dots" id="universeDots">
+            <span class="universe-dot universe-dot-unknown" data-universe="3"></span>
             <span class="universe-dot active" data-universe="1"></span>
             <span class="universe-dot" data-universe="2"></span>
         </div>
-        <div class="universe-hint">탭/클릭으로 행성 선택 &nbsp;·&nbsp; 드래그로 이동 &nbsp;·&nbsp; ESC로 닫기</div>
+        <!-- 알려지지 않은 끄투 유니버스에 들어가면 잠깐 보이는 이름 -->
+        <div class="universe-caption" id="universeCaption"></div>
+        <div class="universe-hint">탭/클릭으로 행성 선택 &nbsp;·&nbsp; 드래그로 이동 &nbsp;·&nbsp; 로고나 ESC로 닫기</div>
         <div class="universe-pan-hint" id="universePanHint">
             <div class="upan-arrows">
                 <span class="upan-up">↑</span>
@@ -210,7 +287,7 @@
         </div>
     </div>
 
-    <script src="universe.js"></script>
+    <script src="universe.js?v=20261214a"></script>
 </body>
 
 </html>

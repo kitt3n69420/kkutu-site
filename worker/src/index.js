@@ -3,6 +3,8 @@
 //   기존 Vercel의 /api/proxy 를 대체함
 // 업데이트 로그: GET https://<워커 주소>/bulletin?url=<서버의 kkutu_bulletin.html 주소>
 //   2시간 캐시하고, 받아온 내용을 KV(BULLETINS)에 저장해 둬서 서버가 꺼져도 마지막 내용을 보여줌
+//   &auto=1: 업데이트 로그가 있는지 모르는 서버를 확인할 때. 아무 주소에나 200으로
+//   같은 페이지를 내주는 서버는 그 페이지를 업데이트 로그로 치지 않음
 
 // 인원수 API 경로만 허용 (아무 URL이나 대신 요청해주는 열린 프록시가 되지 않도록)
 const ALLOWED_PATHS = new Set(['/servers', '/o/servers', '/api/online']);
@@ -144,8 +146,28 @@ async function inlineStylesheets(response, pageUrl) {
     return rewriter.transform(response).text();
 }
 
+// 없는 주소를 요청해도 200 HTML 페이지를 내주는지 확인 (메인 페이지를 내주는 SPA 등).
+// 그런 서버는 /kkutu_bulletin.html이 200이어도 진짜 업데이트 로그 파일인지 알 수 없음
+async function answersAnyPath(pageUrl) {
+    const probe = new URL(`/kkutu_bulletin_${crypto.randomUUID().slice(0, 8)}.html`, pageUrl);
+    try {
+        const res = await fetch(probe.href, {
+            headers: { 'Accept': 'text/html', 'User-Agent': USER_AGENT },
+            signal: AbortSignal.timeout(5000),
+        });
+        if (res.body) res.body.cancel();
+        // 없는 주소를 메인 페이지 등으로 리다이렉트하는 건 흔한 404 처리라서 괜찮음
+        return res.ok
+            && new URL(res.url || probe.href).pathname === probe.pathname
+            && (res.headers.get('Content-Type') || '').includes('text/html');
+    } catch {
+        // 확인이 안 되면 업데이트 로그는 받아졌으니 그대로 믿음
+        return false;
+    }
+}
+
 // 서버에서 업데이트 로그를 받아옴. 실패하면 예외를 던짐
-async function fetchBulletin(target) {
+async function fetchBulletin(target, auto) {
     const res = await fetch(target.href, {
         headers: { 'Accept': 'text/html', 'User-Agent': USER_AGENT },
         signal: AbortSignal.timeout(8000),
@@ -158,6 +180,12 @@ async function fetchBulletin(target) {
     if (!type.includes('text/html')) throw new Error(`Not HTML: ${type}`);
     const length = Number(res.headers.get('Content-Length'));
     if (length > BULLETIN_MAX_CHARS * 4) throw new Error('Too large');
+    if (auto && await answersAnyPath(finalUrl.href)) {
+        if (res.body) res.body.cancel();
+        const error = new Error('Server answers any path');
+        error.notBulletin = true; // 저장본도 내주지 않음
+        throw error;
+    }
 
     const html = await inlineStylesheets(res, finalUrl.href);
     if (!html.trim()) throw new Error('Empty');
@@ -165,7 +193,7 @@ async function fetchBulletin(target) {
     return { html, url: finalUrl.href };
 }
 
-async function handleBulletin(target, env, ctx) {
+async function handleBulletin(target, auto, env, ctx) {
     if (target.pathname !== BULLETIN_PATH) {
         return json({ error: 'URL not allowed' }, 403, 0);
     }
@@ -179,10 +207,10 @@ async function handleBulletin(target, env, ctx) {
 
     let fresh;
     try {
-        fresh = await fetchBulletin(target);
+        fresh = await fetchBulletin(target, auto);
     } catch (e) {
         // 서버가 꺼졌거나 업데이트 로그를 못 받아오면 마지막으로 저장해 둔 내용을 내줌
-        const saved = await readSaved();
+        const saved = e && e.notBulletin ? null : await readSaved();
         if (saved && saved.html) {
             return json({
                 html: saved.html,
@@ -227,8 +255,8 @@ export default {
         const { target, error } = parseTarget(request);
         if (error) return error;
 
-        const { pathname } = new URL(request.url);
-        if (pathname === '/bulletin') return handleBulletin(target, env, ctx);
+        const { pathname, searchParams } = new URL(request.url);
+        if (pathname === '/bulletin') return handleBulletin(target, searchParams.get('auto') === '1', env, ctx);
         return handleCount(target);
     },
 };

@@ -1,0 +1,472 @@
+/* =====================================================================
+   끄투 운영 문서 (operation.js)
+   틀(머리, 두 칸, 검색창, 목록, 앞뒤 단추)은 encyclopedia.css의 .ency-* 를 그대로 쓰고,
+   여기에는 문서 본문(제목, 목록, 코드, 표, 알림 상자)과 목차·검색 결과만 둠.
+   사이트 공통 색 변수만 써서 다크/라이트와 클래식 디자인을 따라감.
+   ===================================================================== */
+
+.ops-root {
+    --ops-code-bg: color-mix(in srgb, var(--text-color) 5%, var(--bg-card));
+    --ops-inline-bg: color-mix(in srgb, var(--text-color) 9%, transparent);
+    --ops-warn: #e0962a;
+    --ops-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+}
+
+/* ---------- 왼쪽: 고른 문서의 절 목록 ---------- */
+.ops-toc {
+    margin: 2px 0 8px 14px;
+    padding-left: 2px;
+    border-left: 1px solid var(--border-color);
+}
+
+.ops-toc-li {
+    display: block;
+    margin-left: -3px;
+    padding: 4px 10px 4px 13px;
+    border-left: 2px solid transparent;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+    line-height: 1.45;
+    text-decoration: none;
+    word-break: keep-all;
+}
+
+.ops-toc-li:hover {
+    color: var(--text-color);
+}
+
+.ops-toc-li[aria-current="true"] {
+    border-left-color: var(--accent-primary);
+    color: var(--text-color);
+    font-weight: 600;
+}
+
+.ops-toc-li:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: -2px;
+    border-radius: 4px;
+}
+
+/* ---------- 왼쪽: 검색 결과 ---------- */
+.ops-hit {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.ops-hit + .ops-hit {
+    margin-top: 2px;
+}
+
+.ops-snip {
+    display: -webkit-box;
+    margin-top: 3px;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.5;
+    word-break: break-all;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+/* ---------- 가운데: 문서 ---------- */
+.ops-doc {
+    max-width: 760px;
+}
+
+.ops-summary {
+    margin: 14px 0 0;
+    color: var(--text-muted);
+    font-size: 1.05rem;
+    line-height: 1.75;
+    word-break: keep-all;
+}
+
+/* 좁은 화면에서만 보이는 목차 (넓으면 왼쪽 목록 안에 있음) */
+.ops-toc-inline {
+    display: none;
+    margin: 22px 0 0;
+    padding: 14px 16px;
+    background: var(--ops-code-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    font-size: 0.92rem;
+}
+
+.ops-toc-inline strong {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.ops-toc-inline ol {
+    margin: 0;
+    padding-left: 1.4em;
+}
+
+.ops-toc-inline li + li {
+    margin-top: 2px;
+}
+
+.ops-toc-inline .ops-toc-li {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: none;
+    color: var(--accent-secondary);
+    font-size: inherit;
+}
+
+/* ---------- 본문 ---------- */
+.ops-body {
+    margin-top: 8px;
+    font-size: 1rem;
+    line-height: 1.8;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.ops-body > :first-child {
+    margin-top: 24px;
+}
+
+.ops-body p {
+    margin: 14px 0 0;
+}
+
+.ops-body a {
+    color: var(--accent-secondary);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent-secondary) 40%, transparent);
+    text-underline-offset: 3px;
+}
+
+.ops-body a:hover {
+    text-decoration-color: currentColor;
+}
+
+.ops-body strong {
+    font-weight: 700;
+}
+
+.ops-h {
+    position: relative;
+    scroll-margin-top: calc(var(--ency-top) + 8px);
+    margin: 0;
+    line-height: 1.4;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.ops-h2 {
+    margin-top: 48px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-color);
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.ops-body > .ops-h2:first-child {
+    margin-top: 32px;
+}
+
+.ops-h3 {
+    margin-top: 32px;
+    font-size: 1.08rem;
+    font-weight: 700;
+}
+
+.ops-h code {
+    font-size: 0.86em;
+}
+
+/* 제목 옆 링크 단추: 마우스를 올렸을 때만 */
+.ops-anchor {
+    position: relative;
+    margin-left: 8px;
+    padding: 0 4px;
+    color: var(--text-muted) !important;
+    font-weight: 400;
+    text-decoration: none !important;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.ops-h:hover .ops-anchor,
+.ops-anchor:focus-visible,
+.ops-anchor[data-copied] {
+    opacity: 1;
+}
+
+.ops-anchor[data-copied]::after {
+    content: attr(data-copied);
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    margin-left: 6px;
+    padding: 2px 8px;
+    transform: translateY(-50%);
+    background: var(--text-color);
+    border-radius: 6px;
+    color: var(--bg-card);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+/* 검색 결과로 열었을 때 그 절 제목을 잠깐 밝힘 */
+.ops-flash {
+    animation: ops-flash 1.8s ease-out;
+}
+
+@keyframes ops-flash {
+    0%, 30% { background: color-mix(in srgb, var(--accent-primary) 22%, transparent); }
+    100% { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ops-flash {
+        animation: none;
+    }
+}
+
+/* 목록 */
+.ops-body ul,
+.ops-body ol {
+    margin: 12px 0 0;
+    padding-left: 1.5em;
+}
+
+.ops-body li {
+    margin-top: 6px;
+}
+
+.ops-body li > ul,
+.ops-body li > ol,
+.ops-body li > p,
+.ops-body li > .ops-code,
+.ops-body li > .ops-table-wrap,
+.ops-body li > .ops-callout {
+    margin-top: 8px;
+}
+
+.ops-body li::marker {
+    color: var(--text-muted);
+}
+
+.ops-body ol > li::marker {
+    font-weight: 600;
+}
+
+/* 글자 안 코드 */
+.ops-body code {
+    padding: 0.1em 0.38em;
+    background: var(--ops-inline-bg);
+    border-radius: 5px;
+    font-family: var(--ops-mono);
+    font-size: 0.86em;
+    word-break: normal;
+    overflow-wrap: anywhere;
+}
+
+/* 코드 블록 */
+.ops-code {
+    margin: 16px 0 0;
+    overflow: hidden;
+    background: var(--ops-code-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+
+.ops-code-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 6px 0 14px;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 0.76rem;
+}
+
+.ops-copy {
+    padding: 2px 10px;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--text-muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ops-copy:hover,
+.ops-copy:focus-visible {
+    background: var(--bg-card-hover);
+    border-color: var(--border-color);
+    color: var(--text-color);
+}
+
+/* 글자 크기·줄 간격은 pre에 둠 (code에만 두면 pre의 본문 줄 간격이 줄마다 남음) */
+.ops-code pre {
+    margin: 0;
+    padding: 11px 16px 13px;
+    overflow-x: auto;
+    font-family: var(--ops-mono);
+    font-size: 0.85rem;
+    line-height: 1.6;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color) transparent;
+}
+
+.ops-code pre code {
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: pre;
+    word-break: normal;
+    overflow-wrap: normal;
+}
+
+/* 표 */
+.ops-table-wrap {
+    margin: 16px 0 0;
+    overflow-x: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color) transparent;
+}
+
+.ops-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.ops-table th,
+.ops-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+    vertical-align: top;
+}
+
+.ops-table th {
+    background: var(--ops-code-bg);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ops-table tr:last-child td {
+    border-bottom: none;
+}
+
+.ops-table td code {
+    overflow-wrap: anywhere;
+}
+
+/* 알림 상자 */
+.ops-callout {
+    margin: 16px 0 0;
+    padding: 12px 16px;
+    background: color-mix(in srgb, var(--text-color) 4%, transparent);
+    border-left: 3px solid var(--border-color);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.95rem;
+}
+
+.ops-callout.is-note {
+    background: color-mix(in srgb, var(--accent-primary) 9%, transparent);
+    border-left-color: var(--accent-primary);
+}
+
+.ops-callout.is-warn {
+    background: color-mix(in srgb, var(--ops-warn) 11%, transparent);
+    border-left-color: var(--ops-warn);
+}
+
+.ops-callout-label {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--accent-secondary);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.ops-callout.is-warn .ops-callout-label {
+    color: var(--ops-warn);
+}
+
+[data-theme="light"] .ops-callout.is-warn .ops-callout-label {
+    color: #b06a0c;
+}
+
+.ops-callout > :nth-child(2),
+.ops-callout > :first-child {
+    margin-top: 0;
+}
+
+/* 출처 안내의 바깥 링크 */
+.ops-about-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ops-about-links a {
+    color: var(--accent-secondary);
+}
+
+/* ---------- 좁은 칸 (encyclopedia.css의 @container와 같은 너비) ---------- */
+@container ency (max-width: 699.98px) {
+    .ops-toc-inline {
+        display: block;
+    }
+
+    .ops-toc {
+        margin-left: 18px;
+    }
+
+    .ops-toc-li {
+        padding-top: 7px;
+        padding-bottom: 7px;
+        font-size: 0.92rem;
+    }
+
+    .ops-h2 {
+        font-size: 1.2rem;
+    }
+
+    /* 손가락으로는 마우스를 올릴 수 없으니 링크 단추를 늘 흐리게 보여 줌 */
+    .ops-anchor {
+        opacity: 0.5;
+    }
+}
+
+/* ---------- 클래식 디자인 ---------- */
+[data-design="classic"] .ops-code,
+[data-design="classic"] .ops-table-wrap,
+[data-design="classic"] .ops-toc-inline {
+    border-radius: var(--radius);
+}
+
+[data-design="classic"] .ops-callout {
+    border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+[data-design="classic"] .ops-body code,
+[data-design="classic"] .ops-copy {
+    border-radius: var(--radius);
+}

@@ -35,6 +35,7 @@ const serversData = [
                 ],
                 url: 'https://kkutu.kr',
                 url2: '#',
+                bulletin: false, // 소개 페이지라 업데이트 로그를 찾지 않음
                 startYear: 2025.5,
                 endYear: null,
                 operator: '쪼리핑',
@@ -144,6 +145,7 @@ const serversData = [
                 ],
                 url: 'https://kkutu.io/',
                 url2: '#',
+                bulletin: false, // 소개 페이지라 업데이트 로그를 찾지 않음
                 startYear: 2022,
                 endYear: null,
                 operator: '김도훈',
@@ -172,6 +174,7 @@ const serversData = [
                 ],
                 url: 'https://kkutu.co.kr',
                 url2: '#',
+                bulletin: false, // 소개 페이지라 업데이트 로그를 찾지 않음
                 startYear: 2017,
                 endYear: null,
                 description: `기상천외한 끝말잇기를 웹게임으로! 끄투코리아
@@ -645,6 +648,7 @@ const serversData = [
                 ],
                 url: 'https://copy-bid-676628.framer.app/',
                 url2: '#',
+                bulletin: false, // 소개 페이지라 업데이트 로그를 찾지 않음
                 startYear: 2020.5,
                 endYear: 2023.5,
                 operator: '문창영',
@@ -802,7 +806,7 @@ const serversData = [
                 startYear: 2022,
                 endYear: 2025,
                 operator: '제 2의 끄투',
-                description: '"제 2의 끄투"라는 분이 운영하던 프리서버고, 2022년 후반기부터 2025년 초반까지 운영했던 프리 서버예요.',
+                description: '"제 2의 끄투"라는 분이 운영하던 프리서버고, 2022년 후반기부터 2025년 초반까지 운영했던 프리 서버예요. 운영자를 선출하는 방식이 특이했어요.',
                 relatedLinks: []
             },
             {
@@ -995,6 +999,7 @@ const serversData = [
                 ],
                 url: 'https://mahan.kr/',
                 url2: '#',
+                bulletin: false, // 소개 페이지라 업데이트 로그를 찾지 않음
                 startYear: 2024,
                 endYear: null,
                 operator: '마한',

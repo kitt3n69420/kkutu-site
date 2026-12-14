@@ -1,0 +1,838 @@
+/* =====================================================================
+   게임 모드·특수 규칙 백과 (encyclopedia.js)
+   왼쪽에 목록, 가운데에 고른 항목을 크게. 상자 없이 가는 줄과 여백으로만 나눔.
+   좁은 화면(@container 700px 미만)에서는 목록과 설명을 한 화면씩.
+   사이트 공통 색 변수만 써서 다크/라이트와 클래식 디자인을 따라감.
+   ===================================================================== */
+
+#encyclopedia-view,
+#operation-view {
+    padding: 0 32px 40px;
+    container: ency / inline-size;
+}
+
+.ency-root {
+    --ency-top: 16px; /* 목록이 붙는 높이 */
+    line-height: 1.7;
+}
+
+[data-design="classic"] .ency-root {
+    --ency-top: calc(var(--appbar-height, 0px) + 16px);
+}
+
+/* JS가 hidden 속성으로 숨기는 요소가 display 지정에 묻히지 않도록 */
+.ency-root [hidden] {
+    display: none !important;
+}
+
+/* ---------- 머리 ---------- */
+.ency-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 8px 0 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.ency-head h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0;
+    font-size: 1.6rem;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+}
+
+.ency-head h2 small {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    font-weight: 400;
+}
+
+.ency-intro {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+}
+
+.ency-view-btn {
+    flex: none;
+    padding: 7px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.ency-view-btn:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--accent-primary);
+}
+
+/* ---------- 두 칸 ---------- */
+.ency-layout {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    gap: 0 56px;
+    align-items: start;
+}
+
+.ency-side {
+    position: sticky;
+    top: var(--ency-top);
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--ency-top) - 16px);
+    min-height: 360px;
+}
+
+.ency-main {
+    min-width: 0;
+    scroll-margin-top: var(--ency-top);
+}
+
+/* ---------- 검색창 ---------- */
+.ency-search {
+    flex: none;
+    display: flex;
+    align-items: center;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.ency-search:focus-within {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--accent-glow, rgba(99, 102, 241, 0.15));
+}
+
+.ency-search-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-left: 13px;
+    background: var(--text-muted);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.ency-search-input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 10px;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.95rem;
+}
+
+.ency-search-input::placeholder {
+    color: var(--text-muted);
+}
+
+.ency-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    display: none;
+}
+
+.ency-search-clear {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    margin-right: 7px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.ency-search-clear:hover {
+    background: var(--bg-card-hover);
+    color: var(--text-color);
+}
+
+/* ---------- 정렬 ---------- */
+.ency-sort {
+    flex: none;
+    display: flex;
+    gap: 2px;
+    margin-top: 10px;
+    padding: 3px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+
+.ency-sort button {
+    flex: 1 1 0;
+    padding: 5px 4px;
+    background: none;
+    border: none;
+    border-radius: 7px;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ency-sort button:hover {
+    color: var(--text-color);
+}
+
+.ency-sort button[aria-pressed="true"] {
+    background: var(--bg-card);
+    color: var(--text-color);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.ency-status {
+    flex: none;
+    margin: 10px 2px 0;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+}
+
+/* ---------- 목록 ---------- */
+.ency-list {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: 10px -6px 0;
+    padding: 0 6px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color) transparent;
+}
+
+.ency-group {
+    margin: 18px 10px 4px;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.ency-group:first-child {
+    margin-top: 6px;
+}
+
+.ency-li {
+    display: block;
+    width: 100%;
+    padding: 6px 10px;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    text-align: left;
+    word-break: keep-all;
+    cursor: pointer;
+}
+
+.ency-li:hover {
+    background: var(--bg-card-hover);
+}
+
+.ency-li[aria-current="true"] {
+    background: color-mix(in srgb, var(--accent-primary) 16%, transparent);
+    box-shadow: inset 3px 0 0 var(--accent-primary);
+    font-weight: 600;
+}
+
+.ency-li:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: -2px;
+}
+
+.ency-li-sub {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 400;
+}
+
+.ency-other {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 10px 12px;
+    background: none;
+    border: 1px dashed var(--border-color);
+    border-radius: 8px;
+    color: var(--accent-secondary);
+    font: inherit;
+    font-size: 0.88rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ency-other:hover {
+    border-color: var(--accent-secondary);
+}
+
+/* ---------- 가운데: 고른 항목 ---------- */
+.ency-detail {
+    max-width: 720px;
+}
+
+.ency-back {
+    display: none;
+    margin: 0 0 16px;
+    padding: 6px 0;
+    background: none;
+    border: none;
+    color: var(--accent-secondary);
+    font: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+
+.ency-eyebrow {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+}
+
+.ency-d-title {
+    margin: 2px 0 0;
+    font-size: 2.1rem;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    word-break: keep-all;
+}
+
+/* 일부 서버에만 있는 항목의 서버 이름표 */
+.ency-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ency-tag {
+    padding: 1px 10px;
+    border: 1px solid var(--srv, var(--border-color));
+    border: 1px solid color-mix(in srgb, var(--srv, #888) 55%, transparent);
+    background: color-mix(in srgb, var(--srv, #888) 14%, transparent);
+    border-radius: 999px;
+    color: var(--text-color);
+    font-size: 0.8rem;
+    line-height: 1.7;
+    white-space: nowrap;
+}
+
+.ency-tag.code-only {
+    border-style: dashed;
+    background: transparent;
+    color: var(--text-muted);
+}
+
+.ency-tag small {
+    margin-left: 5px;
+    font-size: 0.72rem;
+}
+
+.ency-d-desc {
+    margin: 22px 0 0;
+    font-size: 1.15rem;
+    line-height: 1.85;
+    word-break: keep-all;
+}
+
+.ency-d-code {
+    margin: 12px 0 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.ency-d-code code {
+    color: var(--text-color);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.ency-d-note {
+    margin: 20px 0 0;
+    padding: 12px 16px;
+    background: var(--bg-secondary);
+    border-left: 3px solid var(--border-color);
+    border-radius: 0 8px 8px 0;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    line-height: 1.75;
+    word-break: keep-all;
+}
+
+.ency-d-section {
+    margin-top: 32px;
+}
+
+.ency-d-section h4 {
+    margin: 0 0 6px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.ency-names {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ency-names li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+    padding: 8px 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.ency-names li:last-child {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.ency-name {
+    font-weight: 600;
+}
+
+.ency-where {
+    color: var(--text-muted);
+    font-size: 0.86rem;
+}
+
+.ency-memo {
+    font-style: italic;
+}
+
+.ency-pager {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 44px;
+}
+
+.ency-pager button {
+    flex: 0 1 48%;
+    padding: 10px 14px;
+    background: none;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.4;
+    word-break: keep-all;
+    cursor: pointer;
+}
+
+.ency-pager button:hover {
+    border-color: var(--accent-primary);
+}
+
+.ency-pager .ency-prev {
+    text-align: left;
+}
+
+.ency-pager .ency-next {
+    margin-left: auto;
+    text-align: right;
+}
+
+.ency-pager small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.76rem;
+    font-weight: 400;
+}
+
+mark.ency-hit {
+    padding: 0 1px;
+    background: color-mix(in srgb, var(--accent-primary) 28%, transparent);
+    border-radius: 3px;
+    color: inherit;
+}
+
+/* ---------- 결과 없음 ---------- */
+.ency-empty {
+    padding: 16px 4px;
+    font-size: 0.92rem;
+}
+
+.ency-empty p {
+    margin: 0 0 10px;
+}
+
+.ency-tip {
+    color: var(--text-muted);
+    font-size: 0.84rem;
+}
+
+.ency-link {
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--accent-secondary);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ency-link:hover {
+    text-decoration: underline;
+}
+
+/* ---------- 서버별 대조표: 목록 칸을 접고 넓게 ---------- */
+.ency-root.is-table .ency-layout {
+    display: block;
+}
+
+.ency-root.is-table .ency-side {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    height: auto;
+    min-height: 0;
+}
+
+.ency-root.is-table .ency-search {
+    flex: 1 1 280px;
+    max-width: 440px;
+}
+
+.ency-root.is-table .ency-sort {
+    flex: 0 0 300px;
+    margin: 0;
+}
+
+.ency-root.is-table .ency-status {
+    margin: 0;
+}
+
+.ency-root.is-table .ency-list {
+    display: none;
+}
+
+.ency-root.is-table .ency-other {
+    width: auto;
+}
+
+.ency-sub {
+    margin: 16px 0 10px;
+    color: var(--text-muted);
+    font-size: 0.86rem;
+}
+
+.ency-table-wrap {
+    max-height: 78vh;
+    overflow: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    scrollbar-color: var(--border-color) transparent;
+}
+
+.ency-table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--bg-card);
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+
+.ency-table th,
+.ency-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border-color);
+    text-align: center;
+    vertical-align: middle;
+}
+
+.ency-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg-secondary);
+    box-shadow: inset 0 3px 0 var(--srv, transparent);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ency-table thead th small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 400;
+}
+
+.ency-table th[scope="row"],
+.ency-table .ency-cat-row th,
+.ency-table .ency-th-name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 150px;
+    max-width: 210px;
+    background: var(--bg-card);
+    border-right: 1px solid var(--border-color);
+    text-align: left;
+    white-space: normal;
+}
+
+.ency-table .ency-th-name {
+    z-index: 3;
+    background: var(--bg-secondary);
+}
+
+.ency-table .ency-row-name .ency-link {
+    color: var(--text-color);
+    font-weight: 600;
+}
+
+.ency-table .ency-cat-row th,
+.ency-table .ency-cat-row td {
+    background: var(--bg-secondary);
+    font-weight: 700;
+}
+
+.ency-table tbody tr:not(.ency-cat-row):hover th,
+.ency-table tbody tr:not(.ency-cat-row):hover td {
+    background: var(--bg-card-hover);
+}
+
+.ency-cell {
+    min-width: 56px;
+    max-width: 140px;
+    white-space: normal;
+    word-break: keep-all;
+}
+
+.ency-cell.same {
+    color: var(--accent-secondary);
+    font-weight: 700;
+}
+
+.ency-cell.unused {
+    color: var(--text-muted);
+    font-weight: 400;
+    text-decoration: underline dotted;
+}
+
+.ency-cell .ency-memo {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+}
+
+/* ---------- 이름 정한 방법과 출처 ---------- */
+.ency-about {
+    max-width: 720px;
+    margin-top: 56px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 0.88rem;
+}
+
+.ency-root.is-table .ency-about {
+    max-width: none;
+}
+
+.ency-about summary {
+    color: var(--text-color);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ency-about p {
+    margin: 12px 0;
+}
+
+.ency-sources-wrap {
+    overflow-x: auto;
+}
+
+.ency-sources {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.ency-sources th,
+.ency-sources td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+}
+
+.ency-sources th {
+    font-weight: 500;
+}
+
+.ency-sources td:first-child {
+    color: var(--text-color);
+}
+
+.ency-sources a {
+    color: var(--accent-secondary);
+}
+
+/* ---------- 좁은 칸: 목록과 설명을 한 화면씩 (encyclopedia.js의 stacked()와 같은 너비) ---------- */
+@container ency (max-width: 699.98px) {
+    .ency-layout {
+        display: block;
+    }
+
+    .ency-side {
+        position: static;
+        height: auto;
+        min-height: 0;
+    }
+
+    .ency-list {
+        margin: 6px 0 0;
+        padding: 0 0 8px;
+        overflow: visible;
+    }
+
+    .ency-li {
+        padding: 10px 12px;
+        font-size: 1rem;
+    }
+
+    .ency-root:not(.is-table):not(.pane-detail) .ency-main {
+        display: none;
+    }
+
+    .ency-root.pane-detail:not(.is-table) .ency-side {
+        display: none;
+    }
+
+    .ency-back {
+        display: inline-block;
+    }
+
+    .ency-d-title {
+        font-size: 1.65rem;
+    }
+
+    .ency-d-desc {
+        font-size: 1.05rem;
+    }
+
+    .ency-root.is-table .ency-sort {
+        flex: 1 1 100%;
+    }
+}
+
+/* ---------- 휴대폰 ---------- */
+@media (max-width: 600px) {
+    #encyclopedia-view,
+    #operation-view {
+        padding: 0 16px 32px;
+    }
+
+    /* 왼쪽 위에 떠 있는 메뉴 단추(38px) 밑으로 '← 목록'과 절 제목이 숨지 않도록 */
+    .ency-root {
+        --ency-top: 60px;
+    }
+
+    .ency-head {
+        align-items: flex-start;
+    }
+
+    .ency-head h2 {
+        font-size: 1.35rem;
+    }
+
+    .ency-intro {
+        font-size: 0.86rem;
+    }
+
+    .ency-view-btn {
+        padding: 6px 12px;
+        font-size: 0.82rem;
+    }
+
+    .ency-search-input {
+        font-size: 16px; /* iOS가 확대하지 않도록 */
+    }
+
+    .ency-table th[scope="row"],
+    .ency-table .ency-cat-row th,
+    .ency-table .ency-th-name {
+        min-width: 110px;
+        max-width: 140px;
+    }
+}
+
+/* ---------- 클래식 디자인 ---------- */
+[data-design="classic"] #encyclopedia-view,
+[data-design="classic"] #operation-view {
+    padding: 0 var(--page-pad) 40px;
+}
+
+[data-design="classic"] .ency-head h2 {
+    font-weight: 500;
+}
+
+[data-design="classic"] .ency-search {
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    border-color: transparent;
+}
+
+[data-design="classic"] .ency-search:focus-within {
+    box-shadow: var(--shadow-2), inset 0 -2px 0 var(--accent-primary);
+}
+
+[data-design="classic"] .ency-sort,
+[data-design="classic"] .ency-view-btn,
+[data-design="classic"] .ency-pager button,
+[data-design="classic"] .ency-li {
+    border-radius: var(--radius);
+}
+
+[data-design="classic"] .ency-table-wrap {
+    border: none;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+}
+
+[data-design="classic"] .ency-tag,
+[data-design="classic"] mark.ency-hit {
+    border-radius: var(--radius);
+}
+
+@media (max-width: 600px) {
+    [data-design="classic"] #encyclopedia-view,
+    [data-design="classic"] #operation-view {
+        padding: 0 16px 32px;
+    }
+}

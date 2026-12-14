@@ -163,13 +163,13 @@ function normalizeColorForDarkTheme(hexColor) {
 }
 
 // OKLCH 문자열로 반환 (CSS에서 직접 사용 가능)
-function hexToNormalizedOklch(hexColor, hueShift = 0) {
+function hexToNormalizedOklch(hexColor, hueShift = 0, lightness = 0.70) {
     const rgb = hexToRgb(hexColor);
     const oklab = rgbToOklab(rgb.r, rgb.g, rgb.b);
     const oklch = oklabToOklch(oklab.L, oklab.a, oklab.b);
 
     // 다크 테마용 정규화
-    const normalizedL = 0.70;
+    const normalizedL = lightness;
     let h = (oklch.h + hueShift) % 360;
     if (h < 0) h += 360;
 
@@ -187,6 +187,11 @@ function getGradientColors(hexColor) {
     const color1 = hexToNormalizedOklch(hexColor, -15);  // Hue 약간 낮춤
     const color2 = hexToNormalizedOklch(hexColor, 15);   // Hue 약간 높임
     return { color1, color2 };
+}
+
+// 클래식 디자인용 단색: Hue를 틀지 않은 한 가지 색. 위에 흰 글씨를 올려도 읽히도록 조금 어둡게
+function getSolidColor(hexColor) {
+    return hexToNormalizedOklch(hexColor, 0, 0.56);
 }
 
 function getHueFromHex(hex) {
@@ -280,22 +285,27 @@ document.addEventListener('click', hideTooltip);
 const grid = document.getElementById('grid');
 const detailView = document.getElementById('detailView');
 const detailCard = document.getElementById('detailCard');
-const themeToggle = document.getElementById('themeToggle');
+
+// 설정 버튼 + 설정 창 (테마·디자인·타임머신)
+const settingsBtn = document.getElementById('settingsBtn');
+const settingsText = document.getElementById('settingsText');
+const settingsModal = document.getElementById('settingsModal');
+const themeSegment = document.getElementById('themeSegment');
+const designSegment = document.getElementById('designSegment');
 
 // Time Machine Elements
-const timeMachineBtn = document.getElementById('timeMachineBtn');
-const timeMachinePopup = document.getElementById('timeMachinePopup');
 const timeMachineSlider = document.getElementById('timeMachineSlider');
-const timeMachineDisplay = document.getElementById('timeMachineDisplay');
 const timeMachinePopupDisplay = document.getElementById('timeMachinePopupDisplay');
 
 // Detail Elements
 const detailTitle = document.getElementById('detailTitle');
+const detailAvatar = document.getElementById('detailAvatar'); // 클래식 디자인에서만 보임
 const detailApps = document.getElementById('detailTags');
 const detailDesc = document.getElementById('detailDesc');
 const detailRelatedLinks = document.getElementById('detailRelatedLinks');
 const connectBtn = document.getElementById('connectBtn');
 const backBtn = document.getElementById('backBtn');
+const detailDismissBtn = document.getElementById('detailDismissBtn'); // 클래식 디자인의 "닫기"
 const bulletinBackBtn = document.getElementById('bulletinBackBtn');
 const bulletinStatus = document.getElementById('bulletinStatus');
 const bulletinFrameWrap = document.getElementById('bulletinFrameWrap');
@@ -303,25 +313,85 @@ const bulletinMessage = document.getElementById('bulletinMessage');
 
 let activeCardId = null;
 
+// ========== 설정 창 ==========
+// 오른쪽 위 설정 버튼 하나에 테마·디자인·타임머신을 모아 두고, 누르면 화면 가운데에 창으로 띄움
+function markSegment(segment, value) {
+    segment.querySelectorAll('button').forEach(b => {
+        b.setAttribute('aria-pressed', b.dataset.value === value ? 'true' : 'false');
+    });
+}
+
+function isSettingsOpen() {
+    return !settingsModal.hidden;
+}
+
+function setSettingsOpen(open) {
+    if (open === isSettingsOpen()) return;
+    settingsModal.hidden = !open;
+    settingsBtn.classList.toggle('open', open);
+    if (open) {
+        // 처음 고를 만한 곳(지금 선택된 칸)에 초점
+        const first = settingsModal.querySelector('.settings-segment [aria-pressed="true"]');
+        const visibleFirst = first && first.offsetParent !== null ? first : settingsModal.querySelector('.settings-close');
+        visibleFirst.focus({ preventScroll: true });
+    } else {
+        settingsBtn.focus({ preventScroll: true });
+    }
+}
+
+settingsBtn.addEventListener('click', () => setSettingsOpen(!isSettingsOpen()));
+
+// 바깥 어두운 부분이나 × 를 누르면 닫힘
+settingsModal.addEventListener('click', (e) => {
+    if (e.target.closest('[data-settings-close]')) setSettingsOpen(false);
+});
+
+// ESC는 설정 창만 닫음 (유니버스가 열려 있어도 유니버스까지 닫지 않게)
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !isSettingsOpen()) return;
+    setSettingsOpen(false);
+    e.stopImmediatePropagation();
+});
+
+// 유니버스를 연 동안 설정 창에 보이는 "목록으로 돌아가기"
+document.getElementById('universeExitBtn').addEventListener('click', () => {
+    setSettingsOpen(false);
+    if (window.UniverseView && window.UniverseView.isOpen()) window.UniverseView.close();
+});
+
 // Initialize Theme (기본값: 다크 모드)
 const savedTheme = localStorage.getItem('theme') || 'dark';
 document.documentElement.setAttribute('data-theme', savedTheme);
-updateThemeButton(savedTheme);
+markSegment(themeSegment, savedTheme);
 
-themeToggle.addEventListener('click', () => {
-    const currentTheme = document.documentElement.getAttribute('data-theme');
-    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-
-    document.documentElement.setAttribute('data-theme', newTheme);
-    localStorage.setItem('theme', newTheme);
-    updateThemeButton(newTheme);
+themeSegment.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-value]');
+    if (!btn) return;
+    document.documentElement.setAttribute('data-theme', btn.dataset.value);
+    localStorage.setItem('theme', btn.dataset.value);
+    markSegment(themeSegment, btn.dataset.value);
 });
 
-function updateThemeButton(theme) {
-    const icon = theme === 'dark' ? '☀️' : '🌙';
-    const text = theme === 'dark' ? '라이트 모드' : '다크 모드';
-    themeToggle.innerHTML = `<span class="theme-icon">${icon}</span><span class="theme-text">${text}</span>`;
+// ========== Design (모던 / 클래식) ==========
+// 모던: 기존 디자인(style.css), 클래식: 2015~2020년 초반 느낌의 플랫 디자인(classic.css)
+function isClassicDesign() {
+    return document.documentElement.getAttribute('data-design') === 'classic';
 }
+
+const savedDesign = localStorage.getItem('design') === 'classic' ? 'classic' : 'modern';
+document.documentElement.setAttribute('data-design', savedDesign);
+markSegment(designSegment, savedDesign);
+
+designSegment.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-value]');
+    if (!btn) return;
+    document.documentElement.setAttribute('data-design', btn.dataset.value);
+    localStorage.setItem('design', btn.dataset.value);
+    markSegment(designSegment, btn.dataset.value);
+    // 디자인마다 메뉴 모양이 달라서(격자 / 가로 스크롤) 스크롤 위치와 흐림 표시를 다시 맞춤
+    centerTab(document.querySelector('.category-tab.active'), false);
+    refreshTabsScroll();
+});
 
 // ========== Time Machine Logic ==========
 let currentMaxYear = 2026;
@@ -335,7 +405,7 @@ function updateTimeMachineDisplay() {
     const val = timeMachineSlider.value;
     const num = parseFloat(val);
 
-    let formatted = '타임머신';
+    let formatted = '지금';
     if (num >= somedayValue) {
         formatted = '모두 보기';
     } else if (num < currentMaxYear) {
@@ -345,19 +415,21 @@ function updateTimeMachineDisplay() {
         formatted = `${shortYear}년 ${half}`;
     }
 
-    timeMachineDisplay.textContent = formatted;
     timeMachinePopupDisplay.textContent = formatted;
 
+    // 타임머신을 쓰는 중이면 설정 버튼에 그 시점을 띄워서, 창을 닫아도 알 수 있게 함
+    const timeActive = num >= somedayValue || num < currentMaxYear;
+    settingsBtn.classList.toggle('time-active', timeActive);
+    settingsText.textContent = timeActive ? formatted : '설정';
+    settingsBtn.title = timeActive ? `설정 (타임머신: ${formatted})` : '설정';
+
     if (num >= somedayValue) {
-        timeMachineBtn.classList.add('time-active');
         document.body.classList.add('someday-filter');
         document.body.classList.remove('old-time-filter');
     } else if (num < currentMaxYear) {
-        timeMachineBtn.classList.add('time-active');
         document.body.classList.add('old-time-filter');
         document.body.classList.remove('someday-filter');
     } else {
-        timeMachineBtn.classList.remove('time-active');
         document.body.classList.remove('old-time-filter');
         document.body.classList.remove('someday-filter');
     }
@@ -438,21 +510,7 @@ function initTimeMachine() {
     updateTimeMachineDisplay();
     updateTimeMachineCards(true);
 
-    const timeMachineModal = document.getElementById('timeMachineModal');
-
-    timeMachineBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        timeMachineModal.classList.toggle('active');
-    });
-
-    timeMachinePopup.addEventListener('click', (e) => {
-        e.stopPropagation(); // Prevent closing when interacting with slider
-    });
-
-    document.addEventListener('click', () => {
-        timeMachineModal.classList.remove('active');
-    });
-
+    // 슬라이더는 설정 패널 안에 있음 (열고 닫기는 설정 패널 쪽에서 처리)
     timeMachineSlider.addEventListener('input', updateTimeMachineDisplay);
     timeMachineSlider.addEventListener('change', () => {
         // 무지개(hue) 정렬 중 모두 보기 진입/이탈 시, 실제 표시 색 기준으로 다시 정렬
@@ -471,6 +529,22 @@ window.activeServers = [];
 
 // Store player counts globally to persist across re-renders
 const serverPlayerCounts = {};
+
+// 클래식 디자인의 머리글자 아이콘에 쓸 글자.
+// 대부분 이름이 "끄투"로 시작해서 그 뒤 글자를 씀: "끄투코리아" → "코", "BF끄투" → "B"
+function getAvatarLetter(name) {
+    const rest = name.replace(/^끄투\s*/, '').trim();
+    return Array.from(rest || name)[0].toUpperCase();
+}
+
+// 클래식 디자인에서만 보이는 동그란 머리글자 아이콘 (모던에서는 CSS로 숨김)
+// 색은 카드의 --card-solid를 씀
+function createAvatar(name) {
+    const avatar = document.createElement('div');
+    avatar.className = 'card-avatar';
+    avatar.textContent = getAvatarLetter(name);
+    return avatar;
+}
 
 // 인원수 조회 프록시 주소. Cloudflare 워커 배포 후 워커 주소로 바꾸면 됨
 // 예: 'https://kkutu-coun  t.<내 서브도메인>.workers.dev/'
@@ -571,6 +645,12 @@ function renderServers(sortType = 'default') {
         card.style.setProperty('--accent-1-someday', someday.color1);
         card.style.setProperty('--accent-2-someday', someday.color2);
 
+        // 클래식 디자인용 단색 (모두 보기 모드용 색도 같이)
+        card.style.setProperty('--solid-normal', getSolidColor(server.color));
+        card.style.setProperty('--solid-someday', getSolidColor(server.somedayColor || server.color));
+
+        const avatar = createAvatar(server.name);
+
         const header = document.createElement('div');
         header.className = 'card-header';
 
@@ -602,6 +682,7 @@ function renderServers(sortType = 'default') {
             tags.appendChild(createTag(tag));
         });
 
+        card.appendChild(avatar);
         card.appendChild(header);
         card.appendChild(tags);
 
@@ -612,11 +693,21 @@ function renderServers(sortType = 'default') {
             const badge = document.createElement('a');
             badge.className = 'event-badge';
             const extra = activeEvents.length - 1;
-            badge.textContent = (activeEvent.title || '이벤트 중') + (extra > 0 ? ` +${extra}` : '');
+            // 모던은 이벤트 이름을 그대로, 클래식은 이름 줄에 들어가도록 짧게 "이벤트"만 보여줌
+            const fullLabel = document.createElement('span');
+            fullLabel.className = 'event-badge-full';
+            fullLabel.textContent = (activeEvent.title || '이벤트 중') + (extra > 0 ? ` +${extra}` : '');
+            const shortLabel = document.createElement('span');
+            shortLabel.className = 'event-badge-short';
+            shortLabel.textContent = extra > 0 ? `이벤트 ${activeEvents.length}` : '이벤트';
+            badge.appendChild(fullLabel);
+            badge.appendChild(shortLabel);
+            badge.title = activeEvents.map(ev => ev.title || '이벤트 중').join('\n');
             badge.href = activeEvent.link;
             badge.target = '_blank';
             badge.addEventListener('click', e => e.stopPropagation());
-            card.appendChild(badge);
+            // 이름과 인원 사이에 넣음 (모던에서는 카드 기준 절대 위치라 자리가 그대로임)
+            header.insertBefore(badge, playerCount);
         }
 
         card.addEventListener('click', () => openDetail(server, card));
@@ -770,6 +861,7 @@ utilities.forEach(util => {
         const { color1, color2 } = getGradientColors(util.color);
         a.style.setProperty('--card-accent-1', color1);
         a.style.setProperty('--card-accent-2', color2);
+        a.style.setProperty('--card-solid', getSolidColor(util.color));
     }
 
     // Create Header Container
@@ -792,6 +884,7 @@ utilities.forEach(util => {
         header.appendChild(tags);
     }
 
+    a.appendChild(createAvatar(util.name));
     a.appendChild(header);
 
     const desc = document.createElement('div');
@@ -820,6 +913,7 @@ games.forEach(game => {
         const { color1, color2 } = getGradientColors(game.color);
         a.style.setProperty('--card-accent-1', color1);
         a.style.setProperty('--card-accent-2', color2);
+        a.style.setProperty('--card-solid', getSolidColor(game.color));
     }
 
     // Create Header Container
@@ -842,6 +936,7 @@ games.forEach(game => {
         header.appendChild(tags);
     }
 
+    a.appendChild(createAvatar(game.name));
     a.appendChild(header);
 
     const desc = document.createElement('div');
@@ -869,6 +964,7 @@ function renderUnknownKkutuCard(entry, container) {
     el.dataset.end = entry.endYear;
     el.style.setProperty('--card-accent-1', UNKNOWN_KKUTU_GRAY);
     el.style.setProperty('--card-accent-2', UNKNOWN_KKUTU_GRAY);
+    el.style.setProperty('--card-solid', UNKNOWN_KKUTU_GRAY);
 
     const header = document.createElement('div');
     header.className = 'utility-header';
@@ -887,6 +983,7 @@ function renderUnknownKkutuCard(entry, container) {
         header.appendChild(tags);
     }
 
+    el.appendChild(createAvatar(entry.name));
     el.appendChild(header);
 
     const desc = document.createElement('div');
@@ -964,14 +1061,16 @@ const BULLETIN_HELPER_SCRIPT = `(function () {
     });
 })();`;
 
-const bulletinRequests = new Map(); // 업데이트 로그 주소 -> 요청 Promise (한 번 받은 건 다시 받지 않음)
+const bulletinRequests = new Map(); // 워커 요청 주소 -> 요청 Promise (한 번 받은 건 다시 받지 않음)
 let bulletinToken = 0; // 다른 서버로 넘어간 뒤 늦게 도착한 응답을 버리기 위함
 
-function loadBulletin(url) {
-    if (!bulletinRequests.has(url)) {
+// auto: 업데이트 로그가 있는지 모르는 주소를 확인하는 요청 (워커가 가짜 200 페이지를 걸러냄)
+function loadBulletin(url, auto = false) {
+    const requestUrl = BULLETIN_PROXY_URL + encodeURIComponent(url) + (auto ? '&auto=1' : '');
+    if (!bulletinRequests.has(requestUrl)) {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 20000);
-        const request = fetch(BULLETIN_PROXY_URL + encodeURIComponent(url), { signal: controller.signal })
+        const request = fetch(requestUrl, { signal: controller.signal })
             .then(res => {
                 if (!res.ok) throw new Error('Network error');
                 return res.json();
@@ -982,10 +1081,36 @@ function loadBulletin(url) {
             })
             .finally(() => clearTimeout(timeoutId));
         // 실패한 요청은 기억하지 않아서 다음에 열 때 다시 시도함
-        request.catch(() => bulletinRequests.delete(url));
-        bulletinRequests.set(url, request);
+        request.catch(() => bulletinRequests.delete(requestUrl));
+        bulletinRequests.set(requestUrl, request);
     }
-    return bulletinRequests.get(url);
+    return bulletinRequests.get(requestUrl);
+}
+
+// bulletin을 적지 않은 서버에서 확인해 볼 주소들: 서버 주소마다 /kkutu_bulletin.html
+// (bulletin: false로 적어 두면 확인하지 않음)
+function getBulletinGuesses(server) {
+    if (server.bulletin || server.bulletin === false) return [];
+    const guesses = [];
+    [server.activeUrl, server.url, server.url2].forEach(u => {
+        if (!u || u === '#') return;
+        try {
+            const guess = new URL('/kkutu_bulletin.html', u);
+            if (!['http:', 'https:'].includes(guess.protocol)) return;
+            if (!guesses.includes(guess.href)) guesses.push(guess.href);
+        } catch { /* 주소가 아니면 건너뜀 */ }
+    });
+    return guesses;
+}
+
+// 서버의 업데이트 로그를 받아옴. bulletin을 적어 둔 서버는 그 주소에서,
+// 안 적은 서버는 서버 주소들을 차례로 확인해서 처음 찾은 것을 씀
+function findBulletin(server) {
+    if (server.bulletin) return loadBulletin(server.bulletin);
+    return getBulletinGuesses(server).reduce(
+        (previous, url) => previous.catch(() => loadBulletin(url, true)),
+        Promise.reject(new Error('No bulletin'))
+    );
 }
 
 // 받아온 HTML의 상대 주소가 원래 서버 기준으로 풀리도록 <base>를 넣고, 보조 스크립트를 붙임
@@ -1029,7 +1154,7 @@ function showBulletin(server) {
     bulletinStatus.classList.remove('warning');
     bulletinMessage.textContent = '불러오는 중...';
 
-    loadBulletin(server.bulletin)
+    findBulletin(server)
         .then(data => {
             if (token !== bulletinToken) return;
             const time = formatBulletinTime(data.checkedAt);
@@ -1050,7 +1175,7 @@ function showBulletin(server) {
                 frame.classList.remove('loading');
                 if (token === bulletinToken) bulletinMessage.textContent = '';
             }, { once: true });
-            frame.srcdoc = buildBulletinDocument(data.html, data.url || server.bulletin);
+            frame.srcdoc = buildBulletinDocument(data.html, data.url);
             bulletinFrameWrap.prepend(frame);
         })
         .catch(() => {
@@ -1075,6 +1200,7 @@ function openDetail(server, sourceCard) {
 
     // Populate Content
     detailTitle.textContent = isSomedayModeActive() ? (server.displayName || server.name) : server.name;
+    detailAvatar.textContent = getAvatarLetter(server.name); // 목록 카드의 아이콘과 같은 글자
     detailDesc.textContent = server.description;
     
     const targetHref = server.activeUrl || (server.url !== '#' ? server.url : server.url2) || '#';
@@ -1109,18 +1235,26 @@ function openDetail(server, sourceCard) {
         }
         eventBtn.href = ev.link;
         eventBtn.target = '_blank';
-        eventBtn.textContent = `🎉 ${ev.title || '이벤트 공지 보기'}`;
+        eventBtn.textContent = ev.title || '이벤트 공지 보기';
         detailRelatedLinks.appendChild(eventBtn);
     });
 
     // 업데이트 로그 버튼: 이벤트 공지 다음 줄을 통째로 차지
-    if (server.bulletin) {
+    // bulletin을 적어 둔 서버는 바로 보여주고, 안 적은 서버는 업데이트 로그가 있는지
+    // 워커에 물어봐서 있을 때만 보여줌 (꺼져 있던 서버가 켜져서 새로 생긴 것도 이렇게 찾음)
+    if (server.bulletin || getBulletinGuesses(server).length > 0) {
         const bulletinBtn = document.createElement('button');
         bulletinBtn.type = 'button';
         bulletinBtn.className = 'related-btn bulletin-btn';
-        bulletinBtn.textContent = '📋 업데이트 로그';
+        bulletinBtn.textContent = '업데이트 로그';
         bulletinBtn.addEventListener('click', () => showBulletin(server));
         detailRelatedLinks.appendChild(bulletinBtn);
+        if (!server.bulletin) {
+            bulletinBtn.style.display = 'none';
+            findBulletin(server)
+                .then(() => { bulletinBtn.style.display = ''; })
+                .catch(() => { bulletinBtn.remove(); });
+        }
     }
 
     if (server.relatedLinks && server.relatedLinks.length > 0) {
@@ -1138,6 +1272,7 @@ function openDetail(server, sourceCard) {
     const { color1, color2 } = getGradientColors(server.color);
     detailCard.style.setProperty('--card-accent-1', color1);
     detailCard.style.setProperty('--card-accent-2', color2);
+    detailCard.style.setProperty('--card-solid', getSolidColor(server.color));
 
     // FLIP Animation
     // 1. First (Source)
@@ -1180,8 +1315,10 @@ function openDetail(server, sourceCard) {
         // Force Reflow
         detailCard.offsetHeight;
 
-        // Transition to Final State
-        detailCard.style.transition = 'transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)';
+        // Transition to Final State (클래식 디자인은 튕기지 않는 머티리얼 기본 곡선)
+        detailCard.style.transition = isClassicDesign()
+            ? 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+            : 'transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)';
         detailCard.style.transform = 'translate(0, 0) scale(1)';
     });
 }
@@ -1220,6 +1357,7 @@ function closeDetail() {
 }
 
 backBtn.addEventListener('click', closeDetail);
+detailDismissBtn.addEventListener('click', closeDetail);
 detailView.addEventListener('click', (e) => {
     if (e.target === detailView || e.target.classList.contains('detail-overlay')) {
         closeDetail();
@@ -1227,22 +1365,50 @@ detailView.addEventListener('click', (e) => {
 });
 
 // Category Filter - 단순화된 버전 (트랜지션 버그 방지)
-const categoryTabs = document.querySelectorAll('.category-tab');
+// data-category가 없는 탭(유니버스)은 화면을 바꾸지 않으므로 제외
+const categoryTabs = document.querySelectorAll('.category-tab[data-category]');
+const categoryTabsBar = document.querySelector('.category-tabs');
+
+// 메뉴가 한 줄 가로 스크롤일 때(클래식 디자인의 좁은 화면) 양 끝을 흐리게 해서 더 있다는 걸 보여줌
+function refreshTabsScroll() {
+    const max = categoryTabsBar.scrollWidth - categoryTabsBar.clientWidth;
+    categoryTabsBar.classList.toggle('fade-left', max > 1 && categoryTabsBar.scrollLeft > 1);
+    categoryTabsBar.classList.toggle('fade-right', max > 1 && categoryTabsBar.scrollLeft < max - 1);
+}
+
+// 고른 탭이 스크롤에 가려져 있으면 가운데로 끌어옴
+function centerTab(tab, smooth) {
+    if (!tab || categoryTabsBar.scrollWidth <= categoryTabsBar.clientWidth) return;
+    const barRect = categoryTabsBar.getBoundingClientRect();
+    const tabRect = tab.getBoundingClientRect();
+    const delta = (tabRect.left + tabRect.width / 2) - (barRect.left + barRect.width / 2);
+    categoryTabsBar.scrollTo({ left: categoryTabsBar.scrollLeft + delta, behavior: smooth ? 'smooth' : 'auto' });
+}
+
+categoryTabsBar.addEventListener('scroll', refreshTabsScroll, { passive: true });
+window.addEventListener('resize', refreshTabsScroll);
 const serversView = document.getElementById('servers-view');
 const extrasView = document.getElementById('extras-view');
 const utilitySection = document.querySelector('.utility-section[data-section="utility"]');
 const gamesSection = document.querySelector('.utility-section[data-section="games"]');
 const unknownView = document.getElementById('unknown-view');
+const encyclopediaView = document.getElementById('encyclopedia-view');
+const operationView = document.getElementById('operation-view');
 
 let currentView = 'servers';
 
 function switchView(category) {
+    // 예전 '모드·규칙 백과' 탭은 '게임 모드'와 '특수 규칙'으로 나뉨
+    if (category === '모드·규칙 백과') category = '게임 모드';
+
     // Remove active from all tabs
     categoryTabs.forEach(t => t.classList.remove('active'));
 
-    // Find and activate the correct tab
-    const activeTab = Array.from(categoryTabs).find(t => t.dataset.category === category);
+    // Find and activate the correct tab (데스크톱 전용/모바일 전용 탭 중 지금 보이는 것)
+    const activeTab = Array.from(categoryTabs).find(t => t.dataset.category === category && t.offsetParent !== null)
+        || Array.from(categoryTabs).find(t => t.dataset.category === category);
     if (activeTab) activeTab.classList.add('active');
+    centerTab(activeTab, true);
 
     // 모든 뷰 초기화
     serversView.classList.remove('active');
@@ -1250,6 +1416,8 @@ function switchView(category) {
     utilitySection.classList.remove('active');
     gamesSection.classList.remove('active');
     unknownView.classList.remove('active');
+    if (encyclopediaView) encyclopediaView.classList.remove('active');
+    if (operationView) operationView.classList.remove('active');
 
     // Handle view switching based on category
     if (category === '끄투 서버') {
@@ -1275,6 +1443,12 @@ function switchView(category) {
         // Separate standalone page, independent of utilities/games
         unknownView.classList.add('active');
         currentView = 'unknown';
+    } else if ((category === '게임 모드' || category === '특수 규칙') && encyclopediaView) {
+        encyclopediaView.classList.add('active');
+        currentView = 'encyclopedia';
+    } else if (category === '끄투 운영' && operationView) {
+        operationView.classList.add('active');
+        currentView = 'operation';
     }
 
     // Save preference
@@ -1287,22 +1461,106 @@ categoryTabs.forEach(tab => {
     });
 });
 
+// ========== 좁은 화면의 메뉴 서랍 ==========
+// 메뉴가 늘어나도 다 보이도록, 좁은 화면에서는 메뉴 탭을 왼쪽에서 나오는 서랍 안으로 옮김.
+// (#app-wrapper 안에 두면 타임머신의 filter 때문에 position: fixed가 화면 기준이 아니게 되어서 body 쪽 서랍으로 뺌)
+const navToggle = document.getElementById('navToggle');
+const navDrawer = document.getElementById('navDrawer');
+const navDrawerPanel = document.getElementById('navDrawerPanel');
+const navDrawerBody = document.getElementById('navDrawerBody');
+const narrowQuery = window.matchMedia('(max-width: 600px)');
+const tabsHome = document.createComment(' 넓은 화면에서 메뉴 탭이 놓이는 자리 ');
+categoryTabsBar.parentNode.insertBefore(tabsHome, categoryTabsBar);
+
+function isNavOpen() {
+    return document.body.classList.contains('nav-open');
+}
+
+function setNavOpen(open) {
+    if (open === isNavOpen()) return;
+    document.body.classList.toggle('nav-open', open);
+    navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+        const target = categoryTabsBar.querySelector('.category-tab.active') || categoryTabsBar.querySelector('.category-tab');
+        if (target) target.focus({ preventScroll: true });
+    } else if (navDrawer.contains(document.activeElement)) {
+        navToggle.focus({ preventScroll: true });
+    }
+}
+
+function placeTabs() {
+    if (narrowQuery.matches) {
+        if (categoryTabsBar.parentNode !== navDrawerBody) navDrawerBody.appendChild(categoryTabsBar);
+    } else {
+        setNavOpen(false);
+        if (categoryTabsBar.previousSibling !== tabsHome) tabsHome.parentNode.insertBefore(categoryTabsBar, tabsHome.nextSibling);
+    }
+    refreshTabsScroll();
+}
+
+placeTabs();
+if (narrowQuery.addEventListener) narrowQuery.addEventListener('change', placeTabs);
+else narrowQuery.addListener(placeTabs); // 옛 사파리
+
+navToggle.addEventListener('click', () => setNavOpen(!isNavOpen()));
+navDrawer.addEventListener('click', (e) => {
+    if (e.target.closest('[data-nav-close]')) {
+        setNavOpen(false);
+        return;
+    }
+    // 서랍에서 메뉴를 고르면 닫고, 새 화면은 맨 위부터 보여줌
+    const tab = e.target.closest('.category-tab');
+    if (!tab) return;
+    setNavOpen(false);
+    if (tab.dataset.category) window.scrollTo(0, 0);
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !isNavOpen()) return;
+    setNavOpen(false);
+    e.stopImmediatePropagation();
+});
+
+// 서랍을 왼쪽으로 밀면 닫힘
+let navTouch = null;
+navDrawerPanel.addEventListener('touchstart', (e) => {
+    navTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+navDrawerPanel.addEventListener('touchmove', (e) => {
+    if (!navTouch) return;
+    const dx = e.touches[0].clientX - navTouch.x;
+    const dy = e.touches[0].clientY - navTouch.y;
+    if (dx < -50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        navTouch = null;
+        setNavOpen(false);
+    }
+}, { passive: true });
+navDrawerPanel.addEventListener('touchend', () => { navTouch = null; });
+
 // Restore saved category or default
 const savedCategory = localStorage.getItem('selected-category') || '끄투 서버';
 switchView(savedCategory);
+refreshTabsScroll();
+// 웹 글꼴이 늦게 들어오면 탭 너비가 바뀌므로 한 번 더
+if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+        centerTab(categoryTabsBar.querySelector('.category-tab.active'), false);
+        refreshTabsScroll();
+    });
+}
 
 // Initialize Time Machine after cards have been rendered
 initTimeMachine();
 
-// Universe button (toggles open/close)
-const universeBtnEl = document.getElementById('universeBtn');
-if (universeBtnEl) {
-    universeBtnEl.addEventListener('click', () => {
-        if (!window.UniverseView) return;
-        if (window.UniverseView.isOpen()) window.UniverseView.close();
-        else window.UniverseView.open();
+// 유니버스: 메뉴의 유니버스 탭으로 열고, 유니버스의 로고·ESC·설정 창의 "목록으로 돌아가기"로 닫음
+document.querySelectorAll('.category-tab[data-action="universe"]').forEach(tab => {
+    tab.addEventListener('click', () => {
+        if (window.UniverseView && !window.UniverseView.isOpen()) {
+            setSettingsOpen(false);
+            window.UniverseView.open();
+        }
     });
-}
+});
 
 // Initialize Site Announcement
 if (window.announcement && window.announcement.visible) {

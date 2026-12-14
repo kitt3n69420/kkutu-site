@@ -1,0 +1,1289 @@
+/* =====================================================================
+   클래식 디자인
+   2015~2020년 초반에 많이 쓰이던 플랫/머티리얼 느낌의 디자인.
+   - 그라데이션·블러·빛번짐 없이 단색과 얕은 그림자만 사용
+   - 모서리는 2px로 거의 각지게, 알약 모양 대신 사각형 버튼
+   - 레이아웃: 단색 앱 바 + 왼쪽 메뉴(데스크톱) / 밑줄 탭(모바일),
+     서버는 동그란 머리글자 아이콘이 붙은 목록형 타일
+   html[data-design="classic"]일 때만 적용되고, 모던 디자인은 style.css 그대로 씀.
+   ===================================================================== */
+
+/* ---------- 색상 (다크: 머티리얼 다크 테마) ---------- */
+[data-design="classic"] {
+    --bg-color: #121212;
+    --bg-secondary: #262626;
+    --bg-card: #1e1e1e;
+    --bg-card-hover: #252525;
+    --text-color: #e6e6e6;
+    --text-muted: #9e9e9e;
+    --border-color: #363636;
+    --accent-primary: #8c9eff;
+    --accent-primary-hover: #a3b1ff;
+    --accent-secondary: #8c9eff;
+    --accent-glow: transparent;
+    --on-accent: #121212;
+    --hover-tint: rgba(255, 255, 255, 0.06);
+    --hover-tint-accent: rgba(140, 158, 255, 0.1);
+    --nav-active-bg: rgba(140, 158, 255, 0.16);
+
+    --tag-bg: transparent;
+    --tag-text: #bdbdbd;
+    --tag-border: #4a4a4a;
+
+    --appbar-bg: #272727;
+    --appbar-title: rgba(255, 255, 255, 0.87);
+    --appbar-accent: #8c9eff;
+    --appbar-active-bg: #8c9eff;
+    --appbar-active-text: #121212;
+    --tabbar-bg: #1e1e1e;
+    --footer-bg: #1a1a1a;
+
+    --radius: 2px;
+    --appbar-height: 64px;
+    --page-pad: 24px;
+    --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.6);
+    --shadow-2: 0 3px 6px rgba(0, 0, 0, 0.55), 0 3px 6px rgba(0, 0, 0, 0.6);
+    --shadow-appbar: 0 2px 4px rgba(0, 0, 0, 0.5);
+    --shadow-dialog: 0 11px 15px -7px rgba(0, 0, 0, 0.4), 0 24px 38px 3px rgba(0, 0, 0, 0.3), 0 9px 46px 8px rgba(0, 0, 0, 0.25);
+    --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---------- 색상 (라이트: 인디고 앱 바) ---------- */
+[data-design="classic"][data-theme="light"] {
+    --bg-color: #eeeeee;
+    --bg-secondary: #f5f5f5;
+    --bg-card: #ffffff;
+    --bg-card-hover: #fafafa;
+    --text-color: #212121;
+    --text-muted: #757575;
+    --border-color: #e0e0e0;
+    --accent-primary: #3f51b5;
+    --accent-primary-hover: #3949ab;
+    --accent-secondary: #3f51b5;
+    --on-accent: #ffffff;
+    --hover-tint: rgba(0, 0, 0, 0.04);
+    --hover-tint-accent: rgba(63, 81, 181, 0.08);
+    --nav-active-bg: #e8eaf6;
+
+    --tag-text: #616161;
+    --tag-border: #d0d0d0;
+
+    --appbar-bg: #3f51b5;
+    --appbar-title: rgba(255, 255, 255, 0.75);
+    --appbar-accent: #ffffff;
+    --appbar-active-bg: #ffffff;
+    --appbar-active-text: #3f51b5;
+    --tabbar-bg: #ffffff;
+    --footer-bg: #e4e4e4;
+
+    --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
+    --shadow-2: 0 3px 6px rgba(0, 0, 0, 0.16), 0 3px 6px rgba(0, 0, 0, 0.23);
+    --shadow-appbar: 0 2px 4px rgba(0, 0, 0, 0.25);
+    --shadow-dialog: 0 11px 15px -7px rgba(0, 0, 0, 0.2), 0 24px 38px 3px rgba(0, 0, 0, 0.14), 0 9px 46px 8px rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- 페이지 뼈대 ---------- */
+[data-design="classic"] body {
+    background-image: none;
+    padding: 0;
+}
+
+[data-design="classic"] #app-wrapper {
+    padding: 0;
+}
+
+/* 좁은 화면: 세로 한 줄. 공지는 탭 아래로 (order로 순서만 바꿈) */
+[data-design="classic"] .site-announcement,
+[data-design="classic"] .content-container,
+[data-design="classic"] .contact-section,
+[data-design="classic"] footer {
+    order: 1;
+}
+
+/* ---------- 앱 바 (상단에 붙어 있는 단색 바) ---------- */
+[data-design="classic"] .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40; /* 상세 보기 팝업(50)보다는 아래 */
+    height: var(--appbar-height);
+    margin: 0;
+    padding: 0 var(--page-pad);
+    background: var(--appbar-bg);
+    box-shadow: var(--shadow-appbar);
+}
+
+[data-design="classic"] .site-title {
+    font-size: 1.35rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--appbar-title);
+    padding-right: 0;
+}
+
+[data-design="classic"] .site-title .accent-text {
+    color: var(--appbar-accent);
+    font-weight: 700;
+}
+
+/* 오른쪽 위 설정 버튼: 앱 바 위의 납작한 사각 버튼 */
+[data-design="classic"] .floating-header-controls {
+    top: 14px;
+    right: var(--page-pad);
+    gap: 8px;
+}
+
+[data-design="classic"] .settings-btn {
+    height: 36px;
+    padding: 0 12px 0 10px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: var(--radius);
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 500;
+    box-shadow: none;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+[data-design="classic"] .settings-btn:hover,
+[data-design="classic"] .settings-btn.open {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+[data-design="classic"] .settings-btn.time-active {
+    background: var(--appbar-active-bg);
+    border-color: var(--appbar-active-bg);
+    color: var(--appbar-active-text);
+    box-shadow: none;
+}
+
+/* ---------- 탭 (좁은 화면): 알약 대신 밑줄 표시 ---------- */
+[data-design="classic"] .category-tabs {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0 16px;
+    gap: 0;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: var(--tabbar-bg);
+    border-bottom: 1px solid var(--border-color);
+}
+
+[data-design="classic"] .category-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+/* 넘치지 않을 땐 가운데, 넘치면 왼쪽부터 가로 스크롤 */
+[data-design="classic"] .category-tab:first-child {
+    margin-left: auto;
+}
+
+[data-design="classic"] .category-tab:last-child {
+    margin-right: auto;
+}
+
+[data-design="classic"] .category-tab {
+    flex-shrink: 0;
+    height: 48px;
+    padding: 0 20px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: color 0.2s, border-color 0.2s, background-color 0.2s;
+}
+
+[data-design="classic"] .category-tab:hover {
+    background: var(--hover-tint);
+    color: var(--text-color);
+}
+
+[data-design="classic"] .category-tab.active {
+    background: transparent;
+    color: var(--accent-primary);
+    border-bottom-color: var(--accent-primary);
+}
+
+/* ---------- 넓은 화면: 앱 바 + 왼쪽 메뉴 + 본문 ---------- */
+@media (min-width: 901px) {
+    [data-design="classic"] #app-wrapper {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr auto auto;
+    }
+
+    [data-design="classic"] .site-header {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+
+    [data-design="classic"] .site-announcement {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    [data-design="classic"] .content-container {
+        grid-column: 2;
+        grid-row: 3;
+    }
+
+    [data-design="classic"] .contact-section {
+        grid-column: 2;
+        grid-row: 4;
+    }
+
+    [data-design="classic"] footer {
+        grid-column: 1 / -1;
+        grid-row: 5;
+    }
+
+    /* 탭 → 화면 왼쪽에 붙어 있는 세로 메뉴 */
+    [data-design="classic"] .category-tabs {
+        grid-column: 1;
+        grid-row: 2 / 5;
+        position: sticky;
+        top: var(--appbar-height);
+        align-self: start;
+        flex-direction: column;
+        width: auto;
+        height: calc(100vh - var(--appbar-height));
+        padding: 0 8px 16px 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        border-bottom: none;
+        border-right: 1px solid var(--border-color);
+    }
+
+    [data-design="classic"] .category-tabs::before {
+        content: '둘러보기';
+        padding: 20px 24px 8px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: var(--text-muted);
+    }
+
+    [data-design="classic"] .category-tab,
+    [data-design="classic"] .category-tab:first-child,
+    [data-design="classic"] .category-tab:last-child {
+        margin: 0 0 2px;
+    }
+
+    /* 오른쪽만 둥근 메뉴 항목 */
+    [data-design="classic"] .category-tab {
+        height: 44px;
+        padding: 0 24px;
+        text-align: left;
+        border-bottom: none;
+        border-radius: 0 22px 22px 0;
+        color: var(--text-color);
+    }
+
+    [data-design="classic"] .category-tab.active {
+        background: var(--nav-active-bg);
+        color: var(--accent-primary);
+        font-weight: 700;
+    }
+
+    /* 유니버스는 화면 전환이 아니라 따로 열리는 거라 구분선 아래에 둠 */
+    [data-design="classic"] .category-tab.category-tab-universe {
+        position: relative;
+        margin-top: 17px;
+    }
+
+    [data-design="classic"] .category-tab-universe::before {
+        content: '';
+        position: absolute;
+        top: -9px;
+        left: 24px;
+        right: 8px;
+        height: 1px;
+        background: var(--border-color);
+    }
+}
+
+/* ---------- 공지: 왼쪽 띠가 있는 안내 상자 ---------- */
+[data-design="classic"] .site-announcement {
+    width: calc(100% - var(--page-pad) * 2);
+    max-width: calc(1200px - var(--page-pad) * 2);
+    margin: 20px auto 0;
+    padding: 12px 16px;
+    justify-content: flex-start;
+    text-align: left;
+    background: var(--bg-card);
+    color: var(--text-color);
+    border-left: 4px solid var(--accent-primary);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    font-size: 0.9rem;
+    font-weight: 400;
+}
+
+[data-design="classic"] .site-announcement a {
+    color: var(--accent-primary);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+[data-design="classic"] .site-announcement a:hover {
+    opacity: 1;
+    text-decoration: underline;
+}
+
+[data-design="classic"] .site-announcement .close-announcement {
+    color: var(--text-muted);
+}
+
+[data-design="classic"] .site-announcement .close-announcement:hover {
+    color: var(--text-color);
+}
+
+/* ---------- 서버 목록 머리말 ---------- */
+[data-design="classic"] .content-container {
+    padding-top: 8px;
+}
+
+[data-design="classic"] .server-list-header {
+    margin: 16px 0;
+    padding: 0 var(--page-pad);
+}
+
+[data-design="classic"] .header-spacer {
+    display: none;
+}
+
+[data-design="classic"] .server-section h2 {
+    flex: none;
+    margin: 0;
+    text-align: left;
+    font-size: 1.35rem;
+    font-weight: 500;
+}
+
+/* 정렬 선택: 테두리 상자 대신 밑줄 */
+[data-design="classic"] .server-sort-select {
+    background-color: transparent;
+    background-position: calc(100% - 4px) center;
+    border: none;
+    border-bottom: 1px solid var(--text-muted);
+    border-radius: 0;
+    padding: 6px 26px 6px 4px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    transition: border-color 0.2s;
+}
+
+[data-design="classic"] .server-sort-select:hover {
+    background-color: transparent;
+    border-bottom-color: var(--text-color);
+}
+
+[data-design="classic"] .server-sort-select:focus {
+    border-bottom: 2px solid var(--accent-primary);
+    padding-bottom: 5px;
+}
+
+[data-design="classic"] .server-sort-select option {
+    background-color: var(--bg-card);
+    color: var(--text-color);
+}
+
+/* 아무 서버나 들어가기: 떠 있는 사각 버튼 */
+[data-design="classic"] .random-server-btn {
+    height: 36px;
+    padding: 0 16px;
+    background-color: var(--accent-primary);
+    color: var(--on-accent);
+    border: none;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    transition: background-color 0.2s, box-shadow 0.2s;
+}
+
+[data-design="classic"] .random-server-btn:hover {
+    background-color: var(--accent-primary-hover);
+    box-shadow: var(--shadow-2);
+    transform: none;
+}
+
+/* ---------- 서버 목록: 머리글자 아이콘이 붙은 납작한 타일 ---------- */
+[data-design="classic"] .grid-container {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+    padding: 0 var(--page-pad);
+}
+
+/*  [아이콘] 이름 [이벤트]    인원
+    [아이콘] 태그 태그          */
+[data-design="classic"] .card {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    grid-template-areas:
+        "avatar header"
+        "avatar tags";
+    column-gap: 16px;
+    row-gap: 6px;
+    align-items: start;
+    align-content: center;
+    aspect-ratio: auto;
+    min-height: 0;
+    padding: 14px 16px;
+    box-sizing: border-box;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    transition: box-shadow 0.2s var(--ease-standard), background-color 0.2s;
+}
+
+[data-design="classic"] .card::before {
+    display: none;
+}
+
+[data-design="classic"] .card-avatar {
+    grid-area: avatar;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--card-solid, var(--accent-primary));
+    color: #ffffff;
+    font-size: 1.05rem;
+    font-weight: 500;
+    user-select: none;
+}
+
+[data-design="classic"] .card-header {
+    grid-area: header;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+}
+
+[data-design="classic"] .card-title {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.05rem;
+    font-weight: 500;
+}
+
+[data-design="classic"] .player-count {
+    flex-shrink: 0;
+    padding-top: 0;
+    font-size: 0.8rem;
+}
+
+[data-design="classic"] .card .card-tags {
+    grid-area: tags;
+    justify-content: flex-start;
+    gap: 4px;
+}
+
+/* 들어 올리는 대신 그림자만 깊어짐 */
+[data-design="classic"] .card:hover,
+[data-design="classic"] .utility-card:hover {
+    transform: none;
+    background-color: var(--bg-card);
+    box-shadow: var(--shadow-2);
+}
+
+/* 이벤트 중: 반짝이는 테두리나 따로 붙는 띠 대신, 이름 옆의 작은 "이벤트" 칩
+   (타일 높이가 그대로라 같은 줄의 다른 서버가 늘어나지 않음)
+   전체 이벤트 이름은 칩에 마우스를 올리거나 상세 보기에서 확인 */
+[data-design="classic"] .card.event-active {
+    animation: none;
+    box-shadow: var(--shadow-1);
+}
+
+[data-design="classic"] .card.event-active:hover {
+    box-shadow: var(--shadow-2);
+}
+
+[data-design="classic"] .event-active .card-header {
+    justify-content: flex-start;
+}
+
+[data-design="classic"] .event-active .player-count {
+    margin-left: auto;
+}
+
+[data-design="classic"] .event-badge {
+    position: static;
+    flex-shrink: 0;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6px;
+    background: var(--card-solid, var(--accent-primary));
+    border-radius: var(--radius);
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    transition: filter 0.2s;
+}
+
+[data-design="classic"] .event-badge:hover {
+    opacity: 1;
+    filter: brightness(1.12);
+}
+
+[data-design="classic"] .event-badge-full {
+    display: none;
+}
+
+[data-design="classic"] .event-badge-short {
+    display: inline;
+}
+
+/* ---------- 태그: 채운 둥근 칩 대신 테두리만 있는 사각 라벨 ---------- */
+[data-design="classic"] .tag {
+    background-color: transparent;
+    border: 1px solid var(--tag-border);
+    border-radius: var(--radius);
+    color: var(--tag-text);
+    padding: 1px 7px;
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+[data-design="classic"] .tag-tooltip {
+    background: rgba(97, 97, 97, 0.95);
+    color: #ffffff;
+    border-radius: var(--radius);
+    box-shadow: none;
+    padding: 6px 8px;
+}
+
+/* ---------- 유틸리티 / 게임 / 알려지지 않은 끄투 ---------- */
+[data-design="classic"] #extras-view,
+[data-design="classic"] #unknown-view {
+    padding: 0 var(--page-pad);
+}
+
+/* 두 구역을 나란히 두지 않고 위아래로 */
+[data-design="classic"] #extras-container {
+    display: block;
+    max-width: none;
+}
+
+[data-design="classic"] .utility-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+}
+
+[data-design="classic"] .utility-section h2 {
+    margin: 24px 0 12px;
+    text-align: left;
+    font-size: 1.2rem;
+    font-weight: 500;
+}
+
+/* 서버 타일과 같은 머리글자 아이콘 구조. 설명이 여러 줄이라 아이콘은 위에 맞춤
+    [아이콘] 이름  태그
+    [      ] 설명 설명 설명
+    [      ] 관련 링크 (알려지지 않은 끄투만) */
+[data-design="classic"] .utility-card {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    grid-template-areas:
+        "avatar header"
+        "avatar desc"
+        "avatar links";
+    grid-template-rows: auto auto 1fr;
+    column-gap: 16px;
+    align-content: start;
+    padding: 16px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    transition: box-shadow 0.2s var(--ease-standard), background-color 0.2s;
+}
+
+[data-design="classic"] .utility-card::before {
+    display: none;
+}
+
+[data-design="classic"] .utility-card .card-avatar {
+    align-self: start;
+}
+
+[data-design="classic"] .utility-header {
+    grid-area: header;
+    min-width: 0;
+}
+
+[data-design="classic"] .utility-desc {
+    grid-area: desc;
+}
+
+[data-design="classic"] .unknown-links {
+    grid-area: links;
+    align-self: start;
+}
+
+[data-design="classic"] .utility-name {
+    font-weight: 500;
+}
+
+[data-design="classic"] .unknown-kkutu-notice {
+    max-width: none;
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    text-align: left;
+    color: var(--text-color);
+    background: var(--bg-card);
+    border-left: 4px solid var(--accent-primary);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+}
+
+[data-design="classic"] .unknown-kkutu-subheading {
+    margin: 32px 0 12px;
+    text-align: left;
+    font-size: 1rem;
+    font-weight: 500;
+}
+
+/* ---------- 상세 보기: 머티리얼 대화 상자 ----------
+   단색 머리(아이콘·이름·태그) / 혼자 스크롤되는 본문(설명 + 링크 목록) /
+   아래에 붙어 있는 버튼 줄(닫기 · 접속하기). 모바일에서는 화면을 꽉 채움 */
+/* 오른쪽 위 버튼들(3003)까지 덮음: 버튼이 대화 상자 위에 떠서 ×를 가리지 않도록
+   (설정 창 3100, 태그 설명 9999보다는 아래) */
+[data-design="classic"] .detail-view {
+    z-index: 3004;
+}
+
+[data-design="classic"] .detail-overlay {
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: none;
+}
+
+[data-design="classic"] .detail-card {
+    --dialog-pad: 24px;
+    /* 글자·버튼에 쓰는 서버 색: 다크에선 밝은 쪽, 라이트에선 진한 쪽이 잘 읽힘 */
+    --detail-ink: var(--card-accent-1, var(--accent-primary));
+    max-width: 560px;
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-dialog);
+}
+
+[data-design="classic"][data-theme="light"] .detail-card {
+    --detail-ink: var(--card-solid, var(--accent-primary));
+}
+
+[data-design="classic"] .detail-card::before {
+    display: none;
+}
+
+/* 머리: 아이콘 왼쪽, 이름과 태그 오른쪽 */
+[data-design="classic"] #detailStatic {
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-areas:
+        "avatar title"
+        "avatar tags";
+    column-gap: 16px;
+    row-gap: 8px;
+    padding: var(--dialog-pad) 64px var(--dialog-pad) var(--dialog-pad);
+    background: var(--card-solid, var(--accent-primary));
+    color: #ffffff;
+}
+
+[data-design="classic"] #detailStatic .card-avatar {
+    width: 56px;
+    height: 56px;
+    background: rgba(255, 255, 255, 0.2);
+    font-size: 1.5rem;
+}
+
+[data-design="classic"] #detailStatic .card-title {
+    grid-area: title;
+    align-self: end;
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+[data-design="classic"] #detailStatic .card-tags {
+    grid-area: tags;
+    align-self: start;
+}
+
+[data-design="classic"] #detailStatic .tag {
+    background: transparent;
+    border-color: rgba(255, 255, 255, 0.6);
+    color: #ffffff;
+}
+
+/* × : 동그란 아이콘 버튼 */
+[data-design="classic"] .close-btn {
+    top: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0 0 3px;
+    border-radius: 50%;
+    color: #ffffff;
+    font-size: 1.8rem;
+    opacity: 0.9;
+    transition: background-color 0.2s;
+}
+
+[data-design="classic"] .close-btn:hover {
+    transform: none;
+    background: rgba(255, 255, 255, 0.16);
+    opacity: 1;
+}
+
+/* 본문: 머리와 버튼 줄은 그대로 두고 이 부분만 스크롤 */
+[data-design="classic"] .detail-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin-top: 0;
+    padding: 20px var(--dialog-pad) 0;
+}
+
+[data-design="classic"] .description {
+    margin-bottom: 20px;
+    font-size: 1rem;
+    line-height: 1.75;
+}
+
+/* 링크: 버튼 격자 대신 한 줄짜리 목록 (대화 상자 끝까지) */
+[data-design="classic"] .detail-related-links {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: auto;
+    margin: 0 calc(var(--dialog-pad) * -1) 8px;
+}
+
+[data-design="classic"] .detail-related-links:not(:empty)::before {
+    content: '링크';
+    padding: 16px var(--dialog-pad) 8px;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+[data-design="classic"] .detail-related-links .related-btn {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 48px;
+    padding: 12px var(--dialog-pad);
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-color);
+    font-size: 0.95rem;
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: left;
+    transition: background-color 0.2s;
+}
+
+[data-design="classic"] .detail-related-links .related-btn::after {
+    content: '↗';
+    margin-left: auto;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+[data-design="classic"] .detail-related-links .related-btn:hover {
+    background: var(--hover-tint);
+    transform: none;
+}
+
+/* 업데이트 로그는 새 창이 아니라 이 자리에서 열리니 › */
+[data-design="classic"] .detail-related-links .bulletin-btn::after {
+    content: '›';
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+/* 진행 중인 이벤트는 서버 색을 옅게 깐 줄로 맨 위에 */
+[data-design="classic"] .detail-related-links .event-announcement-btn {
+    background: color-mix(in srgb, var(--detail-ink) 12%, transparent);
+    color: var(--detail-ink);
+    font-weight: 500;
+}
+
+[data-design="classic"] .detail-related-links .event-announcement-btn:hover {
+    background: color-mix(in srgb, var(--detail-ink) 20%, transparent);
+    color: var(--detail-ink);
+}
+
+[data-design="classic"] .detail-related-links .event-announcement-btn + .event-announcement-btn {
+    border-top: 1px solid color-mix(in srgb, var(--detail-ink) 20%, transparent);
+}
+
+[data-design="classic"] .detail-related-links .event-announcement-btn::after {
+    color: inherit;
+}
+
+/* 버튼 줄: 본문을 스크롤해도 아래에 붙어 있고, 버튼은 오른쪽 정렬 */
+[data-design="classic"] .detail-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin: auto calc(var(--dialog-pad) * -1) 0;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-card);
+}
+
+[data-design="classic"] .detail-dismiss-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 16px;
+    border: none;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--detail-ink);
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+[data-design="classic"] .detail-dismiss-btn:hover {
+    background: color-mix(in srgb, var(--detail-ink) 10%, transparent);
+}
+
+/* 접속하기: 그라데이션 대신 서버 색 단색의 보통 크기 버튼 */
+[data-design="classic"] .btn {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    height: 36px;
+    padding: 0 20px;
+    background: var(--card-solid, var(--accent-primary));
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+    font-size: 0.95rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    transition: box-shadow 0.2s, filter 0.2s;
+}
+
+[data-design="classic"] .btn:hover {
+    transform: none;
+    filter: brightness(1.08);
+    box-shadow: var(--shadow-2);
+}
+
+/* 업데이트 로그 화면 */
+[data-design="classic"] .detail-card.bulletin-mode .detail-bulletin {
+    margin-top: 0;
+    padding: 16px var(--dialog-pad) var(--dialog-pad);
+}
+
+[data-design="classic"] .bulletin-frame-wrap {
+    border-radius: var(--radius);
+}
+
+/* 그 밖의 작은 링크 버튼(알려지지 않은 끄투 등): 테두리만 있는 사각 버튼 */
+[data-design="classic"] .related-btn {
+    padding: 10px 12px;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    color: var(--accent-primary);
+    font-weight: 500;
+    transition: background-color 0.2s;
+}
+
+[data-design="classic"] .related-btn:hover {
+    background: var(--hover-tint);
+    transform: none;
+}
+
+[data-design="classic"] .related-btn.small {
+    padding: 4px 10px;
+}
+
+/* ---------- 설정 창: 머티리얼 대화 상자 ---------- */
+[data-design="classic"] .settings-backdrop {
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+[data-design="classic"] .settings-dialog {
+    border: none;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-dialog);
+    padding: 20px 24px 24px;
+    animation: classicDialogIn 0.2s var(--ease-standard);
+}
+
+@keyframes classicDialogIn {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+[data-design="classic"] .settings-title {
+    font-size: 1.2rem;
+    font-weight: 500;
+}
+
+[data-design="classic"] .settings-close {
+    border-radius: var(--radius);
+}
+
+[data-design="classic"] .settings-close:hover {
+    background: var(--hover-tint);
+}
+
+/* 둘 중 하나 고르기: 붙어 있는 테두리 버튼 */
+[data-design="classic"] .settings-segment {
+    padding: 0;
+    gap: 0;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius);
+}
+
+[data-design="classic"] .settings-segment button {
+    border: 1px solid var(--border-color);
+    border-radius: 0;
+    color: var(--text-color);
+}
+
+[data-design="classic"] .settings-segment button:first-child {
+    border-radius: var(--radius) 0 0 var(--radius);
+}
+
+[data-design="classic"] .settings-segment button:last-child {
+    border-left: none;
+    border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+[data-design="classic"] .settings-segment button:hover {
+    background: var(--hover-tint);
+}
+
+[data-design="classic"] .settings-segment button[aria-pressed="true"] {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--on-accent);
+}
+
+[data-design="classic"] .settings-time-value {
+    color: var(--accent-primary);
+}
+
+[data-design="classic"] .settings-universe-exit {
+    border-radius: var(--radius);
+    color: var(--on-accent);
+    font-weight: 500;
+    box-shadow: var(--shadow-1);
+}
+
+/* ---------- 문의 버튼 / 푸터 ---------- */
+[data-design="classic"] .contact-section {
+    margin: 32px 0 24px;
+}
+
+[data-design="classic"] .contact-btn {
+    padding: 9px 22px;
+    background-color: transparent;
+    border: 1px solid var(--accent-primary);
+    border-radius: var(--radius);
+    color: var(--accent-primary);
+    font-weight: 500;
+}
+
+[data-design="classic"] .contact-btn:hover {
+    background-color: var(--hover-tint-accent);
+    color: var(--accent-primary);
+    transform: none;
+    box-shadow: none;
+}
+
+[data-design="classic"] footer {
+    padding: 20px var(--page-pad);
+    background: var(--footer-bg);
+    border-top: 1px solid var(--border-color);
+}
+
+/* ---------- 모바일 ---------- */
+@media (max-width: 600px) {
+    [data-design="classic"] {
+        --appbar-height: 56px;
+        --page-pad: 16px;
+    }
+
+    [data-design="classic"] .site-header {
+        margin-bottom: 0;
+        padding-left: 64px; /* 왼쪽은 메뉴 버튼 자리 */
+    }
+
+    [data-design="classic"] .site-title {
+        font-size: 1.2rem;
+    }
+
+    /* 메뉴 버튼: 앱 바 위의 흰 아이콘 */
+    [data-design="classic"] .nav-toggle {
+        top: 8px;
+        left: 8px;
+        width: 40px;
+        height: 40px;
+        border: none;
+        background: transparent;
+        color: #ffffff;
+    }
+
+    [data-design="classic"] .nav-toggle:hover {
+        background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* 메뉴 서랍: 머티리얼 내비게이션 서랍 */
+    [data-design="classic"] .nav-drawer-backdrop {
+        background: rgba(0, 0, 0, 0.4);
+    }
+
+    [data-design="classic"] .nav-drawer-panel {
+        background: var(--bg-card);
+        border: none;
+        border-radius: 0;
+        box-shadow: var(--shadow-dialog);
+        transition: transform 0.25s var(--ease-standard);
+    }
+
+    [data-design="classic"] .nav-drawer-head {
+        height: var(--appbar-height);
+        padding: 0 8px 0 16px;
+        background: var(--appbar-bg);
+        box-shadow: var(--shadow-appbar);
+    }
+
+    [data-design="classic"] .nav-drawer-title {
+        font-size: 1.2rem;
+        font-weight: 400;
+        color: var(--appbar-title);
+    }
+
+    [data-design="classic"] .nav-drawer-title .accent-text {
+        color: var(--appbar-accent);
+        font-weight: 700;
+    }
+
+    [data-design="classic"] .nav-drawer-close {
+        color: #ffffff;
+    }
+
+    [data-design="classic"] .nav-drawer-close:hover {
+        background: rgba(255, 255, 255, 0.14);
+        color: #ffffff;
+    }
+
+    [data-design="classic"] .nav-drawer-body {
+        padding: 0 8px 16px 0;
+    }
+
+    [data-design="classic"] .nav-drawer .category-tabs {
+        flex-direction: column;
+        width: auto;
+        padding: 0;
+        gap: 0;
+        overflow: visible;
+        background: transparent;
+        border: none;
+    }
+
+    [data-design="classic"] .nav-drawer .category-tabs::before {
+        content: '둘러보기';
+        padding: 16px 16px 8px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: var(--text-muted);
+    }
+
+    [data-design="classic"] .nav-drawer .category-tab,
+    [data-design="classic"] .nav-drawer .category-tab:first-child,
+    [data-design="classic"] .nav-drawer .category-tab:last-child {
+        margin: 0 0 2px;
+    }
+
+    /* 오른쪽만 둥근 메뉴 항목 (넓은 화면의 왼쪽 메뉴와 같은 모양) */
+    [data-design="classic"] .nav-drawer .category-tab {
+        height: 48px;
+        padding: 0 16px;
+        border: none;
+        border-radius: 0 24px 24px 0;
+        color: var(--text-color);
+        font-size: 0.9rem;
+        text-align: left;
+    }
+
+    [data-design="classic"] .nav-drawer .category-tab:hover {
+        background: var(--hover-tint);
+    }
+
+    [data-design="classic"] .nav-drawer .category-tab.active {
+        background: var(--nav-active-bg);
+        color: var(--accent-primary);
+        font-weight: 700;
+    }
+
+    [data-design="classic"] .nav-drawer .category-tab.category-tab-universe {
+        margin-top: 17px;
+    }
+
+    [data-design="classic"] .nav-drawer .category-tab-universe::before {
+        top: -9px;
+        left: 16px;
+        right: 8px;
+    }
+
+    [data-design="classic"] .floating-header-controls {
+        top: 11px;
+        right: 12px;
+        gap: 6px;
+    }
+
+    [data-design="classic"] .settings-btn {
+        height: 34px;
+        padding: 0 10px 0 8px;
+    }
+
+    [data-design="classic"] .category-tabs {
+        padding: 0;
+    }
+
+    [data-design="classic"] .category-tab {
+        height: 46px;
+        padding: 0 14px;
+        font-size: 0.85rem;
+    }
+
+    [data-design="classic"] .site-announcement {
+        margin-top: 12px;
+        font-size: 0.85rem;
+    }
+
+    [data-design="classic"] .server-list-header {
+        align-items: stretch;
+        text-align: left;
+    }
+
+    [data-design="classic"] .server-section h2 {
+        text-align: left;
+        font-size: 1.2rem;
+    }
+
+    [data-design="classic"] .server-list-controls {
+        justify-content: space-between;
+    }
+
+    [data-design="classic"] .random-server-btn {
+        padding: 0 12px;
+    }
+
+    /* 서버 목록은 떨어진 타일 대신 구분선으로 나뉜 한 장짜리 목록 (화면 끝까지) */
+    [data-design="classic"] .grid-container {
+        grid-template-columns: 1fr;
+        gap: 0;
+        padding: 0;
+        background: var(--bg-card);
+        box-shadow: var(--shadow-1);
+    }
+
+    [data-design="classic"] .card,
+    [data-design="classic"] .card.event-active {
+        padding: 12px 16px;
+        border-radius: 0;
+        border-bottom: 1px solid var(--border-color);
+        box-shadow: none;
+    }
+
+    [data-design="classic"] .card:hover,
+    [data-design="classic"] .card.event-active:hover {
+        background-color: var(--bg-card-hover);
+        box-shadow: none;
+    }
+
+    /* 상세 보기는 화면을 꽉 채우는 전체 화면 대화 상자 */
+    [data-design="classic"] .detail-view {
+        padding: 0;
+    }
+
+    [data-design="classic"] .detail-card,
+    [data-design="classic"] .detail-card.bulletin-mode {
+        --dialog-pad: 16px;
+        width: 100%;
+        max-width: none;
+        height: 100%;
+        max-height: none;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    [data-design="classic"] #detailStatic {
+        grid-template-columns: 48px minmax(0, 1fr);
+        column-gap: 14px;
+        padding-right: 56px;
+    }
+
+    [data-design="classic"] #detailStatic .card-avatar {
+        width: 48px;
+        height: 48px;
+        font-size: 1.3rem;
+    }
+
+    [data-design="classic"] #detailStatic .card-title {
+        font-size: 1.3rem;
+    }
+
+    [data-design="classic"] .close-btn {
+        top: 8px;
+        right: 8px;
+    }
+
+    [data-design="classic"] .detail-actions {
+        padding: 8px 12px;
+    }
+}

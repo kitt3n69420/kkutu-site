@@ -102,7 +102,7 @@ body.old-time-filter #app-wrapper::after {
     font-weight: 700;
     margin: 0;
     color: var(--text-color);
-    padding-right: 280px; /* Reserve space for floating controls */
+    padding-right: 150px; /* 오른쪽 위 설정 버튼 자리 */
 }
 
 .site-title .accent-text {
@@ -162,112 +162,230 @@ body.old-time-filter #app-wrapper::after {
     color: #ffffff;
 }
 
-/* Time Machine Modal & Popup */
-.time-machine-modal {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 2000;
+/* ========== 설정 버튼 (오른쪽 위) ========== */
+.settings-btn {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    color: var(--text-color);
+    padding: 8px 16px 8px 13px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.settings-btn:hover,
+.settings-btn.open {
+    background: var(--bg-card-hover);
+}
+
+.settings-icon {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* 평소엔 톱니바퀴, 타임머신을 쓰는 중이면 시계 + 그 시점 */
+.settings-icon-clock,
+.settings-btn.time-active .settings-icon-gear {
     display: none;
-    justify-content: center;
-    align-items: center;
-    pointer-events: none;
 }
 
-.time-machine-modal.active {
-    display: flex;
-    pointer-events: auto;
+.settings-btn.time-active .settings-icon-clock {
+    display: block;
 }
 
-.modal-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-
-.time-machine-modal.active .modal-overlay {
-    opacity: 1;
-}
-
-.universe-btn {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-color);
-    color: var(--text-color);
-    padding: 8px 16px;
-    border-radius: 20px;
-    cursor: pointer;
-    font-size: 0.9rem;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.3s ease;
-}
-
-.universe-btn:hover {
-    background: var(--bg-card-hover);
-}
-
-.time-machine-btn {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-color);
-    color: var(--text-color);
-    padding: 8px 16px;
-    border-radius: 20px;
-    cursor: pointer;
-    font-size: 0.9rem;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.3s ease;
-}
-
-.time-machine-btn:hover {
-    background: var(--bg-card-hover);
-}
-
-.time-machine-btn.time-active {
+.settings-btn.time-active {
     background: var(--accent-primary);
     color: #ffffff;
     border-color: var(--accent-primary);
     box-shadow: 0 0 15px var(--accent-glow);
 }
 
-.time-machine-popup {
+/* ========== 설정 창 (화면 가운데) ========== */
+.settings-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 3100; /* 유니버스(3000)와 설정 버튼(3003) 위 */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.settings-modal[hidden] {
+    display: none;
+}
+
+.settings-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    animation: fadeIn 0.2s ease;
+}
+
+.settings-dialog {
     position: relative;
+    width: 360px;
+    max-width: 100%;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    box-sizing: border-box;
     background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    padding: 24px;
-    border-radius: 20px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-    width: 320px;
-    max-width: 90vw;
-    z-index: 2001;
-    transform: translateY(20px) scale(0.95);
-    opacity: 0;
-    transition: transform 0.4s var(--cubic-bezier), opacity 0.4s ease;
-}
-
-.time-machine-modal.active .time-machine-popup {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-}
-
-.tm-popup-title {
-    text-align: center;
-    font-weight: bold;
-    margin-bottom: 12px;
-    font-size: 1.1rem;
     color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 20px 22px 22px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    animation: settingsPop 0.3s var(--cubic-bezier);
+}
+
+@keyframes settingsPop {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.settings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.settings-title {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.settings-close {
+    width: 34px;
+    height: 34px;
+    margin-right: -8px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.settings-close:hover {
+    background: var(--bg-card-hover);
+    color: var(--text-color);
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.settings-label {
+    font-size: 0.92rem;
+    font-weight: 500;
+}
+
+/* 둘 중 하나를 고르는 칸 */
+.settings-segment {
+    display: flex;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+}
+
+.settings-segment button {
+    min-width: 72px;
+    padding: 7px 12px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.settings-segment button:hover {
+    color: var(--text-color);
+}
+
+.settings-segment button[aria-pressed="true"] {
+    background: var(--accent-primary);
+    color: #ffffff;
+}
+
+.settings-time {
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+}
+
+.settings-time-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.settings-time-value {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--accent-secondary);
+}
+
+/* 유니버스를 연 동안에만: 목록으로 돌아가는 버튼을 맨 위에, 화면 설정은 숨김 */
+.settings-universe-exit {
+    display: none;
+    width: 100%;
+    margin-bottom: 14px;
+    padding: 11px 16px;
+    border: none;
+    border-radius: 12px;
+    background: var(--accent-primary);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.settings-universe-exit:hover {
+    filter: brightness(1.1);
+}
+
+body.universe-active .settings-universe-exit {
+    display: block;
+}
+
+body.universe-active .settings-display {
+    display: none;
 }
 
 .tm-popup-notice {
@@ -298,7 +416,7 @@ h1 {
     justify-content: center;
     gap: 8px;
     margin: 0 auto 20px auto;
-    max-width: 800px;
+    max-width: 900px;
     flex-wrap: wrap;
     padding: 0 20px;
 }
@@ -334,25 +452,20 @@ h1 {
     display: inline-block;
 }
 
-.theme-toggle {
-    background: var(--bg-secondary);
-    border: none;
-    color: var(--text-muted);
-    padding: 8px 16px;
-    border-radius: 20px;
-    cursor: pointer;
-    z-index: 100;
-    transition: all 0.3s ease;
-    font-size: 0.8rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
+/* 메뉴가 한 줄 가로 스크롤일 때(클래식의 좁은 화면) 넘친 쪽 끝을 흐리게 (script.js가 클래스를 붙임) */
+.category-tabs.fade-right {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
 }
 
-.theme-toggle:hover {
-    background: var(--bg-card-hover);
-    color: var(--text-color);
+.category-tabs.fade-left {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+}
+
+.category-tabs.fade-left.fade-right {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
 }
 
 /* Content Container */
@@ -421,12 +534,14 @@ h1 {
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
     --card-accent-1: var(--accent-1-normal);
     --card-accent-2: var(--accent-2-normal);
+    --card-solid: var(--solid-normal); /* 클래식 디자인용 단색 */
 }
 
 /* 모두 보기(언젠가) 모드: 자체 색이 없는 옛 인스턴스는 hue를 살짝 튼 색을 사용해 구별 */
 body.someday-filter .card {
     --card-accent-1: var(--accent-1-someday, var(--accent-1-normal));
     --card-accent-2: var(--accent-2-someday, var(--accent-2-normal));
+    --card-solid: var(--solid-someday, var(--solid-normal));
 }
 
 .card::before {
@@ -445,6 +560,11 @@ body.someday-filter .card {
     box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
     background-color: var(--bg-card-hover, #242429);
     z-index: 1;
+}
+
+/* 머리글자 아이콘은 클래식 디자인 전용 (classic.css) */
+.card-avatar {
+    display: none;
 }
 
 .card-header {
@@ -510,6 +630,8 @@ body.someday-filter .card {
     transition: opacity 0.2s;
 }
 .event-badge:hover { opacity: 0.8; }
+/* 짧은 이름("이벤트")은 클래식 디자인에서만 씀 */
+.event-badge-short { display: none; }
 
 /* 상세 패널 이벤트 공지 버튼: 관련 사이트 버튼과 같은 줄(맨 윗줄 전체)을 차지 */
 .related-btn.event-announcement-btn.full {
@@ -772,10 +894,6 @@ body.someday-filter .card {
     font-weight: 600;
 }
 
-.bulletin-status.warning::before {
-    content: '⚠ ';
-}
-
 .bulletin-frame-wrap {
     position: relative;
     flex: 1;
@@ -833,6 +951,11 @@ body.someday-filter .card {
     filter: brightness(1.15);
     transform: translateY(-2px);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+/* 클래식 디자인의 "닫기" 버튼 (모던에서는 오른쪽 위 ×로 닫음) */
+.detail-dismiss-btn {
+    display: none;
 }
 
 .btn.disabled {
@@ -1195,22 +1318,19 @@ footer {
         margin: 15px 0 15px 0;
     }
 
+    /* 제목을 위에 떠 있는 메뉴·설정 버튼과 같은 높이에 맞춤 */
+    #app-wrapper {
+        padding-top: 12px;
+    }
+
     .site-header {
-        padding: 10px 16px 0 16px;
+        padding: 0 16px 0 44px; /* 왼쪽은 메뉴 버튼 자리 */
         margin-bottom: 15px;
     }
 
     .site-title {
         font-size: 1.5rem;
-        padding-right: 160px; /* Smaller gap on mobile */
-    }
-
-    .tm-text {
-        display: none;
-    }
-
-    .universe-text {
-        display: none;
+        padding-right: 120px; /* 오른쪽 위 설정 버튼 자리 */
     }
 
     .category-tabs {
@@ -1324,20 +1444,17 @@ footer {
         justify-content: flex-end;
     }
 
-    .theme-text {
-        display: none;
+    .settings-btn {
+        padding: 7px 13px 7px 11px;
+        font-size: 0.85rem;
     }
 
-    .theme-icon {
-        font-size: 1.1rem;
+    .settings-dialog {
+        padding: 18px 18px 20px;
     }
 
-    .theme-toggle {
-        padding: 6px 10px;
-    }
-
-    .header-controls {
-        gap: 8px;
+    .settings-segment button {
+        min-width: 64px;
     }
 
     .server-sort-wrapper {
@@ -1357,11 +1474,6 @@ footer {
         white-space: nowrap;
     }
 
-    /* 모바일 타임머신 팝업 스타일 조정 */
-    .time-machine-popup {
-        width: 280px;
-        padding: 20px;
-    }
 }
 
 /* Time Machine Old Filter */
@@ -1438,15 +1550,6 @@ body.someday-filter #app-wrapper::after {
     height: 100%;
 }
 
-/* Universe button: back state */
-.universe-btn.universe-btn-back {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.3);
-    color: #fff;
-    position: relative;
-    z-index: 3002;
-}
-
 /* Floating header controls — always visible above everything */
 .floating-header-controls {
     position: fixed;
@@ -1458,26 +1561,20 @@ body.someday-filter #app-wrapper::after {
     gap: 12px;
 }
 
-body.universe-active .floating-header-controls .time-machine-btn,
-body.universe-active .floating-header-controls .theme-toggle {
+body.universe-active .floating-header-controls .settings-btn {
     background: rgba(255, 255, 255, 0.12);
     border: 1px solid rgba(255, 255, 255, 0.3);
     color: #fff;
 }
 
-body.universe-active .floating-header-controls .time-machine-btn:hover,
-body.universe-active .floating-header-controls .theme-toggle:hover {
+body.universe-active .floating-header-controls .settings-btn:hover {
     background: rgba(255, 255, 255, 0.22);
 }
 
-body.universe-active .floating-header-controls .time-machine-btn.time-active {
+body.universe-active .floating-header-controls .settings-btn.time-active {
     background: rgba(99, 102, 241, 0.5);
     border-color: rgba(99, 102, 241, 0.7);
     box-shadow: none;
-}
-
-body.universe-active .time-machine-modal {
-    z-index: 3004;
 }
 
 /* Universe logo (top-left, fades when sidebar is open) */
@@ -1486,14 +1583,25 @@ body.universe-active .time-machine-modal {
     top: 20px;
     left: 24px;
     z-index: 3001;
+    margin: 0;
+    padding: 4px 8px;
+    margin-left: -8px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    font-family: inherit;
     font-size: 1.25rem;
     font-weight: 700;
     color: #fff;
-    pointer-events: none;
+    cursor: pointer;
     user-select: none;
     opacity: 1;
-    transition: opacity 0.35s ease;
+    transition: opacity 0.35s ease, background-color 0.2s ease;
     text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+}
+
+.universe-logo:hover {
+    background: rgba(255, 255, 255, 0.1);
 }
 
 .universe-logo-accent {
@@ -1502,6 +1610,7 @@ body.universe-active .time-machine-modal {
 
 .universe-logo.hidden {
     opacity: 0;
+    pointer-events: none;
 }
 
 @media (max-width: 600px) {
@@ -1847,5 +1956,271 @@ body.universe-active .time-machine-modal {
 @media (min-width: 601px) {
     .universe-dots {
         display: none;
+    }
+}
+/* ========== 알려지지 않은 끄투 유니버스 (왼쪽, 3번) ========== */
+/* 행성을 고른 동안엔 옆으로 가는 화살표가 정보 창을 가리지 않게 숨김 */
+.universe-overlay.planet-focused .universe-nav-arrow {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* 다른 유니버스로 넘어가면 위쪽 가운데에 잠깐 뜨는 이름 */
+.universe-caption {
+    position: absolute;
+    top: 22px;
+    left: 50%;
+    transform: translate(-50%, -6px);
+    z-index: 3001;
+    max-width: calc(100% - 40px);
+    text-align: center;
+    color: #fff;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+}
+
+.universe-caption.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.uc-name {
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.uc-sub {
+    margin-top: 2px;
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.universe-caption.uc-unknown .uc-name {
+    color: #e8d6b6;
+    letter-spacing: 0.04em;
+}
+
+.universe-caption.uc-unknown .uc-sub {
+    color: rgba(232, 214, 182, 0.65);
+}
+
+/* 정보 창도 바랜 종이 느낌으로 */
+.universe-server-info.usi-unknown {
+    background: rgba(22, 16, 8, 0.86);
+    border-color: rgba(215, 185, 140, 0.28);
+}
+
+.universe-server-info.usi-unknown .usi-tag {
+    background: rgba(215, 185, 140, 0.12);
+    border-color: rgba(215, 185, 140, 0.3);
+    color: rgba(240, 222, 190, 0.85);
+}
+
+.universe-server-info.usi-unknown .usi-desc {
+    color: rgba(240, 225, 200, 0.72);
+}
+
+.universe-dot.universe-dot-unknown.active {
+    background: #e8d6b6;
+}
+
+@media (max-width: 600px) {
+    .universe-caption {
+        top: 58px;
+    }
+
+    .uc-name {
+        font-size: 0.95rem;
+    }
+
+    .uc-sub {
+        font-size: 0.72rem;
+    }
+}
+
+/* ========== 메뉴 서랍 (좁은 화면 전용) ========== */
+/* 왼쪽 위 메뉴 버튼을 누르면 왼쪽에서 밀려 나옴. 메뉴 탭은 script.js가 이 안으로 옮김 */
+.nav-toggle,
+.nav-drawer {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .nav-toggle {
+        display: flex;
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        z-index: 3003;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--border-color);
+        border-radius: 50%;
+        background: var(--bg-secondary);
+        color: var(--text-color);
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+    }
+
+    .nav-toggle:hover {
+        background: var(--bg-card-hover);
+    }
+
+    .nav-toggle svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    body.universe-active .nav-toggle {
+        display: none;
+    }
+
+    .nav-drawer {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 3050;
+        visibility: hidden;
+        pointer-events: none;
+        transition: visibility 0s linear 0.3s;
+    }
+
+    body.nav-open .nav-drawer {
+        visibility: visible;
+        pointer-events: auto;
+        transition: visibility 0s;
+    }
+
+    body.nav-open {
+        overflow: hidden;
+    }
+
+    .nav-drawer-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        opacity: 0;
+        transition: opacity 0.3s ease;
+    }
+
+    body.nav-open .nav-drawer-backdrop {
+        opacity: 1;
+    }
+
+    .nav-drawer-panel {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(300px, 84vw);
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        background: var(--bg-secondary);
+        border-right: 1px solid var(--border-color);
+        border-radius: 0 20px 20px 0;
+        box-shadow: 8px 0 30px rgba(0, 0, 0, 0.4);
+        transform: translateX(-100%);
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    body.nav-open .nav-drawer-panel {
+        transform: none;
+    }
+
+    .nav-drawer-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 12px 10px 22px;
+    }
+
+    .nav-drawer-title {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--text-color);
+    }
+
+    .nav-drawer-title .accent-text {
+        color: var(--accent-primary);
+    }
+
+    .nav-drawer-close {
+        width: 38px;
+        height: 38px;
+        border: none;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 1.6rem;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .nav-drawer-close:hover {
+        background: var(--bg-card-hover);
+        color: var(--text-color);
+    }
+
+    /* 메뉴가 많아지면 이 안에서만 스크롤 */
+    .nav-drawer-body {
+        flex: 1;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 4px 12px 24px;
+    }
+
+    .nav-drawer .category-tabs {
+        display: flex;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        gap: 4px;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .nav-drawer .category-tab {
+        padding: 13px 16px;
+        border: none;
+        border-radius: 12px;
+        background: transparent;
+        color: var(--text-color);
+        font-size: 0.95rem;
+        text-align: left;
+    }
+
+    .nav-drawer .category-tab:hover {
+        background: var(--bg-card-hover);
+    }
+
+    .nav-drawer .category-tab.active {
+        background: var(--accent-primary);
+        color: #ffffff;
+    }
+
+    /* 유니버스는 화면 전환이 아니라 따로 열리는 거라 구분선 아래에 */
+    .nav-drawer .category-tab-universe {
+        position: relative;
+        margin-top: 13px;
+    }
+
+    .nav-drawer .category-tab-universe::before {
+        content: '';
+        position: absolute;
+        top: -9px;
+        left: 16px;
+        right: 16px;
+        height: 1px;
+        background: var(--border-color);
     }
 }
