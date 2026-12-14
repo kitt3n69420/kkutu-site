@@ -1418,7 +1418,7 @@ minjun1177님이 운영하시는 끄투 서버였어요. 모스부호로 입력,
         instances: [
             {
                 id: 'yeonkkutu',
-                tags: ['핵 옵션'],
+                tags: ['뜻추가'],
                 url: 'https://yeonkkutu.tailc51124.ts.net/',
                 url2: '#',
                 startYear: 2026.9,
