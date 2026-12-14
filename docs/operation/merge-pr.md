@@ -78,7 +78,7 @@ git push
 PR이 어떤 파일을 바꿨느냐에 따라 달라요.
 
 - 패키지가 바뀌었을 수 있어요. 새로 설치하려면 `server-flush.bat`을 실행한 뒤 `server-setup.bat`을 실행해요. 이 두 파일은 [끄투 받고 설정하기](doc:setup)에 나와요. `server-setup.bat`은 `Server`에서 `node setup`을 하고, 끝에 `grunt default pack`도 실행해요.
-- 화면 스크립트(`Server/lib/Web/lib` 아래)가 바뀌었다면 `Server/lib`에서 `grunt default pack`이 꼭 필요해요. 자세한 건 [자주 고치는 것들](doc:customize)에 있어요 ([#1050](issue:1050)).
+- 화면 스크립트(`Server/lib/Web/lib` 아래)가 바뀌었다면 `Server/lib`에서 `grunt default pack`이 꼭 필요해요. 자세한 건 [자주 고치는 것들](doc:customize)에 있어요.
 - 서버를 껐다가 다시 켜요.
 
 ## 자주 쓰는 PR

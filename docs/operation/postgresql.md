@@ -10,17 +10,17 @@ keywords: postgres, psql, pgadmin, createdb, dropdb, db.sql, main, 5432, 비밀�
 
 **PostgreSQL 11**(11.22)을 권해요.
 
-- 끄투가 쓰는 `pg` 모듈과 PostgreSQL 버전이 맞지 않으면 접속 단계에서 오류가 나요. 2023년에 "Node.js 16, PostgreSQL 11, pg 8.0.3에서 정상 작동"이 확인됐고 ([#1069](issue:1069)), 2026년에도 PostgreSQL 18을 깔고 막힌 사람에게 11로 내려 보라고 답했어요 ([#1148](issue:1148)).
+- 끄투가 쓰는 `pg` 모듈과 PostgreSQL 버전이 맞지 않으면 접속 단계에서 오류가 나요. 2023년에 "Node.js 16, PostgreSQL 11, pg 8.0.3에서 정상 작동"이 확인됐고, 2026년에도 PostgreSQL 18을 깔고 막힌 사람에게 11로 내려 보라고 답했어요.
 - 2022년 5월 전 코드는 PostgreSQL 13 이상과 연결되지 않아요. 그때 운영 도움말은 9.6을 권했어요.
 
 ## Windows에 설치하기
 
 1. [PostgreSQL 11.22 설치 파일](https://get.enterprisedb.com/postgresql/postgresql-11.22-1-windows-x64.exe)을 받아 실행해요.
-2. 설치 중에 `postgres` 계정의 비밀번호를 정하라고 나와요. 이 비밀번호는 나중에 `global.json`의 `PG_PASSWORD`에 그대로 넣어요. 한/영 전환 실수가 잦으니 영문과 숫자로 정하고 적어 두세요 ([#478](issue:478)).
+2. 설치 중에 `postgres` 계정의 비밀번호를 정하라고 나와요. 이 비밀번호는 나중에 `global.json`의 `PG_PASSWORD`에 그대로 넣어요. 한/영 전환 실수가 잦으니 영문과 숫자로 정하고 적어 두세요.
 3. 포트는 기본값 `5432`를 그대로 둬요.
 4. 마지막에 Stack Builder를 실행할지 물으면 체크하지 않아도 돼요.
 
-PostgreSQL은 Windows 서비스로 등록돼서 컴퓨터를 켜면 저절로 실행돼요. 꺼져 있으면 `Win + R`을 누르고 `services.msc`를 입력해서 `postgresql-x64-11` 서비스를 시작해요 ([#302](issue:302)).
+PostgreSQL은 Windows 서비스로 등록돼서 컴퓨터를 켜면 저절로 실행돼요. 꺼져 있으면 `Win + R`을 누르고 `services.msc`를 입력해서 `postgresql-x64-11` 서비스를 시작해요.
 
 ## Linux에 설치하기
 
@@ -37,7 +37,7 @@ sudo systemctl enable --now postgresql
 sudo -u postgres psql -c "ALTER USER postgres PASSWORD '비밀번호';"
 ```
 
-재부팅한 뒤 `ECONNREFUSED 127.0.0.1:5432`가 나면 PostgreSQL이 자동으로 켜지지 않은 거예요. 위의 `systemctl enable` 명령을 확인하세요 ([#1104](issue:1104)).
+재부팅한 뒤 `ECONNREFUSED 127.0.0.1:5432`가 나면 PostgreSQL이 자동으로 켜지지 않은 거예요. 위의 `systemctl enable` 명령을 확인하세요.
 
 ## main 데이터베이스 만들고 db.sql 넣기
 
@@ -56,14 +56,14 @@ psql -U postgres -d main -f "C:\KKuTu\db.sql"
 
 `-f` 뒤에는 `db.sql`의 실제 경로를 넣어요. 파일이 커서 몇 분 걸려요.
 
-PowerShell에서는 명령 앞에 `.\`를 붙여야 해요 ([#1097](issue:1097), [#1148](issue:1148)).
+PowerShell에서는 명령 앞에 `.\`를 붙여야 해요.
 
 ```shell
 .\createdb -U postgres main
 .\psql -U postgres -d main -f "C:\KKuTu\db.sql"
 ```
 
-> [주의] pgAdmin의 Query Tool에 db.sql 내용을 붙여 넣으면 `ERROR: "1" 부근` 같은 오류가 나요 ([#1148](issue:1148)). db.sql은 psql로 넣는 형식이라서 꼭 `psql -f`를 쓰세요.
+> [주의] pgAdmin의 Query Tool에 db.sql 내용을 붙여 넣으면 `ERROR: "1" 부근` 같은 오류가 나요. db.sql은 psql로 넣는 형식이라서 꼭 `psql -f`를 쓰세요.
 
 ### Linux
 
@@ -80,11 +80,11 @@ sudo -u postgres psql --quiet main < ./db.sql
 psql -U postgres -d main -c "SELECT COUNT(*) FROM kkutu_ko;"
 ```
 
-숫자가 나오면 됐어요. `"users" 이름의 릴레이션(relation)이 없습니다` 같은 오류가 나면 db.sql이 제대로 들어가지 않은 거예요. 아래처럼 지우고 다시 넣어요 ([#1097](issue:1097)).
+숫자가 나오면 됐어요. `"users" 이름의 릴레이션(relation)이 없습니다` 같은 오류가 나면 db.sql이 제대로 들어가지 않은 거예요. 아래처럼 지우고 다시 넣어요.
 
 ## 처음부터 다시 만들기
 
-`createdb`에서 `"main" 이름의 데이터베이스가 이미 있음`이 나오면 이미 만든 적이 있는 거예요. 글자가 깨져서 `?ㅻ쪟: "main" ?대쫫???곗씠?곕쿋?댁뒪???대? ?덉쓬`처럼 보이기도 해요. 그대로 써도 되고, 처음부터 다시 넣으려면 지운 뒤 다시 만들어요 ([#546](issue:546), [#1097](issue:1097)).
+`createdb`에서 `"main" 이름의 데이터베이스가 이미 있음`이 나오면 이미 만든 적이 있는 거예요. 글자가 깨져서 `?ㅻ쪟: "main" ?대쫫???곗씠?곕쿋?댁뒪???대? ?덉쓬`처럼 보이기도 해요. 그대로 써도 되고, 처음부터 다시 넣으려면 지운 뒤 다시 만들어요.
 
 ```shell
 dropdb -U postgres main
@@ -96,10 +96,10 @@ dropdb -U postgres main
 
 단어를 한꺼번에 지우거나 망가진 상점 아이템을 고칠 때는 SQL을 직접 실행해요.
 
-- **SQL Shell (psql)**: 시작 메뉴에 있어요. Server, Database, Port, Username을 차례로 물으면 Enter로 기본값을 쓰되 Database에는 `main`을 입력해요. 그다음 비밀번호를 넣어요 ([#734](issue:734), [#23](issue:23)).
-- **pgAdmin**: Servers → PostgreSQL 11 → Databases → main을 고르고 위 메뉴의 Tools → Query Tool을 열어요. SQL을 입력하고 실행 단추(F5)를 눌러요 ([#674](issue:674)).
+- **SQL Shell (psql)**: 시작 메뉴에 있어요. Server, Database, Port, Username을 차례로 물으면 Enter로 기본값을 쓰되 Database에는 `main`을 입력해요. 그다음 비밀번호를 넣어요.
+- **pgAdmin**: Servers → PostgreSQL 11 → Databases → main을 고르고 위 메뉴의 Tools → Query Tool을 열어요. SQL을 입력하고 실행 단추(F5)를 눌러요.
 
-`.sql` 파일을 고쳐도 이미 만든 DB에는 아무 영향이 없어요. db.sql은 처음 넣을 때만 쓰는 백업본이에요 ([#1125](issue:1125)).
+`.sql` 파일을 고쳐도 이미 만든 DB에는 아무 영향이 없어요. db.sql은 처음 넣을 때만 쓰는 백업본이에요.
 
 ## 출처
 

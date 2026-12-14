@@ -10,9 +10,9 @@ keywords: node, nodejs, npm, nvm, 버전, v16, v12, grunt, grunt-cli
 
 지금 master에는 **Node.js 16**을 권해요. 16의 마지막 버전은 16.20.2예요.
 
-- 2023년에 Node.js 16, PostgreSQL 11 조합에서 정상 작동이 확인됐어요 ([#1069](issue:1069)). 그보다 새 버전은 확인된 자료가 적어요. 이상한 오류가 나면 16으로 바꿔 보세요.
-- 2022년 5월 전에 받은 코드(또는 그 코드를 이어받은 서버)는 Node.js 12(12.22.12)에서 가장 잘 돌아가요. 14 이상에서는 `Game server #1 has an error: Error: connect ECONNREFUSED 127.0.0.2:8080`으로 열리지 않아요 ([#982](issue:982)).
-- Node.js 8 이하는 끄투가 쓰는 문법을 몰라서 켜지지 않아요 ([#1003](issue:1003), [#1034](issue:1034)).
+- 2023년에 Node.js 16, PostgreSQL 11 조합에서 정상 작동이 확인됐어요. 그보다 새 버전은 확인된 자료가 적어요. 이상한 오류가 나면 16으로 바꿔 보세요.
+- 2022년 5월 전에 받은 코드(또는 그 코드를 이어받은 서버)는 Node.js 12(12.22.12)에서 가장 잘 돌아가요. 14 이상에서는 `Game server #1 has an error: Error: connect ECONNREFUSED 127.0.0.2:8080`으로 열리지 않아요.
+- Node.js 8 이하는 끄투가 쓰는 문법을 몰라서 켜지지 않아요.
 
 ## Windows
 
@@ -57,7 +57,7 @@ npm install -g grunt@1.0.4 grunt-cli@1.2.0
 
 전역 설치를 하지 않아도 끄투 안에 grunt가 들어 있어서, `Server/lib` 폴더에서 `npx grunt default pack`으로 같은 일을 할 수 있어요.
 
-게임 화면 스크립트를 고쳤다면 `Server/lib` 폴더에서 다시 묶어야 반영돼요 ([#1050](issue:1050)).
+게임 화면 스크립트를 고쳤다면 `Server/lib` 폴더에서 다시 묶어야 반영돼요.
 
 ```shell
 grunt default pack

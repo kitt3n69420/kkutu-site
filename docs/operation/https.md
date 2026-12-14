@@ -39,15 +39,15 @@ keywords: ssl, https, tls, 인증서, letsencrypt, zerossl, pem, pfx, fullchain,
 
 ### `PEM routines:get_name:no start line`
 
-`CERT`나 `PRIVKEY`에 엉뚱한 파일이 들어갔어요. 키와 인증서가 서로 바뀌지 않았는지 보고, 인증서 자리에 `-chain.pem`이나 `fullchain.pem`을 넣어 보세요. 이슈에서는 체인 파일을 넣어서 해결했어요 ([#549](issue:549)).
+`CERT`나 `PRIVKEY`에 엉뚱한 파일이 들어갔어요. 키와 인증서가 서로 바뀌지 않았는지 보고, 인증서 자리에 `-chain.pem`이나 `fullchain.pem`을 넣어 보세요.
 
 ### `bind EADDRINUSE ... 443`, 또는 접속하면 403
 
-다른 프로그램이 443 포트를 쓰고 있어요. VMware와 IIS가 자주 그래요 ([#835](issue:835), [#820](issue:820)). 어떤 프로그램인지 찾는 방법은 [서버가 안 켜질 때](doc:err-start#포트가-이미-쓰이고-있어요-eaddrinuse)에 있어요.
+다른 프로그램이 443 포트를 쓰고 있어요. VMware와 IIS가 자주 그래요. 어떤 프로그램인지 찾는 방법은 [서버가 안 켜질 때](doc:err-start#포트가-이미-쓰이고-있어요-eaddrinuse)에 있어요.
 
 ### 브라우저 콘솔에 `Mixed Content ... insecure WebSocket endpoint 'ws://...'`
 
-페이지는 https인데 게임 서버는 ws로 연결하려는 거예요. `IS_SECURED`가 `true`인지 확인하고 서버를 다시 켜요. 클라우드 IDE나 프록시가 앞에서 https를 대신 처리하는 경우에는 끄투가 그 사실을 몰라서 생기는데, 이때는 코드를 고치거나 프록시 설정이 필요해요 ([#1048](issue:1048)).
+페이지는 https인데 게임 서버는 ws로 연결하려는 거예요. `IS_SECURED`가 `true`인지 확인하고 서버를 다시 켜요. 클라우드 IDE나 프록시가 앞에서 https를 대신 처리하는 경우에는 끄투가 그 사실을 몰라서 생기는데, 이때는 코드를 고치거나 프록시 설정이 필요해요.
 
 ### Cloudflare 프록시를 켰더니 방에 못 들어가요
 

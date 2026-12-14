@@ -703,7 +703,7 @@
         h('p', null, '원본 끄투(JJoriping/KKuTu)의 마지막 코드(2023년 3월)를 기준으로 썼어요. '
             + '운영 도움말(lshqqytiger/KKuTuManual), 저장소의 README, 닫힌 이슈에서 해결된 내용을 하나씩 확인해서 모았어요. '
             + '코드를 많이 고친 끄투는 파일 위치나 설정 이름이 다를 수 있어요.'),
-        h('p', null, '이슈 번호를 누르면 그 이슈의 원래 글이 열려요.'),
+        h('p', null, '참고한 이슈는 문서마다 맨 끝 출처에 모아 두었어요. 번호를 누르면 원래 글이 열려요.'),
         h('ul', { class: 'ops-about-links' },
             h('li', null, h('a', { href: REPO, target: '_blank', rel: 'noopener' }, '원본 끄투 저장소')),
             h('li', null, h('a', { href: 'https://github.com/lshqqytiger/KKuTuManual', target: '_blank', rel: 'noopener' }, '끄투 운영 도움말')),
