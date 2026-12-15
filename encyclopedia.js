@@ -172,7 +172,7 @@
         // 기타 규칙: 묶여 있는 규칙 이름과 설명도 찾아 줌
         (e.items || []).forEach(it => {
             add('alias', it.name, [it.server]);
-            it.name.split(' / ').forEach(n => add('alias', n, [it.server]));
+            if (it.code) add('code', it.code, [it.server]);
             add('desc', it.desc);
         });
         return { entry: e, fields };
