@@ -169,6 +169,12 @@
         add('category', e.category);
         add('desc', e.desc);
         add('note', e.note);
+        // 기타 규칙: 묶여 있는 규칙 이름과 설명도 찾아 줌
+        (e.items || []).forEach(it => {
+            add('alias', it.name, [it.server]);
+            it.name.split(' / ').forEach(n => add('alias', n, [it.server]));
+            add('desc', it.desc);
+        });
         return { entry: e, fields };
     });
 
@@ -283,7 +289,7 @@
     // 목록을 나누는 제목 (찾는 중에 기본 정렬이면 나누지 않음)
     function groupName(e, searching) {
         if (state.sort === 'name') return initialOf(e.title);
-        if (state.sort === 'reach') return e.reach ? `${e.reach}개 서버` : '쓸 수 있는 서버 없음';
+        if (state.sort === 'reach') return e.reach ? `${e.reach}개 서버` : e.other ? '기타' : '쓸 수 있는 서버 없음';
         return searching ? '' : e.category;
     }
 
@@ -496,6 +502,21 @@
         return [...new Set(ids.map(id => SERVER[id].memoKind || '문서'))].join('·');
     }
 
+    // 기타 규칙: 한 서버에만 있는 규칙을 서버별로 간단히 정리한 목록 (서버별 대조표에는 넣지 않음)
+    function othersList(e, terms) {
+        const bySrv = [];
+        e.items.forEach(it => {
+            let g = bySrv.find(x => x.server === it.server);
+            if (!g) bySrv.push(g = { server: it.server, items: [] });
+            g.items.push(it);
+        });
+        return bySrv.map(g => h('section', { class: 'ency-d-section ency-others' },
+            h('h4', { vars: { '--srv': COLOR[g.server] } }, SERVER[g.server].name + '에만 있는 규칙'),
+            h('ul', { class: 'ency-others-list' }, g.items.map(it => h('li', null,
+                h('strong', null, mark(it.name, terms, true)),
+                h('span', null, mark(it.desc, terms, false)))))));
+    }
+
     function renderDetail() {
         const e = ENTRY[state.sel[state.kind]];
         if (!e) return null;
@@ -516,6 +537,7 @@
                     title: t.usable ? t.server.name : `${t.server.name}: 코드에만 있고 쓸 수 없어요`,
                 }, t.server.name, t.usable ? null : h('small', null, '코드만')))) : null,
             h('p', { class: 'ency-d-desc' }, mark(e.desc, terms, false)),
+            e.other ? othersList(e, terms) : null,
             hit && hit.via.type === 'code'
                 ? h('p', { class: 'ency-d-code' }, '모드 코드 ', h('code', null, hit.via.text), ` · ${hit.via.servers.map(id => SERVER[id].name).join(', ')}`)
                 : null,
@@ -539,7 +561,7 @@
     // ================= 서버별 대조표 =================
     function renderTable() {
         const q = state.query.trim();
-        if (results && !rows.length) return noResults(q);
+        if (results && !rows.some(r => !r.entry.other)) return noResults(q);
 
         const head = h('thead', null, h('tr', null,
             h('th', { class: 'ency-th-name', scope: 'col' }, '이름'),
@@ -547,7 +569,7 @@
                 s.short, h('small', null, String(Math.floor(s.year)))))));
 
         const body = h('tbody');
-        groupRows(rows, !!results).forEach(g => {
+        groupRows(rows.filter(r => !r.entry.other), !!results).forEach(g => {
             if (g.name) {
                 body.append(h('tr', { class: 'ency-cat-row' },
                     h('th', { scope: 'rowgroup' }, g.name),
