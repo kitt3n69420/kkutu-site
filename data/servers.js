@@ -1418,14 +1418,16 @@ minjun1177님이 운영하시는 끄투 서버였어요. 모스부호로 입력,
         instances: [
             {
                 id: 'yeonkkutu',
-                tags: ['뜻추가'],
+                tags: ['우리말샘','뜻추가'],
                 url: 'https://yeonkkutu.tailc51124.ts.net/',
                 url2: '#',
                 startYear: 2026.5,
                 endYear: null,
                 operator: 'yeon',
-                description: 'yeon님이 2026년 말부터 운영 중인 끄투 프리서버예요. 로비와 인게임 UI가 끄투코리아나 끄투 3과 약간 닮았고, 핵 옵션이 있어요.',
-                relatedLinks: [ { name: '개발자 유튜브', url: 'https://www.youtube.com/@yeon2016' } ]
+                description: 'yeon님이 2026년 말부터 운영 중인 끄투 프리서버예요. 무려 팀을 12개(!)를 고를 수 있고, 핵 옵션이 있어요.',
+                relatedLinks: [ { name: '개발자 유튜브', url: 'https://www.youtube.com/@yeon2016' },
+                    {name: "단어사전", url: "https://yeonkkutu.tailc51124.ts.net/dictionary.html" }
+                 ]
             }
         ]
     }
