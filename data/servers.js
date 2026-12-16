@@ -908,8 +908,8 @@ const serversData = [
                     '언노운워드',
                     '우리말샘'
                 ],
-                url: 'https://legendkkutu.kr/',
-                url2: '#',
+                url: 'https://legendkkutu.xyz/',
+                url2: 'https://legendkkutu.kr/',
                 startYear: 2026,
                 endYear: 2026.5,
                 operator: '정희정',
