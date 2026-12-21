@@ -1194,9 +1194,13 @@ function hideBulletin() {
 bulletinBackBtn.addEventListener('click', hideBulletin);
 
 // Animation Logic
+// 상세 카드를 띄운 자리(서버 카드 또는 업데이트 피드의 카드). 닫을 때 그 자리로 돌아감
+let detailSourceEl = null;
+
 function openDetail(server, sourceCard) {
     hideBulletin();
     activeCardId = server.id;
+    detailSourceEl = sourceCard;
 
     // Populate Content
     detailTitle.textContent = isSomedayModeActive() ? (server.displayName || server.name) : server.name;
@@ -1326,8 +1330,12 @@ function openDetail(server, sourceCard) {
 function closeDetail() {
     if (!activeCardId) return;
 
-    const sourceCard = document.querySelector(`.card[data-id="${activeCardId}"]`);
-    if (!sourceCard) {
+    // 띄운 자리가 아직 화면에 있으면 그리로, 아니면(목록을 다시 그린 경우 등) 그 서버의 카드로 돌아감
+    const sourceCard = (detailSourceEl && detailSourceEl.isConnected && detailSourceEl.offsetParent !== null)
+        ? detailSourceEl
+        : document.querySelector(`.card[data-id="${activeCardId}"]`);
+    if (!sourceCard || sourceCard.offsetParent === null) {
+        activeCardId = null;
         detailView.classList.remove('active');
         hideBulletin();
         return;

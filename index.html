@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="classic.css?v=20261214b">
     <link rel="stylesheet" href="encyclopedia.css?v=20261214b">
     <link rel="stylesheet" href="operation.css?v=20261214a">
+    <link rel="stylesheet" href="feed.css?v=20261221a">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
@@ -55,8 +56,14 @@
             <div class="view-section active" id="servers-view">
                 <section class="server-section">
                     <div class="server-list-header">
-                        <div class="header-spacer"></div>
-                        <h2>끄투 서버 목록</h2>
+                        <!-- 서버 목록과 업데이트 피드(feed.js)를 바꿔 봄 -->
+                        <div class="server-view-switch-wrap">
+                            <div class="server-view-switch" id="serverViewSwitch" role="group" aria-label="보기 방식">
+                                <button type="button" data-view="list" aria-pressed="true">서버 목록</button>
+                                <button type="button" data-view="feed" aria-pressed="false">업데이트 피드</button>
+                            </div>
+                        </div>
+                        <h2 id="serverSectionTitle">끄투 서버 목록</h2>
                         <div class="server-list-controls">
                             <div class="server-sort-wrapper">
                                 <select id="serverSort" class="server-sort-select">
@@ -73,6 +80,8 @@
                     <div class="grid-container" id="grid">
                         <!-- Cards will be injected here -->
                     </div>
+                    <!-- 업데이트 피드 (feed.js가 채움) -->
+                    <div class="update-feed" id="updateFeed" hidden></div>
                 </section>
             </div>
 
@@ -246,7 +255,8 @@
     <script src="data/encyclopedia.js?v=20261214i"></script>
     <script src="data/operation.js?v=20261214a"></script>
 
-    <script src="script.js?v=20261214g"></script>
+    <script src="script.js?v=20261221a"></script>
+    <script src="feed.js?v=20261221a"></script>
     <script src="encyclopedia.js?v=20261214c"></script>
     <script src="operation.js?v=20261214a"></script>
 

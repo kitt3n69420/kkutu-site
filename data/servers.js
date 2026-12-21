@@ -928,9 +928,9 @@ const serversData = [
                     '뜻추가',
                     '우리말샘'
                 ],
-                url: 'https://legendkkutu.kr/',
-                url2: '#',
-                bulletin: 'https://legendkkutu.kr/kkutu_bulletin.html',
+                url: 'https://legendkkutu.xyz',
+                url2: 'https://legendkkutu.kr/',
+                bulletin: 'https://legendkkutu.xyz/kkutu_bulletin.html',
                 startYear: 2026.5,
                 endYear: null,
                 operator: '정희정',
@@ -1418,7 +1418,7 @@ minjun1177님이 운영하시는 끄투 서버였어요. 모스부호로 입력,
         instances: [
             {
                 id: 'yeonkkutu',
-                tags: ['우리말샘','뜻추가'],
+                tags: ['뜻추가'],
                 url: 'https://yeonkkutu.tailc51124.ts.net/',
                 url2: '#',
                 startYear: 2026.5,

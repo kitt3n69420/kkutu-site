@@ -17,6 +17,18 @@ window.events = {
             link: 'https://game.naver.com/lounge/kkutu/board/detail/8221816'
         },
         {
+            title: '2026 연말연시 이벤트',
+            startDate: '2026-12-21',
+            endDate:   '2027-01-10',
+            link: 'https://game.naver.com/lounge/kkutu/board/detail/8608473'
+        },
+        {
+            title: '끄투 장인 대전 2027',
+            startDate: '2026-12-17',
+            endDate:   '2027-01-17',
+            link: 'https://team-lument.notion.site/2027-42b2e7be8ea0806c9f39d1603e0737a7'
+        },
+        {
             title: '순위전 베타 시즌',
             startDate: '2026-09-04',
             endDate:   '2026-11-27',
