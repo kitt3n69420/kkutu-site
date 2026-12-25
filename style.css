@@ -2224,3 +2224,129 @@ body.universe-active .floating-header-controls .settings-btn.time-active {
         background: var(--border-color);
     }
 }
+
+/* ========== 메뉴 그룹 (오리지널) ========== */
+/* 메뉴를 그룹으로 묶는 제목. 가로로 늘어놓는 좁은~중간 화면에서는 숨기고, 왼쪽 사이드바와 서랍에서만 보임 */
+.category-group-label {
+    display: none;
+}
+
+/* 넓은 화면: 말풍선 대신 왼쪽에 붙는 세로 사이드바 (클래식과 같은 격자) */
+@media (min-width: 901px) {
+    [data-design="modern"] #app-wrapper {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr auto auto;
+        column-gap: 8px;
+    }
+
+    [data-design="modern"] .site-header {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+
+    [data-design="modern"] .site-announcement {
+        grid-column: 2;
+        grid-row: 2;
+        width: 100%;
+    }
+
+    [data-design="modern"] .content-container {
+        grid-column: 2;
+        grid-row: 3;
+    }
+
+    [data-design="modern"] .contact-section {
+        grid-column: 2;
+        grid-row: 4;
+    }
+
+    [data-design="modern"] footer {
+        grid-column: 1 / -1;
+        grid-row: 5;
+    }
+
+    [data-design="modern"] .category-tabs {
+        grid-column: 1;
+        grid-row: 2 / 5;
+        position: sticky;
+        top: 20px;
+        align-self: start;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        gap: 2px;
+        max-width: none;
+        max-height: calc(100vh - 40px);
+        margin: 0 0 0 12px;
+        padding: 10px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: 18px;
+    }
+
+    [data-design="modern"] .category-group-label {
+        display: block;
+        padding: 14px 12px 6px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+    }
+
+    [data-design="modern"] .category-group-label:first-child {
+        padding-top: 6px;
+    }
+
+    [data-design="modern"] .category-tab {
+        display: block;
+        padding: 10px 12px;
+        border: none;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--text-color);
+        font-size: 0.92rem;
+        text-align: left;
+    }
+
+    [data-design="modern"] .category-tab:hover {
+        background: var(--bg-card-hover);
+    }
+
+    [data-design="modern"] .category-tab.active {
+        background: var(--accent-primary);
+        color: #ffffff;
+    }
+
+    [data-design="modern"] .category-tab-universe,
+    [data-design="modern"] .category-tab-marble {
+        color: var(--accent-secondary);
+    }
+}
+
+/* 서랍에서도 같은 그룹 제목 */
+@media (max-width: 600px) {
+    .nav-drawer .category-group-label {
+        display: block;
+        padding: 16px 16px 6px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+    }
+
+    .nav-drawer .category-group-label:first-child {
+        padding-top: 4px;
+    }
+
+    /* 바로가기 그룹은 제목이 구분 역할을 하므로 별도 구분선 제거 */
+    .nav-drawer .category-tab-universe {
+        margin-top: 0;
+    }
+
+    .nav-drawer .category-tab-universe::before {
+        display: none;
+    }
+}

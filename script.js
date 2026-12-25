@@ -1581,7 +1581,7 @@ if (window.announcement && window.announcement.visible) {
 
         let contentHtml = `<span>${window.announcement.message}</span>`;
         if (window.announcement.link) {
-            contentHtml = `<span>${window.announcement.message} <a href="${window.announcement.link}" target="_blank">바로가기</a></span>`;
+            contentHtml = `<span>${window.announcement.message} <a href="${window.announcement.link}" target="_blank">재미</a></span>`;
         }
 
         annDiv.innerHTML = contentHtml + `<button class="close-announcement" aria-label="닫기" title="닫기">&times;</button>`;
