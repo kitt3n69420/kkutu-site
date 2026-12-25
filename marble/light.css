@@ -1,0 +1,455 @@
+/* =====================================================================
+   오리지널 라이트 — 싱글플레이어 스타일(style.css)의 밝은 버전
+   html[data-design="modern"][data-theme="light"]일 때만 적용. 배치·모양(글래스, 둥근 모서리)은
+   그대로 두고 색만 바꾼다.
+   가독성 기준: 본문 글자는 흰 바탕에서 4.5:1 이상. 다크용 네온색(#00FF88, #00E5FF, #FFD700,
+   #FF2A55 …)은 흰 바탕에서 거의 안 보이므로 같은 계열의 진한 색으로 바꿔 쓴다.
+   심플 디자인은 simple.css가 따로 맡는다.
+   ===================================================================== */
+
+html[data-design="modern"][data-theme="light"] {
+    color-scheme: light;
+
+    --lt-text: #1e293b;          /* 본문 */
+    --lt-strong: #0f172a;        /* 제목·이름 */
+    --lt-sub: #475569;           /* 라벨 */
+    --lt-muted: #64748b;         /* 보조 설명 */
+    --lt-line: rgba(15, 23, 42, 0.12);
+    --lt-line-soft: rgba(15, 23, 42, 0.08);
+    --lt-tile: rgba(15, 23, 42, 0.035);   /* 패널 안 칸 */
+    --lt-tile-strong: rgba(15, 23, 42, 0.06);
+
+    /* 네온색의 진한 버전 */
+    --lt-cyan: #0891b2;
+    --lt-cyan-ink: #0e7490;
+    --lt-green: #059669;
+    --lt-gold: #a16207;
+    --lt-red: #e11d48;
+    --lt-purple: #7c3aed;
+    --lt-orange: #c2410c;
+}
+
+/* ---------- 바탕·패널 ---------- */
+html[data-design="modern"][data-theme="light"] body {
+    background: radial-gradient(circle at center, #ffffff, #eef2ff, #d9e2f6);
+    color: var(--lt-text);
+}
+
+html[data-design="modern"][data-theme="light"] :is(.lobby-panel, #center-panel, #modal, .dialog) {
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid var(--lt-line-soft);
+    box-shadow: 0 20px 40px rgba(30, 41, 90, 0.12), inset 0 0 20px rgba(255, 255, 255, 0.6);
+}
+
+html[data-design="modern"][data-theme="light"] .lobby-panel h1 {
+    background: linear-gradient(to right, #0891b2, #7c3aed);
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+
+html[data-design="modern"][data-theme="light"] :is(h2, h3, #modal-title, .dialog-title) {
+    color: var(--lt-strong);
+}
+
+html[data-design="modern"][data-theme="light"] :is(#modal-overlay, .dialog-overlay) {
+    background: rgba(15, 23, 42, 0.35);
+}
+
+html[data-design="modern"][data-theme="light"] :is(#modal-body, .dialog-body) {
+    color: var(--lt-text);
+}
+
+/* ---------- 입력·라벨 ---------- */
+html[data-design="modern"][data-theme="light"] .setting-group label {
+    color: var(--lt-sub);
+}
+
+html[data-design="modern"][data-theme="light"] :is(.setting-group select, .player-name-input) {
+    background: rgba(255, 255, 255, 0.7);
+    border-color: var(--lt-line);
+    color: var(--lt-strong);
+}
+
+html[data-design="modern"][data-theme="light"] :is(.setting-group select, .player-name-input):focus {
+    border-color: var(--lt-cyan);
+}
+
+html[data-design="modern"][data-theme="light"] :is(.setting-group select option, #modal select option) {
+    background: #ffffff;
+    color: var(--lt-strong);
+}
+
+html[data-design="modern"][data-theme="light"] :is(.rule-hint, .label-note, .me-note, .users-room, .users-empty, .nick-expl, .settings-note) {
+    color: var(--lt-muted);
+}
+
+/* ---------- 버튼 ---------- */
+/* 흰 글씨가 잘 읽히도록 그라데이션을 한 단계 진하게 */
+html[data-design="modern"][data-theme="light"] button {
+    background: linear-gradient(135deg, #4f46e5, #9333ea);
+    box-shadow: 0 4px 15px rgba(79, 70, 229, 0.28);
+}
+
+html[data-design="modern"][data-theme="light"] button:hover {
+    box-shadow: 0 8px 25px rgba(79, 70, 229, 0.38);
+}
+
+html[data-design="modern"][data-theme="light"] button:disabled {
+    background: var(--lt-tile-strong);
+    color: #94a3b8;
+    box-shadow: none;
+}
+
+html[data-design="modern"][data-theme="light"] :is(button.btn-secondary, #modal-controls button.btn-secondary) {
+    background: var(--lt-tile-strong);
+    color: #334155;
+    box-shadow: none;
+}
+
+html[data-design="modern"][data-theme="light"] :is(button.btn-secondary, #modal-controls button.btn-secondary):hover {
+    background: rgba(15, 23, 42, 0.1);
+    box-shadow: none;
+}
+
+html[data-design="modern"][data-theme="light"] #btn-open-settings {
+    background: rgba(255, 255, 255, 0.8);
+    border-color: var(--lt-line);
+    color: var(--lt-text);
+}
+
+html[data-design="modern"][data-theme="light"] #btn-open-settings:hover {
+    background: #ffffff;
+}
+
+/* ---------- 목록 칸: 룰·방·접속자·참가자·닉네임 ---------- */
+html[data-design="modern"][data-theme="light"] :is(.setting-group .checkbox-label, button.room-card, .users-item, .room-user, .name-box, .status-box, .nick-item) {
+    background: var(--lt-tile);
+    border-color: var(--lt-line);
+    color: var(--lt-text);
+    box-shadow: none;
+}
+
+html[data-design="modern"][data-theme="light"] :is(.name-box, .room-user) {
+    color: var(--lt-strong);
+}
+
+html[data-design="modern"][data-theme="light"] :is(.setting-group .checkbox-label, button.room-card, .nick-item):hover {
+    border-color: rgba(8, 145, 178, 0.45);
+    background: rgba(8, 145, 178, 0.06);
+}
+
+html[data-design="modern"][data-theme="light"] :is(.setting-group .checkbox-label:has(input:checked), button.room-card.status-waiting, .users-item.users-me, .nick-item.nick-current, .nick-item.nick-current:disabled) {
+    border-color: rgba(8, 145, 178, 0.7);
+    background: rgba(8, 145, 178, 0.08);
+}
+
+html[data-design="modern"][data-theme="light"] .setting-group .checkbox-label input[type="checkbox"] {
+    accent-color: var(--lt-cyan);
+}
+
+html[data-design="modern"][data-theme="light"] .room-user.room-user-me {
+    border-color: rgba(8, 145, 178, 0.7);
+}
+
+html[data-design="modern"][data-theme="light"] .nick-item.nick-current { color: var(--lt-cyan-ink); }
+
+html[data-design="modern"][data-theme="light"] button.room-card.status-playing { border-color: rgba(225, 29, 72, 0.45); }
+html[data-design="modern"][data-theme="light"] button.room-card:disabled { background: var(--lt-tile); color: var(--lt-muted); }
+html[data-design="modern"][data-theme="light"] :is(.room-number, .room-players) { color: var(--lt-muted); }
+html[data-design="modern"][data-theme="light"] .room-card.status-waiting .room-status-badge { color: var(--lt-cyan-ink); }
+html[data-design="modern"][data-theme="light"] .room-card.status-playing .room-status-badge { color: var(--lt-red); }
+
+html[data-design="modern"][data-theme="light"] .users-tag { color: var(--lt-purple); }
+html[data-design="modern"][data-theme="light"] .net-status { color: var(--lt-text); }
+html[data-design="modern"][data-theme="light"] .net-status.bad { color: var(--lt-red); }
+
+/* 참가자 상태 */
+html[data-design="modern"][data-theme="light"] .room-user-state { color: var(--lt-sub); background: var(--lt-tile-strong); }
+html[data-design="modern"][data-theme="light"] .room-user-state.state-master { color: var(--lt-gold); background: rgba(234, 179, 8, 0.16); }
+html[data-design="modern"][data-theme="light"] .room-user-state.state-ready { color: var(--lt-cyan-ink); background: rgba(8, 145, 178, 0.12); }
+html[data-design="modern"][data-theme="light"] .room-user-state.state-spectate { color: var(--lt-purple); background: rgba(124, 58, 237, 0.1); }
+html[data-design="modern"][data-theme="light"] .room-user-state.state-playing { color: var(--lt-red); background: rgba(225, 29, 72, 0.1); }
+
+html[data-design="modern"][data-theme="light"] .lobby-warning {
+    color: #b91c1c;
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(220, 38, 38, 0.35);
+}
+
+html[data-design="modern"][data-theme="light"] .lobby-wait { color: var(--lt-sub); }
+
+/* ---------- 설정 창 ---------- */
+html[data-design="modern"][data-theme="light"] .settings-label { color: var(--lt-sub); }
+
+html[data-design="modern"][data-theme="light"] .settings-segment {
+    background: var(--lt-tile);
+    border-color: var(--lt-line);
+}
+
+html[data-design="modern"][data-theme="light"] .settings-segment button {
+    background: transparent;
+    color: var(--lt-sub);
+    box-shadow: none;
+}
+
+html[data-design="modern"][data-theme="light"] .settings-segment button:hover { color: var(--lt-strong); }
+
+html[data-design="modern"][data-theme="light"] .settings-segment button[aria-pressed="true"] {
+    color: #ffffff;
+    background: linear-gradient(135deg, #4f46e5, #9333ea);
+}
+
+/* ---------- 알림·보드 선택 안내 ---------- */
+html[data-design="modern"][data-theme="light"] :is(#toast, .guide-content) {
+    background: rgba(255, 255, 255, 0.95);
+    color: var(--lt-strong);
+    border-color: rgba(8, 145, 178, 0.35);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15), 0 0 15px rgba(8, 145, 178, 0.12);
+}
+
+html[data-design="modern"][data-theme="light"] #selection-guide-msg {
+    color: var(--lt-strong);
+    text-shadow: none;
+}
+
+html[data-design="modern"][data-theme="light"] #btn-cancel-selection {
+    background: var(--lt-tile-strong);
+    border-color: var(--lt-line);
+    color: #334155;
+}
+
+html[data-design="modern"][data-theme="light"] #btn-cancel-selection:hover {
+    background: rgba(225, 29, 72, 0.1);
+    border-color: var(--lt-red);
+    color: var(--lt-red);
+}
+
+/* ---------- 게임판 ---------- */
+html[data-design="modern"][data-theme="light"] .cell {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: var(--lt-line);
+    box-shadow: inset 0 0 10px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+html[data-design="modern"][data-theme="light"] .cell::before {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+html[data-design="modern"][data-theme="light"] .cell-name {
+    color: var(--lt-strong);
+    text-shadow: none;
+}
+
+/* 가격 색(ui.js가 가격별로 넣는 밝은 색)을 진하게 */
+html[data-design="modern"][data-theme="light"] .cell-price {
+    text-shadow: none !important;
+    filter: brightness(0.6) saturate(1.4);
+}
+
+html[data-design="modern"][data-theme="light"] .cell-fund {
+    color: var(--lt-gold);
+    text-shadow: none;
+}
+
+html[data-design="modern"][data-theme="light"] .cell.clickable {
+    border-color: var(--lt-cyan);
+    animation-name: pulse-highlight-light;
+}
+
+@keyframes pulse-highlight-light {
+    0% { box-shadow: 0 0 4px rgba(8, 145, 178, 0.35); }
+    50% { box-shadow: 0 0 16px rgba(8, 145, 178, 0.6), inset 0 0 12px rgba(8, 145, 178, 0.18); }
+    100% { box-shadow: 0 0 4px rgba(8, 145, 178, 0.35); }
+}
+
+html[data-design="modern"][data-theme="light"] .cell.clickable:hover {
+    background: rgba(8, 145, 178, 0.12);
+}
+
+html[data-design="modern"][data-theme="light"] .cell-type-TOURISM { border-bottom-color: var(--lt-green); }
+html[data-design="modern"][data-theme="light"] .cell-type-TOURISM .cell-name { color: var(--lt-green); }
+html[data-design="modern"][data-theme="light"] .cell-type-TRANSPORT { border-bottom-color: var(--lt-cyan); }
+html[data-design="modern"][data-theme="light"] .cell-type-TRANSPORT .cell-name { color: var(--lt-cyan-ink); }
+
+html[data-design="modern"][data-theme="light"] .cell-type-WILDCARD {
+    background: linear-gradient(135deg, rgba(234, 179, 8, 0.2), rgba(234, 179, 8, 0.05));
+    border-color: rgba(202, 138, 4, 0.5);
+    box-shadow: 0 0 12px rgba(234, 179, 8, 0.15), inset 0 0 16px rgba(234, 179, 8, 0.08);
+}
+
+html[data-design="modern"][data-theme="light"] .cell-type-WILDCARD .cell-name { color: var(--lt-gold); text-shadow: none; }
+
+html[data-design="modern"][data-theme="light"] .cell-type-START { background: rgba(16, 185, 129, 0.1); border-color: rgba(5, 150, 105, 0.45); }
+html[data-design="modern"][data-theme="light"] .cell-type-START .cell-name { color: var(--lt-green); }
+html[data-design="modern"][data-theme="light"] .cell-type-JAIL { background: rgba(225, 29, 72, 0.08); border-color: rgba(225, 29, 72, 0.4); }
+html[data-design="modern"][data-theme="light"] .cell-type-JAIL .cell-name { color: var(--lt-red); }
+html[data-design="modern"][data-theme="light"] .cell-type-SPACE_TRAVEL { background: rgba(124, 58, 237, 0.08); border-color: rgba(124, 58, 237, 0.4); }
+html[data-design="modern"][data-theme="light"] .cell-type-SPACE_TRAVEL .cell-name { color: var(--lt-purple); }
+
+/* ---------- 가운데 패널 ---------- */
+html[data-design="modern"][data-theme="light"] #status-bar { border-bottom-color: var(--lt-line); }
+
+/* 차례 글자색 = 플레이어 색(노랑·연두처럼 밝은 색도 있음) → 진하게 */
+html[data-design="modern"][data-theme="light"] #current-turn-text {
+    text-shadow: none;
+    filter: brightness(0.72) saturate(1.3);
+}
+
+html[data-design="modern"][data-theme="light"] #turn-sub { color: var(--lt-muted); }
+html[data-design="modern"][data-theme="light"] #game-hud-wait.mine { color: var(--lt-gold); }
+
+html[data-design="modern"][data-theme="light"] .player-info {
+    background: var(--lt-tile);
+    border-color: var(--lt-line-soft);
+}
+
+html[data-design="modern"][data-theme="light"] .player-info strong { color: var(--lt-strong); }
+html[data-design="modern"][data-theme="light"] .player-info span { color: var(--lt-muted); }
+
+html[data-design="modern"][data-theme="light"] .player-info.active {
+    background: #ffffff;
+    border-color: rgba(79, 70, 229, 0.4);
+    box-shadow: 0 4px 16px rgba(79, 70, 229, 0.15);
+}
+
+html[data-design="modern"][data-theme="light"] .player-info.active span { color: var(--lt-strong); }
+
+html[data-design="modern"][data-theme="light"] .player-info.bankrupt {
+    background: rgba(225, 29, 72, 0.06) !important;
+    border-color: rgba(225, 29, 72, 0.3) !important;
+    color: var(--lt-red);
+}
+
+html[data-design="modern"][data-theme="light"] .player-info.bankrupt strong { color: var(--lt-red); }
+html[data-design="modern"][data-theme="light"] .me-tag { color: var(--lt-cyan-ink); }
+
+html[data-design="modern"][data-theme="light"] #system-msg {
+    color: var(--lt-red);
+    text-shadow: none;
+}
+
+html[data-design="modern"][data-theme="light"] #log-box {
+    background: rgba(255, 255, 255, 0.6);
+    border-color: var(--lt-line-soft);
+    color: #334155;
+}
+
+html[data-design="modern"][data-theme="light"] #log-box::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.2); }
+html[data-design="modern"][data-theme="light"] .user-list::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.2); }
+
+html[data-design="modern"][data-theme="light"] .effect-double {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(220, 38, 38, 0.4);
+    color: #b91c1c;
+    --pulse-color: rgba(239, 68, 68, 0.2);
+}
+
+html[data-design="modern"][data-theme="light"] .effect-hot {
+    background: rgba(249, 115, 22, 0.1);
+    border-color: rgba(234, 88, 12, 0.4);
+    color: var(--lt-orange);
+    --pulse-color: rgba(249, 115, 22, 0.2);
+}
+
+html[data-design="modern"][data-theme="light"] .item-indicator.golden-card { background-color: #eab308; color: #eab308; }
+html[data-design="modern"][data-theme="light"] .item-indicator.free-pass { background-color: #10b981; color: #10b981; }
+
+/* ---------- 말·돈·주사위 ---------- */
+html[data-design="modern"][data-theme="light"] .player-token {
+    border-color: #ffffff;
+}
+
+html[data-design="modern"][data-theme="light"] .player-token::after {
+    background: rgba(15, 23, 42, 0.78);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+html[data-design="modern"][data-theme="light"] .floating-money { text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9); }
+html[data-design="modern"][data-theme="light"] .money-plus { color: var(--lt-green); }
+html[data-design="modern"][data-theme="light"] .money-minus { color: var(--lt-red); }
+
+html[data-design="modern"][data-theme="light"] #dice-overlay { background: rgba(15, 23, 42, 0.25); }
+
+html[data-design="modern"][data-theme="light"] .dice {
+    border: 1px solid var(--lt-line-soft);
+    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.25), inset 0 0 10px rgba(0, 0, 0, 0.06);
+}
+
+html[data-design="modern"][data-theme="light"] .dice.stop {
+    box-shadow: 0 0 20px rgba(8, 145, 178, 0.6), inset 0 0 10px rgba(0, 0, 0, 0.06);
+}
+
+/* ---------- 칸 툴팁 ---------- */
+html[data-design="modern"][data-theme="light"] #cell-tooltip {
+    background: rgba(255, 255, 255, 0.97);
+    border-color: var(--lt-line);
+    color: var(--lt-text);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15), 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+html[data-design="modern"][data-theme="light"] .tt-name { color: var(--lt-strong); border-bottom-color: var(--lt-line); }
+html[data-design="modern"][data-theme="light"] .tt-row .tt-label { color: var(--lt-muted); }
+html[data-design="modern"][data-theme="light"] .tt-row .tt-value { color: var(--lt-text); }
+html[data-design="modern"][data-theme="light"] .tt-toll .tt-value { color: #dc2626; }
+html[data-design="modern"][data-theme="light"] .tt-price .tt-value { color: var(--lt-gold); }
+html[data-design="modern"][data-theme="light"] .tt-owner .tt-value { color: var(--lt-purple); }
+html[data-design="modern"][data-theme="light"] :is(.tt-double, .tt-hot) { color: var(--lt-orange); }
+
+/* ---------- 게임 창(모달) 안쪽 ---------- */
+html[data-design="modern"][data-theme="light"] #modal select {
+    background: #ffffff !important;
+    border: 1px solid var(--lt-line) !important;
+    color: var(--lt-strong) !important;
+}
+
+html[data-design="modern"][data-theme="light"] #modal hr { border-top-color: var(--lt-line); }
+
+html[data-design="modern"][data-theme="light"] .channel-buy-row {
+    background: var(--lt-tile);
+    border-color: var(--lt-line-soft);
+}
+
+html[data-design="modern"][data-theme="light"] .channel-buy-row input {
+    background: #ffffff;
+    border-color: var(--lt-line);
+    color: var(--lt-strong);
+}
+
+html[data-design="modern"][data-theme="light"] .server-select-item:hover {
+    background: rgba(8, 145, 178, 0.06) !important;
+    border-color: rgba(8, 145, 178, 0.45) !important;
+}
+
+/* ui.js가 다크 화면 기준으로 직접 넣은 글자색·배경·테두리를 밝은 화면용으로 바꿈 */
+html[data-design="modern"][data-theme="light"] #modal :is([style*="color:#e2e8f0"], [style*="color: #e2e8f0"], [style*="color:#cbd5e1"], [style*="color: #cbd5e1"], [style*="color:#fff;"], [style*="color: #fff;"]) {
+    color: var(--lt-text) !important;
+}
+
+html[data-design="modern"][data-theme="light"] #modal :is([style*="color:#94a3b8"], [style*="color: #94a3b8"]) {
+    color: var(--lt-muted) !important;
+}
+
+html[data-design="modern"][data-theme="light"] #modal :is([style*="color:#FFD700"], [style*="color: #FFD700"], [style*="color:#ffd700"]) {
+    color: var(--lt-gold) !important;
+}
+
+html[data-design="modern"][data-theme="light"] #modal :is([style*="color:#00E5FF"], [style*="color: #00E5FF"]) {
+    color: var(--lt-cyan-ink) !important;
+}
+
+html[data-design="modern"][data-theme="light"] #modal :is([style*="color:#FF2A55"], [style*="color: #FF2A55"]) {
+    color: var(--lt-red) !important;
+}
+
+html[data-design="modern"][data-theme="light"] #modal :is([style*="background:rgba(0,0,0,0.3)"], [style*="background: rgba(0,0,0,0.3)"], [style*="background:rgba(255,255,255,0.05)"], [style*="background: rgba(255,255,255,0.05)"]) {
+    background: var(--lt-tile) !important;
+}
+
+html[data-design="modern"][data-theme="light"] #modal :is([style*="border:1px solid rgba(255,255,255"], [style*="border: 1px solid rgba(255,255,255"]) {
+    border-color: var(--lt-line) !important;
+}
+
+/* 채널 구매 총 비용 (ui.js가 #00E5FF / #ef4444로 바꿔 가며 칠함 — 바뀐 뒤엔 rgb(...)로 적힘) */
+html[data-design="modern"][data-theme="light"] #total-purchase-cost:is([style*="#00E5FF"], [style*="0, 229, 255"]) {
+    color: var(--lt-cyan-ink) !important;
+}

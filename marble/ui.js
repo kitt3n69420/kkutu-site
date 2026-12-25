@@ -1,0 +1,1096 @@
+// 이름 뒤 "#123"(브라우저 고유 번호)은 작게 — 더블 모드는 "A#001 & B#002"
+function nameWithTag(name) {
+    const esc = String(name).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    return esc.replace(/#(\d{3})/g, '<span class="nick-tag">#$1</span>');
+}
+
+class KkutuUI {
+    constructor() {
+        this.game = null;
+        this.boardEl = document.getElementById('board');
+        this.logBox = document.getElementById('log-box');
+        this.tokensContainer = document.getElementById('tokens-container');
+        this.modalOverlay = document.getElementById('modal-overlay');
+
+        this._tooltipCellIdx = null;
+        this._isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+        if (this._isTouchDevice) {
+            // 보드 외부 터치 시 툴팁 닫기
+            document.addEventListener('touchstart', () => {
+                this._hideCellTooltip();
+                this._tooltipCellIdx = null;
+            }, { passive: true });
+        }
+        
+        // 버튼 → PeerGame이 걸어 둔 onCommand('roll' | 'end' | 'build' | 'skip')
+        // (내 차례일 때만 onCommand가 있고, 다른 사람 차례에는 버튼이 숨겨져 있음)
+        this.onCommand = null;
+        const bindCommand = (id, cmd) => {
+            document.getElementById(id).addEventListener('click', () => {
+                if (!this.onCommand) return;
+                window.audioManager.playSFX('generic');
+                this.disableControls();
+                const fn = this.onCommand;
+                fn(cmd);
+            });
+        };
+        bindCommand('btn-roll-dice', 'roll');
+        bindCommand('btn-end-turn', 'end');
+        bindCommand('btn-build-channels', 'build');
+        bindCommand('btn-skip-draft', 'skip');
+
+        this._boardClickHandler = null;
+
+        // 화면 크기에 따라 보드가 다시 배치되므로 말 위치도 다시 계산
+        window.addEventListener('resize', () => {
+            if (this.game && this.game.players.length) this.updateTokens();
+        });
+    }
+
+    _setBoardClickHandler(handler) {
+        if (this._boardClickHandler) {
+            this.boardEl.removeEventListener('click', this._boardClickHandler);
+        }
+        this._boardClickHandler = handler;
+        this.boardEl.addEventListener('click', handler);
+    }
+
+    _removeBoardClickHandler() {
+        if (this._boardClickHandler) {
+            this.boardEl.removeEventListener('click', this._boardClickHandler);
+            this._boardClickHandler = null;
+        }
+    }
+
+    startGame() {
+        // PeerGame이 게임을 만든 직후(또는 다시 계산할 때) 호출
+        this.cancelInteraction();
+        this.logBox.innerHTML = '';
+        this.tokensContainer.innerHTML = '';
+        this.buildBoardDOM();
+        if (this._ruleDisplayTimer) clearTimeout(this._ruleDisplayTimer);
+        this._ruleDisplayTimer = null;
+        this._showCurrentRules();
+    }
+
+    /** 진행 중인 선택(모달·보드 클릭·버튼)을 모두 닫는다 — 시간 초과/다시 계산/나가기 */
+    cancelInteraction() {
+        this.onCommand = null;
+        this.disableControls();
+        this._removeBoardClickHandler();
+        document.querySelectorAll('.cell.clickable').forEach(c => c.classList.remove('clickable'));
+        if (this.modalOverlay) this.modalOverlay.style.display = 'none';
+        this.hideSelectionGuide();
+    }
+
+    /** 보드 클릭 안내 (취소 버튼 없음) */
+    showSelectionGuide(title, message) {
+        const guide = document.getElementById('selection-guide');
+        if (!guide) return;
+        document.getElementById('selection-guide-msg').innerText = `${title}: ${message}`;
+        document.getElementById('btn-cancel-selection').style.display = 'none';
+        guide.style.display = 'block';
+    }
+
+    hideSelectionGuide() {
+        const guide = document.getElementById('selection-guide');
+        if (guide) guide.style.display = 'none';
+    }
+
+    buildBoardDOM() {
+        // 기존 중앙 패널을 빼놓았다가 나중에 다시 삽입
+        const centerPanel = document.getElementById('center-panel');
+        this.boardEl.innerHTML = '';
+        this.boardEl.appendChild(centerPanel);
+
+        this.game.board.forEach((cell, idx) => {
+            const cellEl = document.createElement('div');
+            cellEl.className = 'cell';
+            cellEl.id = `cell-${idx}`;
+            
+            // Grid Position Calculation (11x11)
+            let row, col, dirClass;
+            if (idx >= 0 && idx <= 10) { row = 11; col = 11 - idx; dirClass = 'bottom-row'; }
+            else if (idx >= 11 && idx <= 19) { col = 1; row = 11 - (idx - 10); dirClass = 'left-row'; }
+            else if (idx >= 20 && idx <= 30) { row = 1; col = 1 + (idx - 20); dirClass = 'top-row'; }
+            else { col = 11; row = 1 + (idx - 30); dirClass = 'right-row'; }
+            
+            cellEl.style.gridRow = row;
+            cellEl.style.gridColumn = col;
+            cellEl.classList.add(dirClass);
+
+            if (cell.type !== 'SERVER') {
+                cellEl.classList.add(`cell-type-${cell.type}`);
+            }
+
+            if(cell.group) cellEl.classList.add(`group-${cell.group}`);
+
+            // Content
+            let innerHTML = `<div class="cell-name">${cell.name}</div>`;
+            if (cell instanceof PropertyCell) {
+                const { color, glow } = this._getPriceColor(cell.price);
+                innerHTML += `<div class="cell-price" style="color:${color};text-shadow:0 1px 5px ${glow};">${cell.price.toLocaleString()}핑</div>`;
+            }
+            if (cell.type === 'FUND_RECV' || cell.type === 'FUND_PAY') {
+                innerHTML += `<div class="cell-fund" id="fund-amount-${idx}">0 핑</div>`;
+            }
+            innerHTML += `<div class="cell-channels" id="channels-${idx}"></div>`;
+            cellEl.innerHTML = innerHTML;
+
+            if (cell instanceof PropertyCell) {
+                if (this._isTouchDevice) {
+                    // 모바일: 탭으로 토글
+                    cellEl.addEventListener('touchstart', (e) => {
+                        if (this._tooltipCellIdx === idx) {
+                            // 같은 칸 재탭 → 닫기
+                            this._hideCellTooltip();
+                            this._tooltipCellIdx = null;
+                        } else {
+                            // 다른 칸 탭 → 열기 (document 핸들러가 닫지 못하도록 전파 차단)
+                            this._showCellTooltip(this.game.board[idx], cellEl);
+                            this._tooltipCellIdx = idx;
+                            e.stopPropagation();
+                        }
+                    }, { passive: true });
+                } else {
+                    // 데스크톱: 호버
+                    cellEl.addEventListener('mouseenter', () => this._showCellTooltip(this.game.board[idx], cellEl));
+                    cellEl.addEventListener('mouseleave', () => this._hideCellTooltip());
+                }
+            }
+
+            this.boardEl.appendChild(cellEl);
+        });
+    }
+
+    updateBoard() {
+        this.game.board.forEach((cell, idx) => {
+            const cellEl = document.getElementById(`cell-${idx}`);
+            // 소유권 배경색
+            cellEl.className = cellEl.className.replace(/owner-p\d/g, '').trim();
+            if (cell.owner) {
+                cellEl.classList.add(`owner-p${cell.owner.id}`);
+            }
+
+            // 통행료 배수 아우라 (보간 색상)
+            cellEl.classList.remove('has-aura');
+            cellEl.style.removeProperty('--aura-color');
+            cellEl.style.removeProperty('--aura-duration');
+            if (cell instanceof PropertyCell) {
+                const m = cell.tollMultiplier || 1.0;
+                const color = this._getAuraColor(m);
+                if (color) {
+                    cellEl.style.setProperty('--aura-color', color);
+                    cellEl.style.setProperty('--aura-duration', m > 1.0 ? '2s' : '3s');
+                    cellEl.classList.add('has-aura');
+                }
+            }
+
+            // 채널 렌더링
+            const chContainer = document.getElementById(`channels-${idx}`);
+            if (chContainer && cell instanceof ServerCell) {
+                chContainer.innerHTML = '';
+                const ownerColorClass = cell.owner ? `shape-owner-p${cell.owner.id}` : '';
+                for(let i=0; i<cell.channels.potato; i++) chContainer.innerHTML += `<div class="shape shape-potato ${ownerColorClass}"></div>`;
+                for(let i=0; i<cell.channels.naengi; i++) chContainer.innerHTML += `<div class="shape shape-naengi ${ownerColorClass}"></div>`;
+                for(let i=0; i<cell.channels.darae; i++) chContainer.innerHTML += `<div class="shape shape-darae ${ownerColorClass}"></div>`;
+            }
+
+            // 기금 표시 업데이트
+            const fundEl = document.getElementById(`fund-amount-${idx}`);
+            if (fundEl) {
+                fundEl.innerText = `${this.game.fundAmount} 핑`;
+            }
+        });
+    }
+
+    updateTokens() {
+        this.game.players.forEach(p => {
+            if (p.isBankrupt) {
+                const existing = document.getElementById(`token-p${p.id}`);
+                if (existing) existing.remove();
+                return;
+            }
+            const targetCell = document.getElementById(`cell-${p.position}`);
+            if(!targetCell) return;
+            const rect = targetCell.getBoundingClientRect();
+            
+            let token = document.getElementById(`token-p${p.id}`);
+            const isNew = !token;
+            if (isNew) {
+                token = document.createElement('div');
+                token.id = `token-p${p.id}`;
+                token.className = `player-token token-p${p.id}`;
+                token.setAttribute('data-name', p.name);
+                // 처음 놓을 때는 미끄러지지 않게 (안 그러면 화면 왼쪽 위에서 날아옴)
+                token.style.transition = 'none';
+                this.tokensContainer.appendChild(token);
+            }
+            
+            // 9분할(중앙 제외) 배치 — 5인 이상에서도 겹치지 않게
+            // 배치도 (p.id % 8):
+            //  0(좌상)  4(상중)  2(우상)
+            //  6(중좌)  [ X ]    7(중우)
+            //  3(좌하)  5(하중)  1(우하)
+            // 보드는 고정 px — 말 크기·여백도 고정값
+            const margin = 3;
+            const tokenSize = token.offsetWidth || 18;
+            const cx = (rect.width  - tokenSize) / 2;
+            const cy = (rect.height - tokenSize) / 2;
+            const rx = rect.width  - tokenSize - margin;
+            const by = rect.height - tokenSize - margin;
+            const offsets = [
+                { x: margin, y: margin  },  // 0: 좌상
+                { x: rx,     y: by      },  // 1: 우하
+                { x: rx,     y: margin  },  // 2: 우상
+                { x: margin, y: by      },  // 3: 좌하
+                { x: cx,     y: margin  },  // 4: 상중
+                { x: cx,     y: by      },  // 5: 하중
+                { x: margin, y: cy      },  // 6: 중좌
+                { x: rx,     y: cy      },  // 7: 중우
+            ];
+            const { x: offsetX, y: offsetY } = offsets[p.id % 8];
+            
+            // 페이지가 스크롤될 수 있으므로 문서 기준 좌표로 배치 (#tokens-container는 absolute)
+            token.style.transform = `translate(${rect.left + window.scrollX + offsetX}px, ${rect.top + window.scrollY + offsetY}px)`;
+            if (isNew) {
+                void token.offsetWidth;          // 위치를 먼저 확정하고
+                token.style.transition = '';     // 그다음부터는 CSS의 이동 애니메이션 사용
+            }
+        });
+    }
+
+    playBGM(name) {
+        if (window.audioManager) window.audioManager.playBGM(name);
+    }
+
+    stopBGM() {
+        if (window.audioManager) window.audioManager.stopBGM();
+    }
+
+    animateMoney(player, amount, type) {
+        const container = document.getElementById('player-info-container');
+        if(!container) return;
+        const box = container.querySelector(`[data-player-id="${player.id}"]`);
+        if(!box) return;
+        const rect = box.getBoundingClientRect();
+        
+        const floating = document.createElement('div');
+        floating.className = `floating-money ${type === 'plus' ? 'money-plus' : 'money-minus'}`;
+        floating.innerText = type === 'plus' ? `+${amount}` : `-${amount}`;
+        floating.style.left = (rect.left + rect.width / 2) + 'px';
+        floating.style.top = rect.top + 'px';
+        
+        document.body.appendChild(floating);
+        setTimeout(() => {
+            if(floating.parentNode) floating.remove();
+        }, 1200);
+    }
+
+    updateStatus() {
+        const cp = this.game.players[this.game.currentPlayerIndex];
+        const turnText = document.getElementById('current-turn-text');
+        if (turnText && cp) {
+            const mine = typeof window.isMyPlayer === 'function' && window.isMyPlayer(cp);
+            turnText.innerHTML = `${nameWithTag(cp.name)} 턴${mine ? ' (나)' : ''}`;
+            turnText.style.color = getPlayerColor(cp);
+        }
+
+        const container = document.getElementById('player-info-container');
+        container.innerHTML = '';
+        
+        const alivePlayers = [];
+        const bankruptPlayers = [];
+        
+        const pCount = this.game.players.length;
+        for (let i = 0; i < pCount; i++) {
+            const p = this.game.players[(this.game.currentPlayerIndex + i) % pCount];
+            if (p.isBankrupt) {
+                bankruptPlayers.push(p);
+            } else {
+                alivePlayers.push(p);
+            }
+        }
+        
+        const arrangedPlayers = [...alivePlayers, ...bankruptPlayers];
+
+        const effectsEl = document.getElementById('active-effects');
+        if (effectsEl && this.game) {
+            let html = '';
+            if (this.game.globalDoubleToll > 0) {
+                const mult = Math.pow(2, this.game.globalDoubleToll);
+                html += `<div class="effect-badge effect-double">묻고 더블로 가! 다음 통행료 ×${mult}${this.game.globalDoubleToll > 1 ? ` (${this.game.globalDoubleToll}회 중첩)` : ''}</div>`;
+            }
+            if (this.game.hotTimeTurns > 0) {
+                html += `<div class="effect-badge effect-hot">핫타임 진행 중! 통행료 2배 (남은 ${this.game.hotTimeTurns}바퀴)</div>`;
+            }
+            effectsEl.innerHTML = html;
+        }
+
+        arrangedPlayers.forEach(p => {
+            const el = document.createElement('div');
+            const mine = typeof window.isMyPlayer === 'function' && window.isMyPlayer(p);
+            el.className = `player-info ${p === cp ? 'active' : ''} ${p.isBankrupt ? 'bankrupt' : ''} ${mine ? 'me' : ''}`;
+            el.dataset.playerId = p.id;
+            el.style.setProperty('--pc', getPlayerColor(p));
+
+            let itemIndicators = '';
+            if (p.inventory.goldenCard > 0) {
+                itemIndicators += `<div class="item-indicator golden-card" title="골든카드"></div>`;
+            }
+            if (p.inventory.freePass > 0) {
+                itemIndicators += `<div class="item-indicator free-pass" title="무료 이용권"></div>`;
+            }
+
+            el.innerHTML = `
+                <div class="item-indicators-container">${itemIndicators}</div>
+                <strong>${nameWithTag(p.name)}${mine ? ' <em class="me-tag">나</em>' : ''}</strong><span>${p.money.toLocaleString()} 핑</span>
+            `;
+            container.appendChild(el);
+        });
+        this.updateBoard();
+    }
+
+    log(msg) {
+        return new Promise(resolve => {
+            const p = document.createElement('div');
+            p.innerText = msg;
+            this.logBox.appendChild(p);
+            this.logBox.scrollTop = this.logBox.scrollHeight;
+            document.getElementById('system-msg').innerText = msg;
+
+            if (this._ruleDisplayTimer) clearTimeout(this._ruleDisplayTimer);
+            this._ruleDisplayTimer = setTimeout(() => this._showCurrentRules(), 7000);
+
+            setTimeout(resolve, 500);
+        });
+    }
+
+    _showCurrentRules() {
+        const el = document.getElementById('system-msg');
+        if (!el || !this.game) return;
+        const rules = this.game.rules || {};
+        const modeNames = { solo: '솔로', double: '더블', team: '팀전' };
+        const parts = [`모드: ${modeNames[rules.gameMode] || '솔로'}`];
+        const active = [];
+        if (rules.draft) active.push('도메인 분배');
+        if (rules.landBuyout) active.push('땅 인수');
+        if (rules.lineMonopoly) active.push('라인 독점');
+        if (rules.publicGoods) active.push('공공재');
+        if (rules.beggarKing) active.push('거지왕');
+        if (rules.serverShuffle) active.push('서버 섞기');
+        if (rules.slightlyRandom) active.push('약간 랜덤');
+        parts.push(active.length > 0 ? `룰: ${active.join(', ')}` : '룰: 기본 설정');
+        el.innerText = parts.join(' | ');
+    }
+
+    // Controls
+    disableControls() {
+        document.getElementById('btn-roll-dice').style.display = 'none';
+        document.getElementById('btn-build-channels').style.display = 'none';
+        document.getElementById('btn-end-turn').style.display = 'none';
+        document.getElementById('btn-skip-draft').style.display = 'none';
+    }
+    hideControls() { this.disableControls(); }
+    enableRollDice() {
+        this.disableControls();
+        document.getElementById('btn-roll-dice').style.display = 'inline-block';
+        document.getElementById('btn-build-channels').style.display = 'inline-block';
+    }
+    enableEndTurn() {
+        this.disableControls();
+        document.getElementById('btn-end-turn').style.display = 'inline-block';
+        document.getElementById('btn-build-channels').style.display = 'inline-block';
+    }
+    enableDraftMode(onClickCb) {
+        this.disableControls();
+        document.getElementById('btn-skip-draft').style.display = 'inline-block';
+
+        const clickHandler = (e) => {
+            const cellEl = e.target.closest('.cell');
+            if(!cellEl) return;
+            const idx = parseInt(cellEl.id.replace('cell-', ''));
+            const cell = this.game.board[idx];
+            if (cell instanceof ServerCell && !cell.owner) {
+                window.audioManager.playSFX('generic');
+                document.querySelectorAll('.cell').forEach(c => c.classList.remove('clickable'));
+                this._removeBoardClickHandler();
+                onClickCb(idx);
+            }
+        };
+
+        this._setBoardClickHandler(clickHandler);
+        document.querySelectorAll('.cell').forEach(c => {
+            const idx = parseInt(c.id.replace('cell-', ''));
+            const cell = this.game.board[idx];
+            if (cell instanceof ServerCell && !cell.owner) {
+                c.classList.add('clickable');
+            }
+        });
+    }
+    enableSpaceTravelSelection(cb) {
+        this.disableControls();
+        const isBlocked = (cell) => cell.type === 'JAIL' || cell.type === 'SPACE_TRAVEL' || cell.index === 39;
+        const clickHandler = (e) => {
+            const cellEl = e.target.closest('.cell');
+            if(!cellEl) return;
+            const idx = parseInt(cellEl.id.replace('cell-', ''));
+            if (isBlocked(this.game.board[idx])) return;
+            window.audioManager.playSFX('generic');
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('clickable'));
+            this._removeBoardClickHandler();
+            cb(idx);
+        };
+        this._setBoardClickHandler(clickHandler);
+        document.querySelectorAll('.cell').forEach(c => {
+            const idx = parseInt(c.id.replace('cell-', ''));
+            if (!isBlocked(this.game.board[idx])) c.classList.add('clickable');
+        });
+    }
+
+    enableHackingSelection(validCells, cb) {
+        this.disableControls();
+        const validIdxSet = new Set(validCells.map(c => this.game.board.indexOf(c)));
+
+        const clickHandler = (e) => {
+            const cellEl = e.target.closest('.cell');
+            if (!cellEl) return;
+            const idx = parseInt(cellEl.id.replace('cell-', ''));
+            if (!validIdxSet.has(idx)) return;
+            window.audioManager.playSFX('generic');
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('clickable'));
+            this._removeBoardClickHandler();
+            cb(idx);
+        };
+
+        this._setBoardClickHandler(clickHandler);
+        document.querySelectorAll('.cell').forEach(c => {
+            const idx = parseInt(c.id.replace('cell-', ''));
+            if (validIdxSet.has(idx)) c.classList.add('clickable');
+        });
+    }
+
+    // Modal Prompts
+    showModal(title, bodyHtml, buttons) {
+        return new Promise(resolve => {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-body').innerHTML = bodyHtml;
+            const controls = document.getElementById('modal-controls');
+            controls.innerHTML = '';
+            
+            buttons.forEach(btn => {
+                const b = document.createElement('button');
+                b.innerText = btn.text;
+                b.className = btn.primary ? 'btn-primary' : 'btn-secondary';
+                b.onclick = () => {
+                    window.audioManager.playSFX('generic');
+                    this.modalOverlay.style.display = 'none';
+                    resolve(btn.value);
+                };
+                controls.appendChild(b);
+            });
+            
+            this.modalOverlay.style.display = 'flex';
+        });
+    }
+
+    alert(msg) {
+        return this.showModal("알림", msg, [{text: "확인", primary: true, value: true}]);
+    }
+
+    // 팀원 파산 위기 지원 금액 입력 프롬프트
+    promptTeammateSupport(bankruptPlayerName, shortfall, maxAmount) {
+        return new Promise(resolve => {
+            const inputId = 'teammate-support-input';
+            const bodyHtml = `
+                <div style="margin-bottom:12px;">
+                    <strong style="color:#FF2A55;">${bankruptPlayerName}</strong>님이 통행료를 내지 못하고 있습니다.
+                    <div style="margin-top:8px; font-size:13px; color:#94a3b8;">부족한 금액: <strong style="color:#FFD700;">${shortfall.toLocaleString()}핑</strong></div>
+                </div>
+                <div style="margin-bottom:8px; font-size:14px;">얼마를 지원하시겠습니까? (0~${maxAmount.toLocaleString()}핑)</div>
+                <input id="${inputId}" type="number" value="0" min="0" max="${maxAmount}" step="100"
+                    style="width:100%; padding:10px; font-size:16px; border-radius:8px; border:1px solid rgba(255,255,255,0.2); background:rgba(0,0,0,0.3); color:#fff; box-sizing:border-box;">
+                <div style="margin-top:6px; font-size:12px; color:#64748b;">내 잔액 기준 최대 ${maxAmount.toLocaleString()}핑까지 가능</div>
+            `;
+            document.getElementById('modal-title').innerText = '팀원 긴급 지원';
+            document.getElementById('modal-body').innerHTML = bodyHtml;
+            const controls = document.getElementById('modal-controls');
+            controls.innerHTML = '';
+
+            const sendBtn = document.createElement('button');
+            sendBtn.innerText = '지원하기';
+            sendBtn.className = 'btn-primary';
+            sendBtn.onclick = () => {
+                const val = Math.min(Math.max(0, parseInt(document.getElementById(inputId)?.value || 0)), maxAmount);
+                window.audioManager?.playSFX('generic');
+                this.modalOverlay.style.display = 'none';
+                resolve(isNaN(val) ? 0 : val);
+            };
+            const skipBtn = document.createElement('button');
+            skipBtn.innerText = '지원 안 함';
+            skipBtn.className = 'btn-secondary';
+            skipBtn.onclick = () => {
+                window.audioManager?.playSFX('generic');
+                this.modalOverlay.style.display = 'none';
+                resolve(0);
+            };
+            controls.appendChild(sendBtn);
+            controls.appendChild(skipBtn);
+            this.modalOverlay.style.display = 'flex';
+        });
+    }
+
+    showDiceAnimation(dice1, dice2) {
+        return new Promise(resolve => {
+            const overlay = document.getElementById('dice-overlay');
+            const d1El = document.getElementById('dice-1');
+            const d2El = document.getElementById('dice-2');
+            
+            d1El.innerText = '?';
+            d2El.innerText = '?';
+            d1El.classList.remove('stop');
+            d2El.classList.remove('stop');
+            overlay.classList.add('show');
+            
+            setTimeout(() => {
+                d1El.innerText = dice1;
+                d2El.innerText = dice2;
+                d1El.classList.add('stop');
+                d2El.classList.add('stop');
+                
+                setTimeout(() => {
+                    overlay.classList.remove('show');
+                    resolve();
+                }, 1000); // 1초 뒤 사라짐
+            }, 500); // 0.5초 동안 굴러감
+        });
+    }
+
+    promptOddEvenPrediction() {
+        return new Promise(resolve => {
+            const html = `<div>홀수일지 짝수일지 예측해 보세요.</div><hr>`;
+            this.showModal("죽음의 이지선다", html, [
+                {text: "홀수", primary: true, value: 'odd'},
+                {text: "짝수", primary: true, value: 'even'}
+            ]).then(res => {
+                resolve(res);
+            });
+        });
+    }
+
+    // note가 있으면 승자 없는 결과(전원 파산 등): "승리!" 대신 제목만 보여준다
+    showWinner(winnerName, playerColor, note) {
+        const html = note ? `
+            <div style="text-align: center; padding: 20px;">
+                <h2 style="color: ${playerColor}; margin-bottom: 10px;">${winnerName}</h2>
+                <p>${note}</p>
+            </div>
+        ` : `
+            <div style="text-align: center; padding: 20px;">
+                <h2 style="color: ${playerColor}; margin-bottom: 10px;">${winnerName} 승리!</h2>
+                <p>축하합니다! 모든 경쟁자를 물리치고 최종 승자가 되었습니다.</p>
+            </div>
+        `;
+        return this.showModal("게임 종료", html, [
+            {text: "로비로 이동", primary: true, value: 'lobby'}
+        ]).then(res => {
+            if (res === 'lobby') {
+                if (typeof window.onReturnToLobby === 'function') {
+                    window.onReturnToLobby();
+                } else {
+                    location.reload();
+                }
+            }
+        });
+    }
+
+    confirm(msg) {
+        return this.showModal("확인", msg, [
+            {text: "예", primary: true, value: true},
+            {text: "아니오", primary: false, value: false}
+        ]);
+    }
+
+    async promptSelect(title, message, options, boardMode = false) {
+        if (boardMode) {
+            const indices = options.map(opt => parseInt(opt.value));
+            return await this.selectFromBoard(indices, title, message, false);
+        }
+
+        let html = `<div>${message}</div><hr>`;
+        html += `<select id="generic-select" style="width:100%; padding: 5px; margin-top: 10px;">`;
+        options.forEach(opt => {
+            html += `<option value="${opt.value}">${opt.label}</option>`;
+        });
+        html += `</select>`;
+        return new Promise(resolve => {
+            this.showModal(title, html, [
+                {text: "선택", primary: true, value: 'select'}
+            ]).then(res => {
+                if (res === 'select') resolve(document.getElementById('generic-select').value);
+                else resolve(options[0].value);
+            });
+        });
+    }
+
+    async selectFromBoard(indices, title, message, allowCancel = true) {
+        return new Promise(resolve => {
+            const guide = document.getElementById('selection-guide');
+            const guideMsg = document.getElementById('selection-guide-msg');
+            const cancelBtn = document.getElementById('btn-cancel-selection');
+
+            guideMsg.innerText = `${title}: ${message}`;
+            guide.style.display = 'block';
+            cancelBtn.style.display = allowCancel ? 'inline-block' : 'none';
+
+            const cleanup = () => {
+                document.querySelectorAll('.cell').forEach(c => c.classList.remove('clickable'));
+                this.boardEl.removeEventListener('click', clickHandler);
+                guide.style.display = 'none';
+            };
+
+            const clickHandler = (e) => {
+                const cellEl = e.target.closest('.cell');
+                if (!cellEl) return;
+                const idx = parseInt(cellEl.id.replace('cell-', ''));
+                if (indices.includes(idx)) {
+                    window.audioManager.playSFX('generic');
+                    cleanup();
+                    resolve(idx);
+                }
+            };
+
+            cancelBtn.onclick = () => {
+                cleanup();
+                resolve('cancel');
+            };
+
+            this.boardEl.addEventListener('click', clickHandler);
+            indices.forEach(idx => {
+                const el = document.getElementById(`cell-${idx}`);
+                if (el) el.classList.add('clickable');
+            });
+        });
+    }
+
+    showWildcard(playerName, cardName, cardDesc) {
+        return this.alert(`${playerName}님이 와일드카드 '${cardName}'을(를) 뽑았습니다!<br><br><b>효과:</b> ${cardDesc}`);
+    }
+
+    async promptTollOrBuyout(player, cell, toll, buyoutCost, allowBuyout = true) {
+        const canAffordBuyout = allowBuyout && player.money >= buyoutCost;
+        const ownerName = cell.owner ? cell.owner.name : '은행';
+
+        const buyoutPanel = allowBuyout ? `
+                    <div style="flex:1; background:rgba(255,215,0,${canAffordBuyout ? '0.1' : '0.03'}); border-radius:10px; padding:12px; border:1px solid rgba(255,215,0,${canAffordBuyout ? '0.4' : '0.1'});">
+                        <div style="font-size:12px; color:${canAffordBuyout ? '#FFD700' : '#64748b'}; margin-bottom:6px;">인수 (기본 통행료 ×2.5)</div>
+                        <div style="font-size:20px; font-weight:bold; color:${canAffordBuyout ? '#FFD700' : '#475569'};">${buyoutCost}핑</div>
+                        <div style="font-size:11px; color:${canAffordBuyout ? '#94a3b8' : '#ef4444'}; margin-top:4px;">${canAffordBuyout ? '이 땅이 내 것이 됩니다!' : '잔액 부족'}</div>
+                    </div>` : '';
+
+        let html = `
+            <div style="text-align:center; padding: 4px 0 8px;">
+                <div style="font-size:15px; margin-bottom:12px;"><strong>${ownerName}</strong>님의 <strong>'${cell.name}'</strong>에 도착!</div>
+                <div style="display:flex; gap:12px; margin-bottom:12px;">
+                    <div style="flex:1; background:rgba(255,255,255,0.05); border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.1);">
+                        <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">통행료 지불</div>
+                        <div style="font-size:20px; font-weight:bold; color:#e2e8f0;">${toll}핑</div>
+                    </div>
+                    ${buyoutPanel}
+                </div>
+                <div style="font-size:12px; color:#64748b;">현재 잔액: ${player.money}핑</div>
+            </div>
+        `;
+
+        const buttons = [];
+        if (canAffordBuyout) {
+            buttons.push({ text: `인수! (${buyoutCost}핑)`, primary: true, value: 'buyout' });
+        }
+        buttons.push({ text: `통행료 지불 (${toll}핑)`, primary: !canAffordBuyout, value: 'toll' });
+
+        return await this.showModal("통행료 납부", html, buttons);
+    }
+
+    async promptItemUse(player, amount, isToll) {
+        let options = [];
+        if (isToll && player.inventory.freePass > 0) {
+            options.push({ text: "무료이용권 사용", value: 'freePass', primary: true });
+        }
+        if (player.inventory.goldenCard > 0) {
+            options.push({ text: "골든카드 사용", value: 'goldenCard', primary: true });
+        }
+        
+        if (options.length === 0) return 'none';
+        
+        options.push({ text: "사용 안 함", value: 'none', primary: false });
+        
+        return await this.showModal("방어 아이템 사용", `${amount}핑을 지불해야 합니다. 아이템을 사용하시겠습니까?`, options);
+    }
+
+    getServerDescription(serverName) {
+        if (typeof serversData !== 'undefined') {
+            const normalize = s => s.replace(/\s+/g, '').toLowerCase();
+            const target = normalize(serverName);
+
+            // 이름이 포함되거나 포함하는 그룹 찾기 (예: "바로끄투" <-> "바로끄투 (구. 랜덤스튜디오)")
+            const group = serversData.find(g => {
+                const gName = normalize(g.name);
+                return gName.includes(target) || target.includes(gName);
+            });
+
+            if (group && group.instances && group.instances.length > 0) {
+                // 9999년(준비 중) 제외하고 가장 최신 연도 찾기
+                const validInstances = group.instances.filter(inst => inst.startYear !== 9999);
+                if (validInstances.length > 0) {
+                    const latestInstance = validInstances.reduce((prev, curr) => 
+                        (prev.startYear > curr.startYear) ? prev : curr
+                    );
+                    return latestInstance.description || '';
+                }
+            }
+        }
+        return '';
+    }
+
+    async promptPurchase(player, cell, isOwned) {
+        if (!(cell instanceof ServerCell)) {
+            const buy = await this.confirm(`'${cell.name}' 도메인을 구매하시겠습니까?\n가격: ${cell.price}핑\n(내 잔액: ${player.money}핑)`);
+            if (buy === false) {
+                const reallyCancel = await this.confirm("구매를 취소하시겠습니까?");
+                if (!reallyCancel) return await this.promptPurchase(player, cell, isOwned);
+            }
+            return { buy, darae: 0, naengi: 0, potato: 0 };
+        }
+
+        const desc = this.getServerDescription(cell.name);
+        const descHtml = desc ? `<div style="font-size:12px; color:#cbd5e1; margin-bottom:10px; padding:10px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.05); border-radius:8px;">${desc.replace(/\n/g, '<br>')}</div>` : '';
+
+        const showModalLoop = async () => {
+            const maxDarae = 3 - cell.channels.darae;
+            const maxNaengi = 3 - cell.channels.naengi;
+            const maxPotato = 2 - cell.channels.potato;
+
+            let html = `
+                <div style="background: linear-gradient(135deg, #6366f1, #a855f7); color: white; padding: 15px; border-radius: 16px 16px 0 0; margin: -25px -25px 15px -25px;">
+                    <div style="font-size: 20px; font-weight: bold;">${cell.name}</div>
+                    <div style="font-size: 13px; opacity: 0.9; margin-top: 4px;">서버 상세 정보 및 채널 건설</div>
+                </div>
+            `;
+            html += `<div>${descHtml}</div>`;
+            html += `<div style="margin-bottom: 10px; font-weight: bold; color:#e2e8f0;">구매할 채널을 선택하세요. <span style="float:right; color:#00E5FF;">내 잔액: ${player.money}핑</span></div><hr>`;
+            if(!isOwned) html += `<div style="background:rgba(255, 215, 0, 0.15); border:1px solid rgba(255, 215, 0, 0.3); color:#e2e8f0; padding:10px; border-radius:8px; margin-bottom:10px;">도메인 가격: <strong style="color:#FFD700; font-size:1.1em;">${cell.price}핑</strong> (최초 구매 필수)</div><hr>`;
+            
+            // 실시간 합계 계산을 위한 글로벌 함수 등록
+            window.updatePurchaseTotal = () => {
+                const d = parseInt(document.getElementById('buy-darae')?.value) || 0;
+                const n = parseInt(document.getElementById('buy-naengi')?.value) || 0;
+                const p = parseInt(document.getElementById('buy-potato')?.value) || 0;
+                const cost = (isOwned ? 0 : cell.price) + d*cell.prices.darae + n*cell.prices.naengi + p*cell.prices.potato;
+                const el = document.getElementById('total-purchase-cost');
+                if(el) el.innerText = cost.toLocaleString();
+                if(el) el.style.color = (cost > player.money) ? '#ef4444' : '#00E5FF';
+            };
+
+            html += `
+                <div class="channel-buy-row">
+                    <span>다래 (비용: ${cell.prices.darae}핑 / 통행료: +${cell.tolls.darae}핑)</span>
+                    <input type="number" id="buy-darae" min="0" max="${maxDarae}" value="0" oninput="updatePurchaseTotal()">
+                </div>
+                <div class="channel-buy-row">
+                    <span>냉이 (비용: ${cell.prices.naengi}핑 / 통행료: +${cell.tolls.naengi}핑)</span>
+                    <input type="number" id="buy-naengi" min="0" max="${maxNaengi}" value="0" oninput="updatePurchaseTotal()">
+                </div>
+                <div class="channel-buy-row">
+                    <span style="font-size: 0.9em;">감자 (비용: ${cell.prices.potato}핑 / 통행료: +${cell.tolls.potato1}핑, 2개시 +${cell.tolls.potato2}핑)</span>
+                    <input type="number" id="buy-potato" min="0" max="${maxPotato}" value="0" oninput="updatePurchaseTotal()">
+                </div>
+                <hr>
+                <div style="text-align: right; font-size: 1.2em; font-weight: bold; color: #e2e8f0;">
+                    총 비용: <span id="total-purchase-cost" style="color: #00E5FF;">${isOwned ? 0 : cell.price.toLocaleString()}</span> 핑
+                </div>
+            `;
+
+            const res = await this.showModal(isOwned ? "채널 추가 설치" : "도메인 및 채널 구매", html, [
+                {text: "구매", primary: true, value: 'buy'},
+                {text: "취소", primary: false, value: 'cancel'}
+            ]);
+
+            if(res === 'buy') {
+                const darae = parseInt(document.getElementById('buy-darae').value) || 0;
+                const naengi = parseInt(document.getElementById('buy-naengi').value) || 0;
+                const potato = parseInt(document.getElementById('buy-potato').value) || 0;
+                const totalCost = (isOwned ? 0 : cell.price) + darae*cell.prices.darae + naengi*cell.prices.naengi + potato*cell.prices.potato;
+                
+                if(totalCost > player.money) {
+                    if (window.audioManager) window.audioManager.playVoice('notenoughmoney');
+                    await this.alert("잔액이 부족합니다.");
+                    return await showModalLoop();
+                } else {
+                    return {buy: true, darae, naengi, potato};
+                }
+            } else {
+                const reallyCancel = await this.confirm("구매를 취소하시겠습니까?");
+                if (reallyCancel) return {buy: false};
+                else return await showModalLoop();
+            }
+        };
+
+        return await showModalLoop();
+    }
+
+    async promptSelectServerToBuild(player, servers) {
+        let html = `<div style="margin-bottom: 15px; color:#cbd5e1;">채널을 건설할 서버를 선택하세요.</div>`;
+        html += `<div style="max-height: 300px; overflow-y: auto; padding-right: 5px;">`;
+        
+        servers.forEach((s, idx) => {
+            html += `
+                <div class="server-select-item" onclick="document.getElementById('server-radio-${idx}').click()" style="display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); transition: all 0.2s;">
+                    <input type="radio" name="server-choice" id="server-radio-${idx}" value="${idx}" ${idx === 0 ? 'checked' : ''} style="margin-top: 0;">
+                    <div style="flex: 1;">
+                        <div style="font-weight: bold; color: #fff; font-size: 14px;">${s.name}</div>
+                        <div style="font-size: 12px; color: #94a3b8; margin-top: 4px; display: flex; gap: 12px;">
+                            <span>감자 ${s.channels.potato}/2</span>
+                            <span>냉이 ${s.channels.naengi}/3</span>
+                            <span>다래 ${s.channels.darae}/3</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        html += `</div>`;
+
+        const res = await this.showModal("채널 건설 서버 선택", html, [
+            { text: "선택", primary: true, value: 'select' },
+            { text: "취소", primary: false, value: 'cancel' }
+        ]);
+
+        if (res === 'select') {
+            const selectedRadio = document.querySelector('input[name="server-choice"]:checked');
+            return selectedRadio ? parseInt(selectedRadio.value) : 0;
+        }
+        return 'cancel';
+    }
+
+    async promptSpaceTravel(board, player) {
+        const indices = [];
+        for (let i = 0; i < board.length; i++) {
+            if (i === player.position || i === 39) continue;
+            indices.push(i);
+        }
+        return await this.selectFromBoard(indices, "끄투 서버 모음", "이동할 칸을 선택하세요.");
+    }
+
+    async promptDebtAction(player, debt, creditor = null, beggarKing = false) {
+        while (true) {
+            let html = `<div>지불해야 할 금액: <strong>${debt}핑</strong><br>내 잔액: ${player.money}핑<br>부족한 금액: <strong style="color:#ef4444;">${debt - player.money}핑</strong></div><hr>`;
+            html += `<div style="margin-bottom:6px;">매각하거나 양도할 자산을 선택하세요.</div>`;
+            html += `<select id="debt-action-select" style="width:100%; padding: 5px; margin-top: 4px;">`;
+
+            const debtOpts = [];
+            player.properties.forEach((p, idx) => {
+                if (p instanceof ServerCell) {
+                    if (p.channels.darae > 0) debtOpts.push({ value: `sell_channel_${idx}_darae`, label: `[채널 매각] ${p.name} - 다래 (+${p.prices.darae}핑)`, price: p.prices.darae, name: p.name, kind: 0 });
+                    if (p.channels.naengi > 0) debtOpts.push({ value: `sell_channel_${idx}_naengi`, label: `[채널 매각] ${p.name} - 냉이 (+${p.prices.naengi}핑)`, price: p.prices.naengi, name: p.name, kind: 0 });
+                    if (p.channels.potato > 0) debtOpts.push({ value: `sell_channel_${idx}_potato`, label: `[채널 매각] ${p.name} - 감자 (+${p.prices.potato}핑)`, price: p.prices.potato, name: p.name, kind: 0 });
+                }
+                const val = p.getTotalValue();
+                debtOpts.push({ value: `sell_domain_${idx}`, label: `[은행 매각] ${p.name} (+${val}핑)`, price: val, name: p.name, kind: 0 });
+                if (creditor) {
+                    debtOpts.push({ value: `transfer_domain_${idx}`, label: `[${creditor.name}에게 양도] ${p.name} (+${val}핑)`, price: val, name: p.name, kind: 1 });
+                }
+            });
+            debtOpts.sort((a, b) => {
+                if (a.price !== b.price) return a.price - b.price;
+                const nc = a.name.localeCompare(b.name, 'ko');
+                if (nc !== 0) return nc;
+                return a.kind - b.kind;
+            });
+            html += debtOpts.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+            html += `</select>`;
+
+            const creditorName = creditor ? creditor.name : '은행';
+            const debtButtons = [{text: "실행", primary: true, value: 'exec'}];
+            if (!beggarKing) {
+                debtButtons.push({text: "서렌 (항복)", primary: false, value: 'surrender'});
+            }
+            const result = await this.showModal("파산 위기! 자산 처분", html, debtButtons);
+
+            if (result === 'surrender') {
+                const confirmed = await this.confirm(
+                    `정말 서렌더하시겠습니까?\n\n모든 재산이 ${creditorName}에게 양도(또는 매각)되고 파산합니다.\n이 작업은 되돌릴 수 없습니다.`
+                );
+                if (confirmed) return {action: 'surrender'};
+                continue;
+            }
+
+            const val = document.getElementById('debt-action-select').value;
+            const parts = val.split('_');
+            if (parts[0] === 'sell' && parts[1] === 'channel') {
+                return {action: 'sell_channel', cell: player.properties[parseInt(parts[2])], channelType: parts[3]};
+            } else if (parts[0] === 'transfer' && parts[1] === 'domain') {
+                return {action: 'transfer_domain', cell: player.properties[parseInt(parts[2])]};
+            } else {
+                return {action: 'sell_domain', cell: player.properties[parseInt(parts[2])]};
+            }
+        }
+    }
+
+    async promptSellAction(player, debt) {
+        // 벌금 등 은행에 매각
+        let html = `<div>지불해야 할 금액: ${debt}핑<br>내 잔액: ${player.money}핑<br>부족한 금액: ${debt - player.money}핑</div><hr>`;
+        html += `<select id="sell-action-select" style="width:100%; padding: 5px; margin-top: 10px;">`;
+        const sellOpts = [];
+        player.properties.forEach((p, idx) => {
+            if (p instanceof ServerCell) {
+                if (p.channels.darae > 0) sellOpts.push({ value: `sell_channel_${idx}_darae`, label: `[채널 매각] ${p.name} - 다래 (+${p.prices.darae}핑)`, price: p.prices.darae, name: p.name });
+                if (p.channels.naengi > 0) sellOpts.push({ value: `sell_channel_${idx}_naengi`, label: `[채널 매각] ${p.name} - 냉이 (+${p.prices.naengi}핑)`, price: p.prices.naengi, name: p.name });
+                if (p.channels.potato > 0) sellOpts.push({ value: `sell_channel_${idx}_potato`, label: `[채널 매각] ${p.name} - 감자 (+${p.prices.potato}핑)`, price: p.prices.potato, name: p.name });
+            }
+            const sellVal = p.getTotalValue();
+            sellOpts.push({ value: `sell_domain_${idx}`, label: `[은행 매각] ${p.name} (+${sellVal}핑)`, price: sellVal, name: p.name });
+        });
+        sellOpts.sort((a, b) => {
+            if (a.price !== b.price) return a.price - b.price;
+            return a.name.localeCompare(b.name, 'ko');
+        });
+        html += sellOpts.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+        html += `</select>`;
+
+        return new Promise(resolve => {
+            this.showModal("파산 위기! 은행에 매각", html, [{text: "매각", primary: true, value: 'exec'}]).then(() => {
+                const val = document.getElementById('sell-action-select').value;
+                const parts = val.split('_');
+                if(parts[0] === 'sell' && parts[1] === 'channel') {
+                    resolve({action: 'sell_channel', cell: player.properties[parseInt(parts[2])], channelType: parts[3]});
+                } else {
+                    resolve({action: 'sell_domain', cell: player.properties[parseInt(parts[2])]});
+                }
+            });
+        });
+    }
+
+    _showCellTooltip(cell, cellEl) {
+        const tooltip = document.getElementById('cell-tooltip');
+        if (!tooltip) return;
+
+        let content = `<div class="tt-name">${cell.name}</div>`;
+        content += `<div class="tt-row tt-price"><span class="tt-label">구매가</span><span class="tt-value">${cell.price.toLocaleString()}핑</span></div>`;
+
+        // 글로벌 배율 계산
+        let globalMult = 1.0;
+        if (this.game) {
+            if (this.game.globalDoubleToll > 0) globalMult *= Math.pow(2, this.game.globalDoubleToll);
+            if (this.game.hotTimeTurns > 0) globalMult *= 2;
+        }
+
+        if (cell instanceof ServerCell) {
+            const multiplier = cell.tollMultiplier || 1.0;
+            const baseTollValue = cell.owner ? cell.calculateToll() : cell.baseToll;
+            const currentToll = Math.round(baseTollValue * globalMult);
+            const totalMult = multiplier * globalMult;
+            const label = cell.owner ? `현재 통행료 (×${totalMult.toFixed(1)})` : '기본 통행료';
+            content += `<div class="tt-row tt-toll"><span class="tt-label">${label}</span><span class="tt-value">${currentToll.toLocaleString()}핑</span></div>`;
+            if (cell.owner) {
+                content += `<div class="tt-row tt-owner"><span class="tt-label">소유자</span><span class="tt-value">${cell.owner.name}</span></div>`;
+            }
+        } else if (cell instanceof PropertyCell) {
+            const multiplier = cell.tollMultiplier || 1.0;
+            const baseTollValue = Math.round(cell.baseToll * multiplier);
+            const currentToll = Math.round(baseTollValue * globalMult);
+            const totalMult = multiplier * globalMult;
+            const label = totalMult !== 1.0
+                ? `통행료 (×${totalMult.toFixed(1)})`
+                : (cell.owner ? '현재 통행료' : '기본 통행료');
+            content += `<div class="tt-row tt-toll"><span class="tt-label">${label}</span><span class="tt-value">${currentToll.toLocaleString()}핑</span></div>`;
+            if (cell.owner) {
+                content += `<div class="tt-row tt-owner"><span class="tt-label">소유자</span><span class="tt-value">${cell.owner.name}</span></div>`;
+            }
+        }
+
+        // 글로벌 배율 표시 (싱글플레이 방식)
+        if (this.game) {
+            if (this.game.globalDoubleToll > 0) {
+                const multiplier = Math.pow(2, this.game.globalDoubleToll);
+                content += `<div class="tt-double">묻고 더블로 가! 통행료 ×${multiplier}</div>`;
+            }
+            if (this.game.hotTimeTurns > 0) {
+                content += `<div class="tt-hot">핫타임 진행 중! 통행료 ×2</div>`;
+            }
+        }
+
+        tooltip.innerHTML = content;
+
+        const rect = cellEl.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const isTopHalf = rect.top < window.innerHeight / 2;
+
+        tooltip.style.left = `${centerX}px`;
+        tooltip.style.transform = isTopHalf
+            ? 'translateX(-50%)'
+            : 'translateX(-50%) translateY(-100%)';
+        tooltip.style.top = isTopHalf
+            ? `${rect.bottom + 8}px`
+            : `${rect.top - 8}px`;
+
+        tooltip.classList.add('visible');
+    }
+
+    _hideCellTooltip() {
+        const tooltip = document.getElementById('cell-tooltip');
+        if (tooltip) tooltip.classList.remove('visible');
+    }
+
+    _getAuraColor(m) {
+        if (m === 1.0) return null;
+
+        function lerp(a, b, t) {
+            t = Math.max(0, Math.min(1, t));
+            return [
+                Math.round(a[0] + (b[0] - a[0]) * t),
+                Math.round(a[1] + (b[1] - a[1]) * t),
+                Math.round(a[2] + (b[2] - a[2]) * t),
+            ];
+        }
+
+        let rgb;
+        if (m > 1.0) {
+            const skyBlue = [145, 255, 0];
+            const green   = [0, 255, 162];
+            const yellow  = [0, 150, 255];
+            const red     = [0, 0, 255];
+
+            if (m <= 1.1) {
+                rgb = skyBlue;
+            } else if (m <= 2.0) {
+                rgb = lerp(skyBlue, green, (m - 1.1) / (2.0 - 1.1));
+            } else if (m <= 4.0) {
+                rgb = lerp(green, yellow, (m - 2.0) / (4.0 - 2.0));
+            } else if (m <= 8.0) {
+                rgb = lerp(yellow, red, (m - 4.0) / (8.0 - 4.0));
+            } else {
+                rgb = red;
+            }
+            return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.9)`;
+        } else {
+            const brightGray = [255, 255, 0];
+            const nearBlack  = [255 , 0, 0];
+            const t = Math.max(0, Math.min(1, m / 0.9));
+            rgb = lerp(nearBlack, brightGray, t);
+            return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.85)`;
+        }
+    }
+
+    _getPriceColor(price) {
+        if (price >= 4000) {
+            return { color: '#f472b6', glow: 'rgba(244,114,182,0.45)' };
+        }
+        const t = Math.max(0, Math.min(1, (price - 500) / (3500 - 500)));
+        const hue = Math.round(199 * (1 - t));
+        return {
+            color: `hsl(${hue},90%,62%)`,
+            glow: `hsla(${hue},90%,62%,0.45)`
+        };
+    }
+}
+
+// KkutuUI는 client.js가 게임 화면에 들어갈 때 한 번 만든다 (PeerGame의 view)

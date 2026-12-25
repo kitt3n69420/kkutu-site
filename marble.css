@@ -1,0 +1,105 @@
+/* ========== 끄투마블 오버레이 (로딩 화면 + 게임 iframe) ========== */
+.marble-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    background: var(--bg-color, #0f0f17);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+}
+.marble-overlay.active { opacity: 1; pointer-events: auto; }
+
+.marble-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+.marble-overlay.ready .marble-frame { opacity: 1; }
+
+.marble-exit {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 2;
+    padding: 8px 16px;
+    font: inherit;
+    font-size: 13px;
+    color: #e2e8f0;
+    background: rgba(30, 30, 46, 0.7);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    cursor: pointer;
+}
+.marble-exit:hover { background: rgba(255, 255, 255, 0.14); }
+html[data-theme="light"] .marble-exit { color: #1f2937; background: rgba(255, 255, 255, 0.8); border-color: rgba(0, 0, 0, 0.12); }
+
+/* 로딩 화면 */
+.marble-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    background: var(--bg-color, #0f0f17);
+    color: var(--text-color, #e2e8f0);
+    transition: opacity 0.4s ease;
+}
+.marble-overlay.ready .marble-loading { opacity: 0; pointer-events: none; }
+
+.marble-loading-title { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
+.marble-loading-title span { color: var(--accent-primary, #6366f1); }
+.marble-loading-sub { font-size: 14px; opacity: 0.7; }
+.marble-bar {
+    width: min(420px, 80vw);
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(128, 128, 160, 0.25);
+    overflow: hidden;
+}
+.marble-bar-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent-primary, #6366f1);
+    transition: width 0.15s ease;
+}
+.marble-loading-stat { font-size: 13px; font-variant-numeric: tabular-nums; opacity: 0.8; }
+.marble-loading-file {
+    max-width: min(420px, 80vw);
+    font-size: 11px;
+    opacity: 0.45;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.marble-loading-error { display: none; font-size: 13px; color: #f87171; }
+.marble-loading-error.show { display: block; }
+.marble-retry {
+    display: none;
+    padding: 8px 18px;
+    font: inherit;
+    font-size: 13px;
+    color: inherit;
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.marble-retry.show { display: inline-block; }
+
+@media (max-width: 768px) {
+    .nav-drawer .category-tab-marble { margin-top: 0; }
+}

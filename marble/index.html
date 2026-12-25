@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>끄투마블 Web 2026</title>
+    <link rel="icon" href="data:,">
+    <script>
+        // 저장된 테마·디자인을 화면이 그려지기 전에 적용해서 깜빡임을 막음 (kkutu.site와 같은 저장 키)
+        // 다른 사이트에 넣을 때는 주소에 ?theme=light&design=classic 처럼 넘겨서 맞출 수 있음 (이 값은 저장하지 않음)
+        //  - 오리지널(modern, 기본): 싱글플레이어와 같은 글래스 스타일 (다크 = style.css, 라이트 = light.css)
+        //  - 심플(classic): kkutu.site 심플 디자인 (다크/라이트, simple.css)
+        (function () {
+            var root = document.documentElement;
+            var theme = null, design = null;
+            try { theme = localStorage.getItem('theme'); design = localStorage.getItem('design'); } catch (e) { }
+            try {
+                var q = new URLSearchParams(location.search);
+                if (q.get('theme')) theme = q.get('theme');
+                if (q.get('design')) design = q.get('design');
+            } catch (e) { }
+            root.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+            root.setAttribute('data-design', design === 'classic' ? 'classic' : 'modern');
+            root.setAttribute('data-screen', 'main_lobby');
+        })();
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;800&family=Noto+Sans+KR:wght@400;500;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="light.css">
+    <link rel="stylesheet" href="simple.css">
+</head>
+
+<body>
+
+    <!-- 설정 (로비에서만 보임) -->
+    <button id="btn-open-settings" type="button" title="설정" aria-haspopup="dialog" aria-controls="settings-overlay">설정</button>
+
+    <!-- 메인 로비 화면: 싱글플레이어 로비와 같은 배치 (왼쪽: 내 정보·접속자 / 오른쪽: 방 목록) -->
+    <div id="main-lobby" class="lobby-panel">
+        <h1><span class="accent-text">끄투</span>마블: 랜선타고 끄투일주</h1>
+
+        <div class="lobby-grid">
+            <div class="lobby-col">
+                <div class="setting-group">
+                    <label>닉네임:</label>
+                    <div class="name-row">
+                        <div class="name-box" id="lobby-name-display">-</div>
+                        <button id="btn-open-nickname" type="button" class="btn-secondary">변경</button>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <label>접속자 (<span id="user-list-count">0</span>명):</label>
+                    <div class="user-list" id="user-list"></div>
+                </div>
+
+                <div class="setting-group">
+                    <label>접속 상태:</label>
+                    <div class="status-box">
+                        <div id="net-status" class="net-status">접속하는 중...</div>
+                        <span class="rule-hint">서버 없이 브라우저끼리 직접 연결(P2P)해서 플레이합니다. 일부 회사·학교 네트워크에서는 연결되지 않을 수 있어요.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lobby-col">
+                <div class="setting-group">
+                    <label>방 목록:</label>
+                    <div class="checkbox-group" id="room-grid">
+                        <!-- client.js가 방 8개를 채움 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 방 로비 화면: 싱글플레이어 로비와 같은 배치 (왼쪽: 플레이어·모드·자본 / 오른쪽: 룰 설정 / 아래: 시작) -->
+    <div id="lobby" class="lobby-panel" style="display: none;">
+        <h1><span class="accent-text">끄투</span>마블: 랜선타고 끄투일주</h1>
+
+        <div class="lobby-grid">
+            <div class="lobby-col">
+                <div class="setting-group">
+                    <label><span id="room-head-number">-</span>번 방 플레이어 (<span id="connection-count">1</span> / 8):</label>
+                    <ul id="player-list-ui" class="room-users">
+                        <!-- client.js가 참가자를 채움 -->
+                    </ul>
+                </div>
+
+                <div class="setting-group">
+                    <label>게임 모드:</label>
+                    <select id="game-mode">
+                        <option value="solo" selected>솔로</option>
+                        <option value="double">더블</option>
+                        <option value="team">팀전</option>
+                    </select>
+                    <span class="rule-hint" id="game-mode-hint"></span>
+                </div>
+
+                <div class="setting-group">
+                    <label>시작 자본 (핑):</label>
+                    <select id="start-money">
+                        <option value="50000">50000핑</option>
+                        <option value="75000">75000핑</option>
+                        <option value="100000" selected>100000핑</option>
+                        <option value="150000">150000핑</option>
+                        <option value="200000">200000핑</option>
+                    </select>
+                </div>
+
+                <div id="team-mode-warning" class="lobby-warning" style="display: none;"></div>
+            </div>
+
+            <div class="lobby-col">
+                <div class="setting-group">
+                    <label>룰 설정: <span class="label-note" id="rule-host-label">(방장만 바꿀 수 있어요)</span></label>
+                    <div class="checkbox-group" id="rule-checkboxes">
+                        <label class="checkbox-label" data-rule="draft">
+                            <input type="checkbox" id="rule-draft">
+                            <span><span class="rule-name">도메인 분배</span><span class="rule-hint">시작 시 땅을 무료로 한 칸씩 돌아가며 선택합니다.</span></span>
+                        </label>
+                        <label class="checkbox-label" data-rule="landBuyout">
+                            <input type="checkbox" id="rule-land-buyout">
+                            <span><span class="rule-name">땅 인수</span><span class="rule-hint">다른 플레이어의 땅에 도착했을 때 통행료의 2배를 내고 그 땅을 빼앗을 수 있습니다.</span></span>
+                        </label>
+                        <label class="checkbox-label" data-rule="lineMonopoly">
+                            <input type="checkbox" id="rule-line-monopoly">
+                            <span><span class="rule-name">라인/스페셜 독점</span><span class="rule-hint">한 라인의 모든 땅이나 모든 관광지/이동수단을 차지해도 즉시 승리.</span></span>
+                        </label>
+                        <label class="checkbox-label" data-rule="publicGoods">
+                            <input type="checkbox" id="rule-public-goods">
+                            <span><span class="rule-name">공공재</span><span class="rule-hint">와일드카드로 나오는 서버비·관리비 등이 끄투 발전기금으로 적립됩니다.</span></span>
+                        </label>
+                        <label class="checkbox-label" data-rule="beggarKing">
+                            <input type="checkbox" id="rule-beggar-king">
+                            <span><span class="rule-name">거지왕 룰</span><span class="rule-hint">기본 룰과는 반대로 파산하는 순간 그 플레이어가 승리합니다.</span></span>
+                        </label>
+                        <label class="checkbox-label" data-rule="serverShuffle">
+                            <input type="checkbox" id="rule-server-shuffle">
+                            <span><span class="rule-name">서버 섞기</span><span class="rule-hint">같은 타입의 칸끼리 무작위로 섞입니다.</span></span>
+                        </label>
+                        <label class="checkbox-label" data-rule="slightlyRandom">
+                            <input type="checkbox" id="rule-slightly-random">
+                            <span><span class="rule-name">약간 랜덤</span><span class="rule-hint">보드 레이아웃이 약간 달라집니다.</span></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <p id="waiting-msg" class="lobby-wait" style="display: none;">방장이 시작하기를 기다리는 중...</p>
+        <button id="btn-start-game" type="button" style="display: none;">게임 시작</button>
+        <button id="btn-ready" type="button" class="lobby-main-btn" style="display: none;">준비</button>
+        <button id="btn-unready" type="button" class="lobby-main-btn btn-secondary" style="display: none;">준비 취소</button>
+        <div class="lobby-actions">
+            <button id="btn-spectate" type="button" class="btn-secondary">관전하기</button>
+            <button id="btn-leave-room" type="button" class="btn-secondary">방 나가기</button>
+        </div>
+    </div>
+
+    <!-- 설정: 테마·디자인 (theme.js) — 싱글플레이어 모달과 같은 모양 -->
+    <div id="settings-overlay" class="dialog-overlay" style="display: none;">
+        <div class="dialog" id="SettingsDiag" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+            <h3 class="dialog-title" id="settings-title">설정</h3>
+            <div class="dialog-body">
+                <div class="settings-row">
+                    <span class="settings-label">디자인</span>
+                    <div class="settings-segment" id="design-segment">
+                        <button type="button" data-value="modern">오리지널</button>
+                        <button type="button" data-value="classic">심플</button>
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <span class="settings-label">테마</span>
+                    <div class="settings-segment" id="theme-segment">
+                        <button type="button" data-value="dark">다크</button>
+                        <button type="button" data-value="light">라이트</button>
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <span class="settings-label">음악</span>
+                    <div class="settings-segment" data-sound="music">
+                        <button type="button" data-value="on">켜짐</button>
+                        <button type="button" data-value="off">꺼짐</button>
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <span class="settings-label">효과음</span>
+                    <div class="settings-segment" data-sound="sfx">
+                        <button type="button" data-value="on">켜짐</button>
+                        <button type="button" data-value="off">꺼짐</button>
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <span class="settings-label">음성</span>
+                    <div class="settings-segment" data-sound="voice">
+                        <button type="button" data-value="on">켜짐</button>
+                        <button type="button" data-value="off">꺼짐</button>
+                    </div>
+                </div>
+            </div>
+            <div class="dialog-controls">
+                <button type="button" id="settings-close">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 닉네임 선택: nicknames.js의 프리셋 중에서 고르기 (자유 입력 없음) -->
+    <div id="nickname-overlay" class="dialog-overlay" style="display: none;">
+        <div class="dialog" id="NickDiag" role="dialog" aria-modal="true" aria-labelledby="nickname-title">
+            <h3 class="dialog-title" id="nickname-title">닉네임 선택</h3>
+            <div class="dialog-body">
+                <div class="nick-grid" id="nickname-grid">
+                    <!-- client.js가 NICKNAME_PRESETS로 채움 -->
+                </div>
+                <div class="nick-expl">같은 닉네임을 골라도 뒤의 <b id="nick-tag-preview">#000</b> 숫자로 구분됩니다. (이 브라우저 고유 번호)<br>관리자가 없기 때문에 정해진 닉네임만 사용할 수 있어요.</div>
+            </div>
+            <div class="dialog-controls nick-controls">
+                <button type="button" id="nickname-random" class="btn-secondary">랜덤 선택</button>
+                <button type="button" id="nickname-close" class="btn-secondary">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 게임 화면 (싱글플레이어와 같음) -->
+    <div id="game-container" style="display: none;">
+        <div id="board">
+            <!-- 자바스크립트로 칸이 동적 생성됩니다 -->
+
+            <div id="center-panel">
+                <div id="status-bar">
+                    <div id="turn-box">
+                        <h2 id="current-turn-text">-</h2>
+                        <!-- P2P: 누구를 기다리는지(남은 시간)·관전 표시, 게임 나가기 -->
+                        <div id="turn-sub">
+                            <span id="game-hud-wait"></span>
+                            <button id="btn-leave-game" type="button" class="btn-secondary">나가기</button>
+                        </div>
+                    </div>
+                    <div id="player-info-container"></div>
+                </div>
+
+                <div id="active-effects"></div>
+
+                <div id="controls">
+                    <button id="btn-roll-dice" style="display: none;">주사위 굴리기</button>
+                    <button id="btn-end-turn" style="display: none;">턴 넘기기</button>
+                    <button id="btn-build-channels" style="display: none; background-color: #28a745;">채널 건설</button>
+                    <button id="btn-skip-draft" style="display: none;">선택 패스</button>
+                    <p id="system-msg">게임이 시작되었습니다.</p>
+                </div>
+
+                <div id="log-box"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 범용 팝업/모달 -->
+    <div id="modal-overlay" style="display: none;">
+        <div id="modal">
+            <h3 id="modal-title">알림</h3>
+            <div id="modal-body"></div>
+            <div id="modal-controls"></div>
+        </div>
+    </div>
+
+    <!-- 보드 선택 가이드 (모달 대신 사용) -->
+    <div id="selection-guide" style="display: none;">
+        <div class="guide-content">
+            <div id="selection-guide-msg"></div>
+            <button id="btn-cancel-selection" class="btn-secondary">선택 취소</button>
+        </div>
+    </div>
+
+    <!-- 주사위 굴림 오버레이 -->
+    <div id="dice-overlay">
+        <div class="dice-container">
+            <div id="dice-1" class="dice"></div>
+            <div id="dice-2" class="dice"></div>
+        </div>
+    </div>
+
+    <!-- 플레이어 말들 (초기엔 숨김) -->
+    <div id="tokens-container"></div>
+
+    <!-- 셀 호버 툴팁 -->
+    <div id="cell-tooltip"></div>
+
+    <!-- 스크립트 로드 (서버 없음: 정적 파일만) -->
+    <script src="vendor/trystero-nostr.min.js"></script>
+    <script src="audio.js"></script>
+    <script src="servers.js"></script>
+    <script src="recommended.js"></script>
+    <script src="unknown.js"></script>
+    <script src="nicknames.js"></script>
+    <script src="theme.js"></script>
+    <script src="gameLogic.js"></script>
+    <script src="p2p/fair.js"></script>
+    <script src="p2p/peerGame.js"></script>
+    <script src="p2p/net.js"></script>
+    <script src="ui.js"></script>
+    <script src="client.js"></script>
+</body>
+
+</html>

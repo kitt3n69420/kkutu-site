@@ -1266,7 +1266,7 @@ minjun1177님이 운영하시는 끄투 서버였어요. 모스부호로 입력,
                 startYear: 2026.5,
                 endYear: null,
                 operator: '차누',
-                description: '차누님이 이전의 서버가 랜섬웨어로 인해 종료된 이후 새로 운영을 시작하신 서버예요. 레전드끄투 기반으로 만든 서버예요.',
+                description: '차누님이 이전의 서버가 랜섬웨어로 인해 종료된 이후 새로 운영을 시작하신 서버예요. 레전드끄투 기반으로 만든 서버예요. 현재는 끄투게임의 OP_noob님이 대신 맡아 운영하고 있어요.',
                 relatedLinks: [
                     { name: '깃허브 저장소', url: 'https://github.com/Chanhooyoo1/ChanuKKuTu' },
                     { name: '공식 디스코드 서버', url: 'https://discord.gg/n4rtX7ytuY' },
@@ -1348,7 +1348,7 @@ minjun1177님이 운영하시는 끄투 서버였어요. 모스부호로 입력,
                 startYear: 2026.5,
                 endYear: 2027,
                 operator: 'OP_Noob',
-                description: 'OP_Noob님이 만든 프리서버에요.',
+                description: 'OP_Noob님이 만든 프리서버에요. 다른 서버들과는 성격이 판이하게 다르고, UI도 독자적 디자인을 사용하고, 한극어 끝말잇기 및 아무말잇기 모드가 있어요.',
                 relatedLinks: [
                     { name: '깃허브 저장소', url: 'https://github.com/sksjskdke9293/kkutu-game' },
                     { name: '공식 디스코드', url: 'https://discord.gg/4kqdpZhzUs' }
@@ -1369,7 +1369,7 @@ minjun1177님이 운영하시는 끄투 서버였어요. 모스부호로 입력,
                 startYear: 2026.5,
                 endYear: 2027,
                 operator: '박얼루',
-                description: '박얼루님이 운영 중이신 끄투 프리서버에요.',
+                description: '박얼루님이 운영 중이신 끄투 프리서버에요. 다양한 규칙을 지원하고, 자신이 원하는 사운드를 설정할 수 있어요. ',
                 relatedLinks: []
             }
         ]

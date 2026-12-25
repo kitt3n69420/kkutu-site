@@ -1,0 +1,128 @@
+// 끄투마블: 메뉴의 "끄투마블"을 누르면 로딩 화면에서 소리·코드·자료(marble/assets.json 목록)를 먼저 받아 둔 뒤
+// marble/ 안의 게임(P2P, 서버 없음)을 iframe으로 보여 줌. 같은 주소라서 테마·디자인·소리 설정은 사이트와 그대로 공유됨.
+(function () {
+    const BASE = 'marble/';
+    const CONCURRENCY = 6;
+    const overlay = document.getElementById('marbleOverlay');
+    if (!overlay) return;
+    const frame = document.getElementById('marbleFrame');
+    const fill = document.getElementById('marbleBarFill');
+    const stat = document.getElementById('marbleLoadingStat');
+    const fileEl = document.getElementById('marbleLoadingFile');
+    const errEl = document.getElementById('marbleLoadingError');
+    const retryBtn = document.getElementById('marbleRetry');
+
+    let open = false;
+    let loaded = false;    // 이번 방문에서 리소스를 모두 받았는지
+    let loading = null;    // 진행 중인 받기 (Promise)
+    let session = 0;       // 닫았다 다시 열 때 이전 로딩을 무시하기 위함
+
+    function mb(n) { return (n / 1048576).toFixed(1); }
+
+    async function preload(my) {
+        errEl.classList.remove('show');
+        retryBtn.classList.remove('show');
+        fill.style.width = '0%';
+        stat.textContent = '목록을 불러오는 중...';
+        fileEl.textContent = '';
+
+        const res = await fetch(BASE + 'assets.json');
+        if (!res.ok) throw new Error('assets.json ' + res.status);
+        const { files } = await res.json();
+        const total = files.reduce((n, f) => n + f.s, 0) || 1;
+        let done = 0, count = 0, failed = 0;
+        const queue = files.slice();
+
+        const paint = () => {
+            fill.style.width = Math.min(100, done / total * 100).toFixed(1) + '%';
+            stat.textContent = `${Math.min(100, Math.floor(done / total * 100))}%  ·  ${count} / ${files.length}  ·  ${mb(done)} / ${mb(total)}MB`;
+        };
+        paint();
+
+        async function worker() {
+            while (queue.length && my === session) {
+                const f = queue.shift();
+                fileEl.textContent = f.p;
+                try {
+                    // 응답을 끝까지 읽어서 브라우저 캐시에 넣음 → 게임이 같은 주소를 부를 때 바로 나옴
+                    const r = await fetch(BASE + f.p.split('/').map(encodeURIComponent).join('/'));
+                    if (!r.ok) throw new Error(r.status);
+                    await r.arrayBuffer();
+                } catch (e) {
+                    failed++;
+                }
+                done += f.s; count++;
+                paint();
+            }
+        }
+        await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+        if (my !== session) return;
+        // 필수 파일이 많이 빠졌으면 실패로 봄 (몇 개 정도는 게임이 알아서 넘어감)
+        if (failed > files.length * 0.2) throw new Error(failed + '개 실패');
+    }
+
+    function start() {
+        const my = ++session;
+        overlay.classList.remove('ready');
+        loading = preload(my).then(() => {
+            if (my !== session) return;
+            loaded = true;
+            show(my);
+        }).catch(() => {
+            if (my !== session) return;
+            errEl.classList.add('show');
+            retryBtn.classList.add('show');
+            stat.textContent = '불러오지 못했어요';
+        });
+    }
+
+    function show(my) {
+        stat.textContent = '게임을 여는 중...';
+        fill.style.width = '100%';
+        // 테마·디자인을 주소로도 넘겨서 첫 화면부터 맞춤 (저장 값과 같음)
+        const q = new URLSearchParams({
+            theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark',
+            design: document.documentElement.getAttribute('data-design') === 'classic' ? 'classic' : 'modern'
+        });
+        frame.onload = () => {
+            if (my !== session || frame.getAttribute('src') === 'about:blank') return;
+            overlay.classList.add('ready');
+            try { frame.contentWindow.focus(); } catch (e) { /* 무시 */ }
+        };
+        frame.src = BASE + 'index.html?' + q;
+    }
+
+    function openMarble() {
+        if (open) return;
+        open = true;
+        overlay.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        if (loaded) { show(++session); } else { start(); }
+    }
+
+    function closeMarble() {
+        if (!open) return;
+        open = false;
+        session++;                           // 진행 중인 로딩 중단
+        overlay.classList.remove('active', 'ready');
+        document.body.style.overflow = '';
+        frame.onload = null;
+        frame.src = 'about:blank';           // 접속(P2P)과 BGM을 끊음
+    }
+
+    document.querySelectorAll('.category-tab[data-action="marble"]').forEach(tab => {
+        tab.addEventListener('click', () => {
+            if (typeof setSettingsOpen === 'function') setSettingsOpen(false);
+            openMarble();
+        });
+    });
+    document.getElementById('marbleExit').addEventListener('click', closeMarble);
+    document.getElementById('marbleLoadingExit').addEventListener('click', closeMarble);
+    retryBtn.addEventListener('click', start);
+    document.addEventListener('keydown', (e) => {
+        // 게임 안에서 누른 키는 여기까지 오지 않음. 로딩 중에만 ESC로 나감
+        if (e.key === 'Escape' && open && !overlay.classList.contains('ready')) closeMarble();
+    });
+
+    window.MarbleView = { open: openMarble, close: closeMarble, isOpen: () => open };
+})();
