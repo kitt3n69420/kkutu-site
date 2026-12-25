@@ -30,12 +30,14 @@
         if (!res.ok) throw new Error('assets.json ' + res.status);
         const { files } = await res.json();
         const total = files.reduce((n, f) => n + f.s, 0) || 1;
-        let done = 0, count = 0, failed = 0;
+        let count = 0, failed = 0;
+        let done = 0;                          // 지금까지 받은 바이트 (파일 크기 기준, 받는 도중에도 올라감)
         const queue = files.slice();
 
         const paint = () => {
-            fill.style.width = Math.min(100, done / total * 100).toFixed(1) + '%';
-            stat.textContent = `${Math.min(100, Math.floor(done / total * 100))}%  ·  ${count} / ${files.length}  ·  ${mb(done)} / ${mb(total)}MB`;
+            const ratio = Math.min(1, done / total);
+            fill.style.width = (ratio * 100).toFixed(1) + '%';
+            stat.textContent = `${Math.floor(ratio * 100)}%  ·  ${count} / ${files.length}  ·  ${mb(done)} / ${mb(total)}MB`;
         };
         paint();
 
@@ -43,15 +45,31 @@
             while (queue.length && my === session) {
                 const f = queue.shift();
                 fileEl.textContent = f.p;
+                let got = 0;                   // 이 파일에서 이미 합산한 바이트
+                const add = (n) => {           // 목록의 크기를 넘지 않게 합산
+                    const d = Math.min(n, f.s - got);
+                    if (d > 0) { got += d; done += d; paint(); }
+                };
                 try {
                     // 응답을 끝까지 읽어서 브라우저 캐시에 넣음 → 게임이 같은 주소를 부를 때 바로 나옴
                     const r = await fetch(BASE + f.p.split('/').map(encodeURIComponent).join('/'));
                     if (!r.ok) throw new Error(r.status);
-                    await r.arrayBuffer();
+                    if (r.body && r.body.getReader) {
+                        const reader = r.body.getReader();
+                        for (;;) {
+                            const { done: end, value } = await reader.read();
+                            if (end) break;
+                            if (my !== session) { reader.cancel(); break; }
+                            add(value.length);
+                        }
+                    } else {
+                        await r.arrayBuffer();
+                    }
                 } catch (e) {
                     failed++;
                 }
-                done += f.s; count++;
+                add(f.s - got);                // 다 받았거나 실패한 파일은 남은 크기를 채워 100%에 맞춤
+                count++;
                 paint();
             }
         }

@@ -822,7 +822,7 @@ function clearGameUI() {
     $('dice-overlay').classList.remove('show');
     $('game-hud-wait').textContent = '';
     const tip = $('cell-tooltip');
-    if (tip) tip.style.display = 'none';
+    if (tip) tip.classList.remove('visible');   // style.display로 숨기면 다음 게임에서 다시 안 뜸
     if (window.audioManager) window.audioManager.stopBGM();
     resetPlayerColors();
 }

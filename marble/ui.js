@@ -141,6 +141,8 @@ class KkutuUI {
                 if (this._isTouchDevice) {
                     // 모바일: 탭으로 토글
                     cellEl.addEventListener('touchstart', (e) => {
+                        // 칸 선택 중(이동·분배 등)에는 탭 = 선택이므로 정보창을 띄우지 않음
+                        if (cellEl.classList.contains('clickable')) return;
                         if (this._tooltipCellIdx === idx) {
                             // 같은 칸 재탭 → 닫기
                             this._hideCellTooltip();
@@ -233,8 +235,8 @@ class KkutuUI {
             //  6(중좌)  [ X ]    7(중우)
             //  3(좌하)  5(하중)  1(우하)
             // 보드는 고정 px — 말 크기·여백도 고정값
-            const margin = 3;
             const tokenSize = token.offsetWidth || 18;
+            const margin = tokenSize < 16 ? 1 : 3;   // 모바일(작은 말): 좁은 칸에 9자리가 들어가게
             const cx = (rect.width  - tokenSize) / 2;
             const cy = (rect.height - tokenSize) / 2;
             const rx = rect.width  - tokenSize - margin;
@@ -1024,15 +1026,17 @@ class KkutuUI {
         const centerX = rect.left + rect.width / 2;
         const isTopHalf = rect.top < window.innerHeight / 2;
 
-        tooltip.style.left = `${centerX}px`;
-        tooltip.style.transform = isTopHalf
-            ? 'translateX(-50%)'
-            : 'translateX(-50%) translateY(-100%)';
+        tooltip.style.transform = isTopHalf ? 'none' : 'translateY(-100%)';
         tooltip.style.top = isTopHalf
             ? `${rect.bottom + 8}px`
             : `${rect.top - 8}px`;
 
         tooltip.classList.add('visible');
+
+        // 칸 가운데에 맞추되 화면 밖으로 나가지 않게 (모바일에서 가장자리 칸)
+        const w = tooltip.offsetWidth;
+        const left = Math.min(Math.max(8, centerX - w / 2), window.innerWidth - w - 8);
+        tooltip.style.left = `${Math.max(8, left)}px`;
     }
 
     _hideCellTooltip() {

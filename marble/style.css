@@ -1556,3 +1556,195 @@ button.room-card:disabled {
     justify-content: space-between;
     align-items: center;
 }
+
+/* =====================================================================
+   모바일 게임 화면 — 미니 보드 + 칸 탭 정보
+   보드를 화면에 다 보이게 줄이고, 칸 상세(구매가·통행료·주인)는 칸을 눌러서 봄 (ui.js 툴팁).
+   로그는 숨김 — 최근 한 줄은 #system-msg에 그대로 나옴.
+   ===================================================================== */
+
+/* 세로 폰·가로 폰 공통: 가운데 패널 압축 */
+@media (max-width: 600px), (max-height: 500px) {
+    /* 칸 내용이 많아도 행·열이 늘어나지 않게 */
+    #board {
+        grid-template-columns: repeat(11, minmax(0, 1fr));
+        grid-template-rows: repeat(11, minmax(0, 1fr));
+        gap: 2px;
+    }
+
+    .cell { padding: 2px 1px; border-radius: 4px; }
+    /* 글씨는 칸 폭(cqi)에 맞춰 — 360px 폰 ~7.8px, 390px ~8.5px */
+    .cell-name { font-size: clamp(7px, 26cqi, 9px); line-height: 1.15; margin-bottom: 1px; }
+    .cell-price { font-size: clamp(6.5px, 23cqi, 8.5px); white-space: nowrap; letter-spacing: -0.02em; }
+    .cell-fund { font-size: 7.5px; }
+    .cell-type-START .cell-name,
+    .cell-type-JAIL .cell-name,
+    .cell-type-WILDCARD .cell-name { font-size: 8.5px; }
+    .cell-channels { gap: 2px; margin-top: 1px; max-width: 26px; }
+    .shape { width: 5px; height: 5px; box-shadow: none; }
+    .shape-naengi { border-width: 0 2.5px 5px 2.5px; }
+
+    /* 말: 작게, 이름표 없음 (플레이어 카드의 색 점으로 구분) */
+    .player-token { width: 11px; height: 11px; border-width: 1.5px; }
+    .player-token::after { display: none; }
+
+    #center-panel {
+        margin: 2px;
+        padding: 8px;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    #log-box { display: none; }
+
+    /* 위: [차례] ........ [나가기] / 기다리는 중 / 플레이어 카드 */
+    #status-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        padding-bottom: 6px;
+        margin-bottom: 6px;
+    }
+    #turn-box {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px 8px;
+    }
+    #turn-sub { display: contents; }
+    #current-turn-text {
+        font-size: 15px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    #btn-leave-game { grid-column: 2; grid-row: 1; padding: 4px 10px; font-size: 11px; }
+    #game-hud-wait { grid-column: 1 / -1; font-size: 11px; line-height: 1.3; }
+
+    #player-info-container {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px;
+    }
+    /* 카드 한 장: [색 점] 이름 [아이템]
+                          돈           */
+    .player-info {
+        display: grid;
+        grid-template-columns: 8px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1px 5px;
+        padding: 4px 7px;
+        border-radius: 6px;
+        font-size: 11px;
+        min-width: 0;
+    }
+    .player-info::before {
+        content: '';
+        grid-row: 1;
+        grid-column: 1;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--pc);
+    }
+    .player-info.active { transform: none; }
+    .player-info strong {
+        grid-row: 1;
+        grid-column: 2;
+        min-width: 0;
+        margin: 0;
+        font-size: 11.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .player-info > span { grid-row: 2; grid-column: 2 / -1; white-space: nowrap; }
+    .player-info .nick-tag { font-size: 0.85em; }
+    .me-tag { margin-left: 2px; }
+    .item-indicators-container { grid-row: 1; grid-column: 3; height: auto; margin: 0; gap: 3px; }
+    .item-indicators-container:empty { display: none; }
+    .item-indicator { width: 6px; height: 6px; }
+
+    #active-effects { padding: 0; gap: 3px; }
+    .effect-badge { padding: 3px 8px; font-size: 11px; }
+
+    /* 버튼은 한 줄, 최근 메시지는 그 아래 */
+    #controls {
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 6px 0 0;
+    }
+    #controls button { padding: 9px 14px; font-size: 13px; }
+    #system-msg {
+        flex-basis: 100%;
+        text-align: center;
+        font-size: 12px;
+        line-height: 1.4;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    /* 칸 탭 정보 */
+    #cell-tooltip { min-width: 150px; max-width: min(230px, calc(100vw - 16px)); padding: 8px 12px; }
+
+    /* 보드 선택 안내: 화면 위쪽 칸을 가리지 않게 가운데로 */
+    #selection-guide {
+        top: 50%;
+        width: calc(100vw - 24px);
+        transform: translate(-50%, -50%);
+        animation: none;
+    }
+    .guide-content {
+        border-radius: 14px;
+        padding: 10px 14px;
+        gap: 10px;
+        justify-content: space-between;
+    }
+    #selection-guide-msg { font-size: 13px; }
+    #btn-cancel-selection { flex-shrink: 0; padding: 6px 12px; font-size: 12px; }
+
+    /* 팝업: 화면 폭 안에, 길면 스크롤
+       (안쪽 여백 25px은 그대로 — 구매 창 머리띠가 margin -25px로 여기에 맞춰져 있음) */
+    #modal {
+        width: min(420px, calc(100vw - 24px));
+        max-height: calc(100vh - 24px);
+        overflow-y: auto;
+    }
+    #modal-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    #modal-controls button { margin-left: 0; }
+}
+
+/* 세로 폰: 보드를 화면 폭에 맞추고 세로로 늘려서 남는 높이를 씀 → 칸이 세로로 길어짐 */
+@media (max-width: 600px) and (orientation: portrait) {
+    #game-container { height: 100vh; height: 100dvh; padding: 6px; }
+    #board {
+        width: calc(100vw - 12px);
+        height: min(calc(100vh - 12px), calc((100vw - 12px) * 1.5));
+        height: min(calc(100dvh - 12px), calc((100vw - 12px) * 1.5));
+    }
+    /* 칸이 정사각형이 아니므로 옆줄도 돌리지 않고 가로 글씨로 */
+    #board .cell { transform: none; }
+    .cell.left-row, .cell.right-row { flex-direction: column; }
+    .cell-channels { max-width: 100%; }
+    /* 버튼은 엄지가 닿는 아래쪽에 */
+    #controls { margin-top: auto; }
+}
+
+/* 가로 폰: 높이에 맞추고 옆으로 늘림 → 칸이 가로로 길어지고 가운데 패널이 넓어짐 */
+@media (max-height: 500px) and (orientation: landscape) {
+    #game-container { height: 100vh; height: 100dvh; padding: 6px; }
+    #board {
+        height: calc(100vh - 12px);
+        height: calc(100dvh - 12px);
+        width: min(calc(100vw - 12px), calc((100vh - 12px) * 1.6));
+        width: min(calc(100vw - 12px), calc((100dvh - 12px) * 1.6));
+    }
+    #board .cell { transform: none; }
+    .cell.left-row, .cell.right-row { flex-direction: column; }
+    .cell-channels { max-width: 100%; }
+    #player-info-container { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #controls { margin-top: auto; }
+}
