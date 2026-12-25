@@ -13,11 +13,11 @@ const SHORT_CELL_NAMES = {
     // 온라인만 뺌
     '멘트온라인': '멘트', '쯔투온라인': '쯔투', '해티온라인': '해티',
     // 그 밖의 예외
-    '끄투 온라인': '끄3', '끄투온라인': '끄3', '끄투게임': '끄겜', '끄투닷플러스': '닷플', '끄튜브': '끄튭',
-    '티에프끄투': '톞끄', '프로젝트 끄투': '플젝', '프로젝트끄투': '플젝', '말꼬리': '말꼬리', '마이워드': '마이',
+    '끄투 온라인': '끄3', '끄투온라인': '끄3', '끄투게임': '끄겜', '끄투닷플러스': '닷플', '끄튜브': '끄튭', '캔디바 쿵쿵따': '캔디바',
+    '티에프끄투': '티에프', '프로젝트 끄투': '플젝', '프로젝트끄투': '플젝', '말꼬리': '말꼬리', '마이워드': '마이', '끄투엔': '끄엔', '호박파이 끄투': '호박',
     // 칸 종류 (끄투 이름이 아님)
     '와일드카드': '와일드', '끄투발전기금 수령': '기금|수령', '끄투 발전 기금 수납처': '기금|수납',
-    '끄투 서버 목록': '서버|목록', 'free.kkutu.kr': '달달소', 'DE LZB 끄투': 'DELZB'
+    '끄투 서버 목록': '서버|목록', 'free.kkutu.kr': '달달소', 'DE LZB 끄투': 'DELZB', '컴퓨터 금지': '금지'
 };
 
 function shortCellName(name) {
@@ -31,12 +31,16 @@ function shortCellName(name) {
     return name;
 }
 
-// 한 줄에 들어가는 글자 폭 (한글 1, 영문·숫자·기호 0.6) — 칸 폭에 맞춰 글씨 크기를 정할 때 씀
+// 가장 긴 줄의 폭(글씨 크기 1 기준) — 칸 폭에 맞춰 글씨 크기를 정할 때 씀 (style.css의 --nl, --nl1, --nlf)
 function cellLineWidth(lines) {
-    return Math.max(1, ...lines.map(l => [...l].reduce((n, ch) => n + (/[가-힣]/.test(ch) ? 1 : 0.6), 0)));
+    // 글자 폭(글씨 크기 1 기준, 칸 글꼴로 잰 값보다 조금 넉넉하게): 한글 0.95, 영문 소문자 0.62, 대문자·숫자 0.68, 점 등 0.4
+    const w = ch => /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(ch) ? 0.95 : /[a-z]/.test(ch) ? 0.62 : /[A-Z0-9]/.test(ch) ? 0.68 : /[.,:;'!|()\[\]\-]/.test(ch) ? 0.4 : 0.65;
+    return Math.max(1, ...lines.map(l => [...l].reduce((n, ch) => n + w(ch), 0)));
 }
 
 class KkutuUI {
+    static MAX_ZOOM = 3;
+
     constructor() {
         this.game = null;
         this.boardEl = document.getElementById('board');
@@ -110,58 +114,235 @@ class KkutuUI {
             document.getElementById('status-bar').insertBefore(turnBox, document.getElementById('player-info-container'));
             document.getElementById('center-panel').insertBefore(controls, this.logBox);
         }
-        this._setZoom(1);
+        this._resetBoardView();
     }
 
     /** 보드 확대 (모바일). anchor: 확대 중심 {x, y}(보드 상자 기준 화면 좌표) — 없으면 가운데 */
     _setZoom(z, anchor) {
         const vp = this.viewportEl;
         if (!vp) return;
-        z = Math.min(2.5, Math.max(1, z));
-        const old = this._zoom;
         const ax = anchor ? anchor.x : vp.clientWidth / 2;
         const ay = anchor ? anchor.y : vp.clientHeight / 2;
-        const cx = (vp.scrollLeft + ax) / old;   // 확대 중심이 가리키는 보드 위 지점
-        const cy = (vp.scrollTop + ay) / old;
+        const vr = vp.getBoundingClientRect();
+        const br = this.boardEl.getBoundingClientRect();
+        // 확대 중심이 보드의 어디(비율)인지 — 확대한 뒤 그 지점이 같은 자리에 오게 스크롤
+        const fx = br.width ? (vr.left + ax - br.left) / br.width : 0.5;
+        const fy = br.height ? (vr.top + ay - br.top) / br.height : 0.5;
+        this._applyZoom(z);
+        const nb = this.boardEl.getBoundingClientRect();
+        vp.scrollLeft += (nb.left + fx * nb.width) - (vr.left + ax);
+        vp.scrollTop += (nb.top + fy * nb.height) - (vr.top + ay);
+    }
+
+    /** 배율 1, 보드 가운데가 보이게 */
+    _resetBoardView() {
+        const vp = this.viewportEl;
+        if (!vp) return;
+        this._applyZoom(1);
+        vp.scrollLeft = (vp.scrollWidth - vp.clientWidth) / 2;
+        vp.scrollTop = (vp.scrollHeight - vp.clientHeight) / 2;
+    }
+
+    /** 말이 움직인 칸이 화면 밖이면 보이게 옮김 (모바일, 방금 직접 보드를 만졌으면 그대로) */
+    _followCell(cell) {
+        const vp = this.viewportEl;
+        if (!vp || !this._mobileMQ.matches) return;
+        if (performance.now() - (this._lastBoardTouch || 0) < 2500) return;
+        const vr = vp.getBoundingClientRect(), cr = cell.getBoundingClientRect();
+        const padX = Math.min(cr.width * 0.5 + 8, vr.width / 4), padY = Math.min(cr.height * 0.5 + 8, vr.height / 4);
+        let dx = 0, dy = 0;
+        if (cr.left < vr.left + padX) dx = cr.left - vr.left - padX;
+        else if (cr.right > vr.right - padX) dx = cr.right - vr.right + padX;
+        if (cr.top < vr.top + padY) dy = cr.top - vr.top - padY;
+        else if (cr.bottom > vr.bottom - padY) dy = cr.bottom - vr.bottom + padY;
+        if (dx || dy) vp.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+    }
+
+    /** 가장 작은 배율: 보드 전체가 화면에 들어가는 크기
+        (배율 1 = 높이에 맞춘 정사각형이라, 세로 화면에서는 폭에 맞추려면 1보다 작아야 함 — style.css #board) */
+    _minZoom() {
+        const vp = this.viewportEl;
+        if (!vp || !vp.clientHeight) return 1;
+        return Math.min(1, (vp.clientWidth - 8) / (vp.clientHeight - 8));
+    }
+
+    /** 확대 배율만 바꿈 (스크롤은 그대로) */
+    _applyZoom(z) {
+        const vp = this.viewportEl;
+        const min = this._minZoom();
+        z = Math.min(KkutuUI.MAX_ZOOM, Math.max(min, z));
+        if (z < min * 1.04) z = min;   // 거의 다 줄였으면 딱 맞게
         this._zoom = z;
         vp.style.setProperty('--zoom', z);
-        vp.classList.toggle('zoomed', z >= 1.7);   // 크게 보면 원래 이름
+        // 칸이 충분히 크면(폭 76px 이상) 원래 이름 — 세로·가로 화면의 기본 칸 크기가 달라서 배율 대신 실제 크기로
+        vp.classList.toggle('zoomed', this.boardEl.offsetWidth / 11 >= 76);
         // 말이 확대를 따라 미끄러지지 않게
         this.tokensContainer.classList.add('no-anim');
         clearTimeout(this._zoomAnimTimer);
         this._zoomAnimTimer = setTimeout(() => this.tokensContainer.classList.remove('no-anim'), 250);
-        vp.scrollLeft = cx * z - ax;
-        vp.scrollTop = cy * z - ay;
         this._hideCellTooltip();
         this._tooltipCellIdx = null;
     }
 
+    /**
+     * 모바일 보드 조작: 한 손가락(또는 마우스)으로 끌기 = 이동(놓으면 조금 더 미끄러짐),
+     * 두 손가락 벌리기·오므리기 = 확대·축소, +/− 버튼, Ctrl+휠(노트북 터치패드 핀치)
+     * 브라우저 기본 스크롤·확대는 끄고(touch-action: none) 직접 처리 — 기기마다 다르게 동작하지 않게.
+     * 짧게 누르기(탭)는 그대로 click이 되어 칸 정보·칸 선택에 쓰임.
+     */
     _bindBoardZoom() {
         const vp = this.viewportEl;
-        if (!vp) return;
+        const wrap = document.getElementById('board-wrap');
+        if (!vp || !wrap) return;
         document.querySelectorAll('#board-zoom button[data-zoom]').forEach(b => {
             b.addEventListener('click', () => this._setZoom(this._zoom * (b.dataset.zoom === 'in' ? 1.4 : 1 / 1.4)));
         });
 
-        // 두 손가락 벌리기·오므리기 (한 손가락은 브라우저 스크롤 = 보드 이동)
-        const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-        let pinch = null, frame = 0;
-        vp.addEventListener('touchstart', (e) => {
-            if (e.touches.length !== 2) return;
-            pinch = { d: dist(e.touches), z: this._zoom };
-        }, { passive: true });
-        vp.addEventListener('touchmove', (e) => {
-            if (!pinch || e.touches.length !== 2) return;
-            e.preventDefault();   // 화면 전체 확대 대신 보드만
-            const t = e.touches, r = vp.getBoundingClientRect();
-            const z = pinch.z * dist(t) / pinch.d;
-            const anchor = { x: (t[0].clientX + t[1].clientX) / 2 - r.left, y: (t[0].clientY + t[1].clientY) / 2 - r.top };
+        const SLOP = 8;                 // 이만큼 움직이면 탭이 아니라 끌기
+        const pts = new Map();          // pointerId → {x, y}
+        let mode = null;                // null(탭일 수도) | 'pan' | 'pinch'
+        let pan = null, pinch = null, frame = 0, glide = 0;
+        let vel = { x: 0, y: 0 }, last = null;
+        let blockClickUntil = 0;
+        const on = () => this._mobileMQ.matches;
+        const rel = (p) => { const r = vp.getBoundingClientRect(); return { x: p.x - r.left, y: p.y - r.top }; };
+        const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }; };
+
+        const startPan = (p, t) => {
+            pan = { x: p.x, y: p.y, sl: vp.scrollLeft, st: vp.scrollTop };
+            last = { x: p.x, y: p.y, t };
+            vel = { x: 0, y: 0 };
+        };
+        const startPinch = () => {
+            const { d, m } = two();
+            const wr = wrap.getBoundingClientRect(), br = this.boardEl.getBoundingClientRect();
+            pinch = {
+                d, m, z: this._zoom, s: 1, cur: m, min: this._minZoom(),
+                // 손가락 가운데가 보드의 어디(비율)인지 → 끝날 때 그 지점을 손가락 아래로
+                fx: (m.x - br.left) / br.width, fy: (m.y - br.top) / br.height
+            };
+            // 움직이는 동안은 transform으로만 키움(빠름), 손을 떼면 실제 크기로 바꿈(글씨가 선명하고 이름도 바뀜)
+            wrap.style.transformOrigin = `${m.x - wr.left}px ${m.y - wr.top}px`;
+            mode = 'pinch';
+            this._hideCellTooltip();
+        };
+        const drawPinch = () => {
+            frame = 0;
+            const { m, s } = pinch;
+            wrap.style.transform = `translate(${m.x - pinch.m.x}px, ${m.y - pinch.m.y}px) scale(${s})`;
+        };
+        const endPinch = () => {
             cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => this._setZoom(z, anchor));
+            frame = 0;
+            wrap.style.transform = '';
+            wrap.style.transformOrigin = '';
+            const vr = vp.getBoundingClientRect();
+            this._applyZoom(pinch.z * pinch.s);
+            const nb = this.boardEl.getBoundingClientRect();
+            vp.scrollLeft += (nb.left + pinch.fx * nb.width) - pinch.cur.x;
+            vp.scrollTop += (nb.top + pinch.fy * nb.height) - pinch.cur.y;
+            pinch = null;
+        };
+        const stopGlide = () => { cancelAnimationFrame(glide); glide = 0; };
+        const startGlide = () => {
+            let v = { x: vel.x, y: vel.y }, prev = performance.now();
+            const step = (now) => {
+                const dt = Math.min(32, now - prev);
+                prev = now;
+                vp.scrollLeft -= v.x * dt;
+                vp.scrollTop -= v.y * dt;
+                const k = Math.pow(0.94, dt / 16);
+                v = { x: v.x * k, y: v.y * k };
+                glide = Math.hypot(v.x, v.y) > 0.02 ? requestAnimationFrame(step) : 0;
+            };
+            if (Math.hypot(v.x, v.y) > 0.1) glide = requestAnimationFrame(step);
+        };
+
+        vp.addEventListener('pointerdown', (e) => {
+            if (!on() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            stopGlide();
+            this._lastBoardTouch = performance.now();
+            pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pts.size === 1) {
+                mode = null;
+                startPan(pts.get(e.pointerId), e.timeStamp);
+            } else if (pts.size === 2) {
+                if (mode !== 'pinch') startPinch();
+                for (const id of pts.keys()) { try { vp.setPointerCapture(id); } catch (err) { } }
+            }
+        });
+
+        vp.addEventListener('pointermove', (e) => {
+            if (!pts.has(e.pointerId)) return;
+            const p = { x: e.clientX, y: e.clientY };
+            pts.set(e.pointerId, p);
+            this._lastBoardTouch = performance.now();
+            if (mode === 'pinch' && pts.size >= 2) {
+                const { d, m } = two();
+                const z = Math.min(KkutuUI.MAX_ZOOM, Math.max(pinch.min, pinch.z * d / pinch.d));
+                pinch.s = z / pinch.z;
+                pinch.cur = m;
+                if (!frame) frame = requestAnimationFrame(drawPinch);
+                return;
+            }
+            if (pts.size !== 1 || !pan) return;
+            const dx = p.x - pan.x, dy = p.y - pan.y;
+            if (mode !== 'pan') {
+                if (Math.hypot(dx, dy) < SLOP) return;   // 아직은 탭
+                mode = 'pan';
+                try { vp.setPointerCapture(e.pointerId); } catch (err) { }
+                this._hideCellTooltip();
+            }
+            vp.scrollLeft = pan.sl - dx;
+            vp.scrollTop = pan.st - dy;
+            const dt = e.timeStamp - last.t;
+            if (dt > 0) vel = { x: (p.x - last.x) / dt, y: (p.y - last.y) / dt };
+            last = { x: p.x, y: p.y, t: e.timeStamp };
+        });
+
+        const up = (e) => {
+            if (!pts.has(e.pointerId)) return;
+            pts.delete(e.pointerId);
+            if (mode === 'pinch') {
+                if (pts.size < 2) {
+                    endPinch();
+                    blockClickUntil = performance.now() + 350;
+                    // 한 손가락이 남아 있으면 이어서 끌기
+                    if (pts.size === 1) { mode = 'pan'; startPan([...pts.values()][0], e.timeStamp); }
+                    else mode = null;
+                }
+                return;
+            }
+            if (pts.size === 0) {
+                if (mode === 'pan') {
+                    blockClickUntil = performance.now() + 350;
+                    // 손을 멈췄다가 떼면 미끄러지지 않게
+                    if (e.timeStamp - last.t < 80) startGlide();
+                }
+                mode = null;
+                pan = null;
+            }
+        };
+        vp.addEventListener('pointerup', up);
+        vp.addEventListener('pointercancel', up);
+
+        // 끌기·확대 직후의 click은 칸 선택·칸 정보로 이어지지 않게
+        vp.addEventListener('click', (e) => {
+            if (performance.now() < blockClickUntil) { e.stopPropagation(); e.preventDefault(); }
+        }, true);
+
+        // iOS 사파리: 화면 전체 확대 막기
+        vp.addEventListener('gesturestart', (e) => e.preventDefault());
+
+        // 휠: 이동, Ctrl+휠(터치패드 핀치): 확대
+        vp.addEventListener('wheel', (e) => {
+            if (!on()) return;
+            e.preventDefault();
+            this._lastBoardTouch = performance.now();
+            if (e.ctrlKey) this._setZoom(this._zoom * Math.exp(-e.deltaY * 0.01), rel({ x: e.clientX, y: e.clientY }));
+            else { vp.scrollLeft += e.deltaX; vp.scrollTop += e.deltaY; }
         }, { passive: false });
-        const end = (e) => { if (e.touches.length < 2) pinch = null; };
-        vp.addEventListener('touchend', end);
-        vp.addEventListener('touchcancel', end);
+
         // 보드를 옮기면 칸 정보 창은 닫기 (화면에 고정된 창이라 칸과 어긋남)
         vp.addEventListener('scroll', () => this._hideCellTooltip(), { passive: true });
     }
@@ -187,7 +368,7 @@ class KkutuUI {
         this.logBox.innerHTML = '';
         this.tokensContainer.innerHTML = '';
         this.buildBoardDOM();
-        this._setZoom(1);
+        this._resetBoardView();
         if (this._ruleDisplayTimer) clearTimeout(this._ruleDisplayTimer);
         this._ruleDisplayTimer = null;
         this._showCurrentRules();
@@ -254,7 +435,7 @@ class KkutuUI {
             const nl1 = cellLineWidth([short.replace(/\|/g, '')]);
             const nlf = cellLineWidth(cell.name.split(/\s+/));
             const shortHtml = short.replace(/ /g, ' <br>').replace(/\|/g, '<br>');
-            let innerHTML = `<div class="cell-name" style="--nl:${nl};--nl1:${nl1};--nlf:${nlf}"><span class="nm-full">${cell.name}</span><span class="nm-short">${shortHtml}</span></div>`;
+            let innerHTML = `<div class="cell-name" style="--nl:${nl};--nl1:${nl1};--nlf:${nlf};--nll:${short.split(/[ |]/).length}"><span class="nm-full">${cell.name}</span><span class="nm-short">${shortHtml}</span></div>`;
             if (cell instanceof PropertyCell) {
                 const { color, glow } = this._getPriceColor(cell.price);
                 innerHTML += `<div class="cell-price" style="color:${color};text-shadow:0 1px 5px ${glow};">${cell.price.toLocaleString()}<span class="price-unit">핑</span></div>`;
@@ -335,6 +516,7 @@ class KkutuUI {
 
     updateTokens() {
         const base = this.tokensContainer.getBoundingClientRect();
+        let movedTo = null;   // 이번에 자리를 옮긴 말의 칸 (모바일에서 화면 밖이면 따라감)
         this.game.players.forEach(p => {
             if (p.isBankrupt) {
                 const existing = document.getElementById(`token-p${p.id}`);
@@ -347,6 +529,7 @@ class KkutuUI {
             
             let token = document.getElementById(`token-p${p.id}`);
             const isNew = !token;
+            if (!isNew && token.dataset.pos !== String(p.position)) movedTo = targetCell;
             if (isNew) {
                 token = document.createElement('div');
                 token.id = `token-p${p.id}`;
@@ -383,11 +566,13 @@ class KkutuUI {
             
             // #tokens-container(보드 옆, absolute) 기준 좌표 — 보드를 확대·이동해도 같이 움직임
             token.style.transform = `translate(${rect.left - base.left + offsetX}px, ${rect.top - base.top + offsetY}px)`;
+            token.dataset.pos = p.position;
             if (isNew) {
                 void token.offsetWidth;          // 위치를 먼저 확정하고
                 token.style.transition = '';     // 그다음부터는 CSS의 이동 애니메이션 사용
             }
         });
+        if (movedTo) this._followCell(movedTo);
     }
 
     playBGM(name) {
@@ -422,8 +607,10 @@ class KkutuUI {
         const turnText = document.getElementById('current-turn-text');
         if (turnText && cp) {
             const mine = typeof window.isMyPlayer === 'function' && window.isMyPlayer(cp);
-            turnText.innerHTML = `${nameWithTag(cp.name)} 턴${mine ? ' (나)' : ''}`;
+            turnText.innerHTML = `<span class="turn-name">${nameWithTag(cp.name)}</span> 턴${mine ? ' (나)' : ''}`;
             turnText.style.color = getPlayerColor(cp);
+            // 차례 카드 바탕도 그 플레이어 색으로 (style.css #turn-box)
+            document.getElementById('turn-box').style.setProperty('--pc', getPlayerColor(cp));
         }
 
         const container = document.getElementById('player-info-container');
@@ -460,20 +647,16 @@ class KkutuUI {
         arrangedPlayers.forEach(p => {
             const el = document.createElement('div');
             const mine = typeof window.isMyPlayer === 'function' && window.isMyPlayer(p);
-            el.className = `player-info ${p === cp ? 'active' : ''} ${p.isBankrupt ? 'bankrupt' : ''} ${mine ? 'me' : ''}`;
+            // 특수 아이템은 카드 테두리로 표시 (골든카드 금색, 무료 이용권 초록, 둘 다면 두 줄 — style.css .item-golden/.item-free)
+            const items = [];
+            if (p.inventory.goldenCard > 0) items.push(['item-golden', '골든카드']);
+            if (p.inventory.freePass > 0) items.push(['item-free', '무료 이용권']);
+            el.className = `player-info ${p === cp ? 'active' : ''} ${p.isBankrupt ? 'bankrupt' : ''} ${mine ? 'me' : ''} ${items.map(i => i[0]).join(' ')}`;
             el.dataset.playerId = p.id;
             el.style.setProperty('--pc', getPlayerColor(p));
-
-            let itemIndicators = '';
-            if (p.inventory.goldenCard > 0) {
-                itemIndicators += `<div class="item-indicator golden-card" title="골든카드"></div>`;
-            }
-            if (p.inventory.freePass > 0) {
-                itemIndicators += `<div class="item-indicator free-pass" title="무료 이용권"></div>`;
-            }
+            if (items.length) el.title = items.map(i => i[1]).join(', ') + ' 보유';
 
             el.innerHTML = `
-                <div class="item-indicators-container">${itemIndicators}</div>
                 <strong>${nameWithTag(p.name)}${mine ? ' <em class="me-tag">나</em>' : ''}</strong><span>${p.money.toLocaleString()} 핑</span>
             `;
             container.appendChild(el);

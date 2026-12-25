@@ -316,6 +316,17 @@ html[data-design="modern"][data-theme="light"] .player-info.active {
 
 html[data-design="modern"][data-theme="light"] .player-info.active span { color: var(--lt-strong); }
 
+/* 플레이어 색 물들임 (style.css와 같은 뜻, 밝은 바탕용) */
+html[data-design="modern"][data-theme="light"] .player-info {
+    background: color-mix(in srgb, var(--pc, #ffffff) 9%, var(--lt-tile));
+    border-color: color-mix(in srgb, var(--pc, #ffffff) 30%, var(--lt-line-soft));
+}
+html[data-design="modern"][data-theme="light"] .player-info.active {
+    background: color-mix(in srgb, var(--pc, #ffffff) 18%, #ffffff);
+    border-color: color-mix(in srgb, var(--pc, #ffffff) 65%, transparent);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--pc, #ffffff) 22%, transparent);
+}
+
 html[data-design="modern"][data-theme="light"] .player-info.bankrupt {
     background: rgba(225, 29, 72, 0.06) !important;
     border-color: rgba(225, 29, 72, 0.3) !important;
@@ -353,8 +364,9 @@ html[data-design="modern"][data-theme="light"] .effect-hot {
     --pulse-color: rgba(249, 115, 22, 0.2);
 }
 
-html[data-design="modern"][data-theme="light"] .item-indicator.golden-card { background-color: #eab308; color: #eab308; }
-html[data-design="modern"][data-theme="light"] .item-indicator.free-pass { background-color: #10b981; color: #10b981; }
+html[data-design="modern"][data-theme="light"] .player-info.item-golden { --item-1: #eab308; }
+html[data-design="modern"][data-theme="light"] .player-info.item-free { --item-1: #10b981; }
+html[data-design="modern"][data-theme="light"] .player-info.item-golden.item-free { --item-1: #eab308; --item-2: #10b981; }
 
 /* ---------- 말·돈·주사위 ---------- */
 html[data-design="modern"][data-theme="light"] .player-token {

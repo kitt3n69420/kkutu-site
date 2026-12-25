@@ -5,6 +5,50 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>끄투 서버 모음 사이트</title>
+
+    <!-- ===== 검색엔진 메타데이터 =====
+         소개 문구를 바꿀 때는 description, og:description, twitter:description 세 곳을 함께 고쳐요 -->
+    <meta name="description" content="끄투(KKuTu) 서버를 한곳에 모은 사이트예요. 끄투 서버 목록, 게임 모드·특수 규칙 백과, 끄투 서버 운영 가이드, 끝말잇기 유틸리티를 볼 수 있어요.">
+    <meta name="keywords" content="끄투, KKuTu, 끄투 서버, 끄투 서버 목록, 끄투 모음, 끝말잇기, 끄투 게임 모드, 끄투 운영, 끄투마블">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://kkutu.site/">
+    <meta name="theme-color" content="#0d0d0f">
+    <!-- 파비콘: 파일을 만들어 두고 주석을 풀어요 (구글 검색 결과에 함께 보여요) -->
+    <!-- <link rel="icon" href="/favicon.png" type="image/png"> -->
+
+    <!-- 사이트 소유 확인: Google Search Console, 네이버 서치어드바이저에서 받은 값을 넣고 주석을 풀어요 -->
+    <!-- <meta name="google-site-verification" content=""> -->
+    <!-- <meta name="naver-site-verification" content=""> -->
+
+    <!-- 링크 미리보기 (카카오톡, 디스코드, 페이스북 등) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="끄투.사이트">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:url" content="https://kkutu.site/">
+    <meta property="og:title" content="끄투 서버 모음 사이트">
+    <meta property="og:description" content="끄투(KKuTu) 서버를 한곳에 모은 사이트예요. 끄투 서버 목록, 게임 모드·특수 규칙 백과, 끄투 서버 운영 가이드, 끝말잇기 유틸리티를 볼 수 있어요.">
+    <!-- 미리보기 이미지: 1200×630 이미지를 만들어 두고 주석을 풀어요. 그때 twitter:card도 summary_large_image로 바꿔요 -->
+    <!-- <meta property="og:image" content="https://kkutu.site/og-image.png"> -->
+    <!-- <meta property="og:image:width" content="1200"> -->
+    <!-- <meta property="og:image:height" content="630"> -->
+    <!-- <meta property="og:image:alt" content="끄투.사이트"> -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="끄투 서버 모음 사이트">
+    <meta name="twitter:description" content="끄투(KKuTu) 서버를 한곳에 모은 사이트예요. 끄투 서버 목록, 게임 모드·특수 규칙 백과, 끄투 서버 운영 가이드, 끝말잇기 유틸리티를 볼 수 있어요.">
+
+    <!-- 구조화 데이터: 구글 검색 결과에 사이트 이름을 보여 줄 때 써요 -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "끄투.사이트",
+        "alternateName": ["끄투 서버 모음 사이트", "kkutu.site"],
+        "url": "https://kkutu.site/",
+        "inLanguage": "ko"
+    }
+    </script>
+    <!-- ===== 검색엔진 메타데이터 끝 ===== -->
+
     <script>
         // 저장된 테마·디자인을 화면이 그려지기 전에 적용해서 깜빡임을 막음
         (function () {
@@ -15,12 +59,12 @@
             } catch (e) { }
         })();
     </script>
-    <link rel="stylesheet" href="style.css?v=20261226a">
+    <link rel="stylesheet" href="style.css?v=20261226b">
     <link rel="stylesheet" href="classic.css?v=20261214b">
     <link rel="stylesheet" href="encyclopedia.css?v=20261214b">
     <link rel="stylesheet" href="operation.css?v=20261214a">
     <link rel="stylesheet" href="feed.css?v=20261221a">
-    <link rel="stylesheet" href="marble.css?v=20261226a">
+    <link rel="stylesheet" href="marble.css?v=20261226c">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
@@ -309,7 +353,7 @@
     <!-- 끄투마블 오버레이 -->
     <div class="marble-overlay" id="marbleOverlay">
         <iframe class="marble-frame" id="marbleFrame" title="끄투마블" src="about:blank" allow="autoplay; fullscreen"></iframe>
-        <button class="marble-exit" id="marbleExit" type="button">목록으로 돌아가기</button>
+        <button class="marble-exit" id="marbleExit" type="button" title="목록으로 돌아가기" aria-label="목록으로 돌아가기"><span class="marble-exit-accent">끄투</span>.사이트</button>
         <div class="marble-loading" id="marbleLoading">
             <div class="marble-loading-title"><span>끄투</span>마블</div>
             <div class="marble-loading-sub">소리와 게임 자료를 불러오는 중이에요</div>

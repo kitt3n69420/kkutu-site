@@ -419,9 +419,22 @@ html[data-design="classic"] .player-info.active {
 }
 
 html[data-design="classic"] .player-info.active span { color: var(--text-color); }
+
+/* 플레이어 색 물들임 (style.css와 같은 뜻) */
+html[data-design="classic"] .player-info {
+    background: color-mix(in srgb, var(--pc, #ffffff) 9%, var(--bg-secondary));
+    border-color: color-mix(in srgb, var(--pc, #ffffff) 30%, var(--border-color));
+}
+html[data-design="classic"] .player-info.active {
+    background: color-mix(in srgb, var(--pc, #ffffff) 20%, var(--bg-secondary));
+    border-color: var(--pc, var(--accent-primary));
+}
 html[data-design="classic"] .player-info.bankrupt { color: var(--sp-red); }
 html[data-design="classic"] .me-tag { color: var(--accent-primary); }
-html[data-design="classic"] .item-indicator { box-shadow: none; }
+html[data-design="classic"] .player-info.item-golden { --item-1: var(--sp-gold); }
+html[data-design="classic"] .player-info.item-free { --item-1: var(--sp-green); }
+html[data-design="classic"] .player-info.item-golden.item-free { --item-1: var(--sp-gold); --item-2: var(--sp-green); }
+html[data-design="classic"] .player-info:is(.item-golden, .item-free)::after { box-shadow: inset 0 0 0 2px var(--item-2, transparent); }
 
 html[data-design="classic"] #system-msg {
     color: var(--sp-red);

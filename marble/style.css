@@ -312,10 +312,13 @@ button:disabled {
 
 .cell-name {
     font-weight: 800;
-    font-size: clamp(8px, 16cqi, 11px);
+    /* 줄은 띄어쓰기에서만 바꿈(단어 중간에서는 안 바꿈) — 대신 가장 긴 단어(--nlf, ui.js)가 칸 폭에 들어가게 글씨를 줄임.
+       칸 종류마다 다른 기본 크기는 --name-size로 */
+    --name-size: clamp(8px, 16cqi, 11px);
+    font-size: min(var(--name-size), calc(94cqi / var(--nlf, 4)));
     line-height: 1.1;
     word-break: keep-all;
-    overflow-wrap: break-word;
+    overflow-wrap: normal;
     margin-bottom: 2px;
     text-shadow: 0 2px 4px rgba(0,0,0,0.5);
     z-index: 1;
@@ -363,15 +366,15 @@ button:disabled {
 .cell-type-WILDCARD .cell-name {
     color: #FFD700;
     text-shadow: 0 0 8px rgba(255, 215, 0, 0.8);
-    font-size: 13px;
+    --name-size: 13px;
 }
 
 /* 코너 셀들 (출발, 무인도 등) */
 .cell-type-START { background: rgba(0, 255, 136, 0.1); border-color: rgba(0, 255, 136, 0.5); }
-.cell-type-START .cell-name { color: #00FF88; font-size: 14px;}
+.cell-type-START .cell-name { color: #00FF88; --name-size: 14px; }
 
 .cell-type-JAIL { background: rgba(255, 42, 85, 0.1); border-color: rgba(255, 42, 85, 0.5); }
-.cell-type-JAIL .cell-name { color: #FF2A55; font-size: 12px;}
+.cell-type-JAIL .cell-name { color: #FF2A55; --name-size: 12px; }
 
 .cell-type-SPACE_TRAVEL { background: rgba(177, 74, 255, 0.1); border-color: rgba(177, 74, 255, 0.5); }
 .cell-type-SPACE_TRAVEL .cell-name { color: #B14AFF; }
@@ -447,9 +450,13 @@ button:disabled {
 
 #current-turn-text {
     margin: 0;
-    font-size: 1.8em;
+    font-size: 1.4em;
+    line-height: 1.25;
     text-shadow: 0 0 10px currentColor;
+    width: min-content;      /* 카드 폭 = 이름 폭, "턴 (나)"는 다음 줄 */
 }
+/* 이름#태그는 붙여 두고, 길면 "턴 (나)" 앞에서만 줄바꿈 — 카드보다 긴 이름은 … */
+.turn-name { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
 #player-info-container {
     display: flex;
@@ -490,6 +497,17 @@ button:disabled {
     font-weight: bold;
 }
 
+/* 플레이어 카드도 그 플레이어 색으로 물들임 (--pc, ui.js updateStatus) — 지금 차례인 카드는 더 진하게 */
+.player-info {
+    background: color-mix(in srgb, var(--pc, #ffffff) 12%, rgba(0, 0, 0, 0.2));
+    border-color: color-mix(in srgb, var(--pc, #ffffff) 28%, transparent);
+}
+.player-info.active {
+    background: color-mix(in srgb, var(--pc, #ffffff) 26%, transparent);
+    border-color: color-mix(in srgb, var(--pc, #ffffff) 70%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--pc, #ffffff) 28%, transparent);
+}
+
 .player-info.bankrupt {
     background: rgba(255, 0, 0, 0.1) !important;
     border-color: rgba(255, 0, 0, 0.3) !important;
@@ -506,6 +524,10 @@ button:disabled {
     gap: 12px;
     margin-bottom: 15px;
 }
+/* 버튼 글자는 줄을 바꾸지 않음 (주사위 굴리기, 채널 건설 …) — 좁으면 옆의 메시지가 줄어듦 */
+button:not(.room-card) { white-space: nowrap; }
+#controls button { flex-shrink: 0; }
+#system-msg { min-width: 0; }
 
 #system-msg {
     margin: 0;
@@ -726,28 +748,22 @@ button:disabled {
     box-shadow: 0 0 20px #00E5FF, inset 0 0 10px rgba(0,0,0,0.1);
 }
 
-/* 아이템 인디케이터 (골든카드, 무료이용권) */
-.item-indicators-container {
-    display: flex;
-    gap: 6px;
-    margin-bottom: 6px;
-    height: 12px;
-    justify-content: center;
+/* 특수 아이템 보유: 플레이어 카드 테두리 (ui.js updateStatus)
+   골든카드 금색, 무료 이용권 초록, 둘 다 있으면 안쪽에 한 줄 더 */
+.player-info { position: relative; }
+.player-info.item-golden { --item-1: #FFD700; }
+.player-info.item-free { --item-1: #00FF88; }
+.player-info.item-golden.item-free { --item-1: #FFD700; --item-2: #00FF88; }
+.player-info:is(.item-golden, .item-free)::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border: 2px solid var(--item-1);
+    border-radius: inherit;
+    box-shadow: 0 0 8px -1px var(--item-1), inset 0 0 0 2px var(--item-2, transparent);
+    pointer-events: none;
 }
-.item-indicator {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    box-shadow: 0 0 5px currentColor;
-}
-.item-indicator.golden-card {
-    background-color: #FFD700;
-    color: #FFD700;
-}
-.item-indicator.free-pass {
-    background-color: #00FF88;
-    color: #00FF88;
-}
+.player-info.bankrupt::after { display: none; }
 
 /* 보드 선택 가이드 */
 #selection-guide {
@@ -962,7 +978,7 @@ html[data-screen="game"] #btn-open-guide {
 }
 
 #btn-open-guide {
-    right: 88px;
+    top: 60px;
 }
 
 /* ---------- 가이드 창 ---------- */
@@ -1480,12 +1496,19 @@ button.room-card:disabled {
 /* ui.js가 화면 좌표로 띄움 */
 .floating-money { position: fixed; }
 
-/* 차례 표시 아래 줄: 기다리는 사람·남은 시간, 나가기 */
+/* 차례 카드: 지금 차례인 플레이어 색으로 물들임 (--pc, ui.js updateStatus) */
 #turn-box {
     display: flex;
     flex-direction: column;
     gap: 6px;
     min-width: 0;
+    flex-shrink: 0;          /* 카드는 이름 폭만큼 줄지 않음, 아주 긴 이름은 … */
+    max-width: 34%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--pc, #ffffff) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--pc, #ffffff) 45%, transparent);
 }
 
 /* 폭은 차례 제목(h2)에 맞춤 — 글이 길어도 오른쪽 플레이어 카드를 밀지 않고 줄바꿈 */
@@ -1578,6 +1601,8 @@ button.room-card:disabled {
         height: 100vh;
         height: 100dvh;
         padding: 0;
+        padding-top: 46px;   /* 위쪽 끄투.사이트 버튼(바깥 페이지) 자리 */
+        box-sizing: border-box;
     }
 
     /* ---------- 위·아래 줄 ---------- */
@@ -1610,9 +1635,13 @@ button.room-card:disabled {
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
         gap: 2px 8px;
+        padding: 4px 4px 4px 10px;
+        border-radius: 10px;
+        max-width: none;
     }
     #turn-sub { display: contents; }
     #current-turn-text {
+        width: auto;
         font-size: 15px;
         white-space: nowrap;
         overflow: hidden;
@@ -1638,23 +1667,24 @@ button.room-card:disabled {
         overflow: hidden;
     }
 
-    /* ---------- 보드: 확대(--zoom, ui.js)·한 손가락으로 이동 ---------- */
+    /* ---------- 보드: 끌어서 이동·두 손가락으로 확대 (ui.js _bindBoardZoom, 배율은 --zoom) ---------- */
     #board-viewport {
         display: flex;
         flex: 1;
         min-height: 0;
-        overflow: auto;
+        overflow: hidden;            /* 이동은 ui.js가 scrollLeft/Top으로 */
         container-type: size;
-        touch-action: pan-x pan-y;   /* 두 손가락 확대는 ui.js가 보드에만 */
+        touch-action: none;          /* 브라우저 기본 스크롤·화면 확대 끄기 */
         overscroll-behavior: contain;
-        scrollbar-width: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
     }
-    #board-viewport::-webkit-scrollbar { display: none; }
     #board-wrap { margin: auto; padding: 4px; flex-shrink: 0; }
     #board {
-        /* 세로 폰: 폭에 맞추고, 높이는 남는 만큼(폭의 1.75배까지) */
-        width: calc((100cqw - 8px) * var(--zoom, 1));
-        height: calc(min(100cqh - 8px, (100cqw - 8px) * 1.75) * var(--zoom, 1));
+        /* 언제나 정사각형, 높이에 맞춤 — 세로 화면에서는 양옆이 잘리고 끌어서 봄 */
+        width: calc((100cqh - 8px) * var(--zoom, 1));
+        height: calc((100cqh - 8px) * var(--zoom, 1));
         grid-template-columns: repeat(11, minmax(0, 1fr));
         grid-template-rows: repeat(11, minmax(0, 1fr));
         gap: 1.5px;
@@ -1662,23 +1692,28 @@ button.room-card:disabled {
     }
 
     /* ---------- 칸 ---------- */
-    /* 칸이 정사각형이 아니므로 옆줄도 돌리지 않고 가로 글씨로 */
+    /* 옆줄도 돌리지 않고 가로 글씨로 (작은 칸에서 읽기 쉽게) */
     #board .cell { transform: none; padding: 2px 0; border-radius: 4px; container-type: size; }
     .cell.left-row, .cell.right-row { flex-direction: column; }
 
     /* 이름: 짧은 이름(ui.js shortCellName), 크게 확대하면 원래 이름.
-       글씨는 가장 긴 줄(--nl 글자)이 칸 폭(cqi)에 들어가고 칸 높이(cqb)를 넘지 않는 크기 */
+       글씨는 가장 긴 줄(--nl)이 칸 폭(cqi)에 들어가고, 줄 수(--nll)만큼 쌓아도 칸 높이(cqb)를 넘지 않는 크기 */
     .nm-full { display: none; }
     .nm-short { display: inline; }
     #board .cell-name {
-        font-size: clamp(8px, min(calc(96cqi / var(--nl, 3)), 24cqb), 12px);
+        font-size: clamp(6.5px, min(calc(96cqi / var(--nl, 3)), calc(44cqb / var(--nll, 2))), 12px);
         line-height: 1.1;
         letter-spacing: -0.03em;
         margin-bottom: 1px;
     }
+    /* 작은 칸(가로 화면, 다 줄였을 때): 짧은 이름을 한 줄로 이어 써서 글씨를 키움 */
+    @container (max-height: 44px) {
+        .nm-short br { display: none; }
+        #board .cell-name { font-size: clamp(6.5px, min(calc(96cqi / var(--nl1, 3)), 40cqb), 12px); }
+    }
     .zoomed .nm-full { display: inline; }
     .zoomed .nm-short { display: none; }
-    .zoomed #board .cell-name { font-size: clamp(8px, min(calc(96cqi / var(--nlf, 5)), 22cqb), 14px); }
+    .zoomed #board .cell-name { font-size: clamp(6.5px, min(calc(96cqi / var(--nlf, 5)), 22cqb), 14px); }
 
     .cell-price { font-size: clamp(7.5px, min(32cqi, 19cqb), 11px); white-space: nowrap; letter-spacing: -0.02em; }
     .price-unit { display: none; }   /* "2,200핑" → "2,200" */
@@ -1687,10 +1722,10 @@ button.room-card:disabled {
     .shape { width: 5px; height: 5px; box-shadow: none; }
     .shape-naengi { border-width: 0 2.5px 5px 2.5px; }
 
-    /* 말: 확대하면 같이 커짐, 이름표 없음 (플레이어 카드의 색 점으로 구분) */
+    /* 말: 확대하면 같이 커짐(다 줄여도 너무 작아지지는 않게), 이름표 없음 (플레이어 카드의 색 점으로 구분) */
     .player-token {
-        width: calc(11px * min(var(--zoom, 1), 1.8));
-        height: calc(11px * min(var(--zoom, 1), 1.8));
+        width: calc(11px * clamp(0.85, var(--zoom, 1), 1.8));
+        height: calc(11px * clamp(0.85, var(--zoom, 1), 1.8));
         border-width: 1.5px;
     }
     .player-token::after { display: none; }
@@ -1706,19 +1741,21 @@ button.room-card:disabled {
         justify-content: center;
     }
     #log-box { display: none; }
-    /* 차례 표시가 위 줄로 빠졌으므로 플레이어 카드가 패널 폭을 다 씀 */
+    /* 차례 표시가 위 줄로 빠졌으므로 플레이어 카드가 패널 폭을 다 씀
+       — 보드가 화면보다 넓을 때는 화면 폭(100cqw = #board-viewport)까지만, 가운데에 */
     #status-bar { flex-direction: column; align-items: stretch; border-bottom: none; padding: 0; margin: 0 0 6px; }
+    #status-bar, #active-effects { width: min(100%, 100cqw - 24px); align-self: center; }
 
     #player-info-container {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 4px;
     }
-    /* 카드 한 장: [색 점] 이름 [아이템]
-                          돈           */
+    /* 카드 한 장: [색 점] 이름
+                          돈     (아이템은 테두리) */
     .player-info {
         display: grid;
-        grid-template-columns: 8px minmax(0, 1fr) auto;
+        grid-template-columns: 8px minmax(0, 1fr);
         align-items: center;
         gap: 1px 5px;
         padding: 4px 7px;
@@ -1749,9 +1786,6 @@ button.room-card:disabled {
     .player-info > span { grid-row: 2; grid-column: 2 / -1; white-space: nowrap; }
     .player-info .nick-tag { font-size: 0.85em; }
     .me-tag { margin-left: 2px; }
-    .item-indicators-container { grid-row: 1; grid-column: 3; height: auto; margin: 0; gap: 3px; }
-    .item-indicators-container:empty { display: none; }
-    .item-indicator { width: 6px; height: 6px; }
 
     #active-effects { padding: 0; gap: 3px; }
     .effect-badge { padding: 3px 8px; font-size: 11px; }
@@ -1786,7 +1820,7 @@ button.room-card:disabled {
     #modal-controls button { margin-left: 0; }
 }
 
-/* 가로 폰: 위·아래 줄을 왼쪽·오른쪽으로, 보드는 높이에 맞추고 옆으로 늘림 */
+/* 가로 폰: 위·아래 줄을 왼쪽·오른쪽으로 (보드는 세로 화면과 같이 높이에 맞춘 정사각형) */
 @media (max-height: 500px) and (orientation: landscape) {
     #game-container { flex-direction: row; }
     #game-top, #game-bottom {
@@ -1807,20 +1841,12 @@ button.room-card:disabled {
         border-left: 1px solid rgba(255, 255, 255, 0.08);
         padding-right: calc(10px + env(safe-area-inset-right));
     }
-    #turn-box { flex: 0 0 auto; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    #turn-box { flex: 0 0 auto; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
     #current-turn-text { white-space: normal; }
     #btn-leave-game { grid-column: 1; grid-row: auto; justify-self: start; }
     #board-zoom { justify-content: center; }
     #controls { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
     #system-msg { flex-basis: auto; -webkit-line-clamp: 4; }
-    /* 칸이 넓고 낮으므로 짧은 이름을 한 줄로 이어 씀 */
-    .nm-short br { display: none; }
-    #board .cell-name { font-size: clamp(7.5px, min(calc(96cqi / var(--nl1, 4)), 28cqb), 12px); }
-    #board {
-        width: calc(min(100cqw - 8px, (100cqh - 8px) * 1.6) * var(--zoom, 1));
-        height: calc((100cqh - 8px) * var(--zoom, 1));
-    }
-    #player-info-container { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* =====================================================================

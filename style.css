@@ -1593,6 +1593,8 @@ body.universe-active .floating-header-controls .settings-btn.time-active {
     font-size: 1.25rem;
     font-weight: 700;
     color: #fff;
+    white-space: nowrap;
+    word-break: keep-all;
     cursor: pointer;
     user-select: none;
     opacity: 1;
