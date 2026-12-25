@@ -75,6 +75,14 @@
                 </div>
             </div>
         </div>
+
+        <!-- 모바일: 화면 아래에 붙는 버튼 줄 (오른쪽 위 가이드·설정 버튼 대신) -->
+        <div class="lobby-dock dock-mobile">
+            <div class="lobby-actions">
+                <button type="button" class="btn-secondary" data-open="btn-open-guide">가이드</button>
+                <button type="button" class="btn-secondary" data-open="btn-open-settings">설정</button>
+            </div>
+        </div>
     </div>
 
     <!-- 방 로비 화면: 싱글플레이어 로비와 같은 배치 (왼쪽: 플레이어·모드·자본 / 오른쪽: 룰 설정 / 아래: 시작) -->
@@ -151,13 +159,18 @@
             </div>
         </div>
 
-        <p id="waiting-msg" class="lobby-wait" style="display: none;">방장이 시작하기를 기다리는 중...</p>
-        <button id="btn-start-game" type="button" style="display: none;">게임 시작</button>
-        <button id="btn-ready" type="button" class="lobby-main-btn" style="display: none;">준비</button>
-        <button id="btn-unready" type="button" class="lobby-main-btn btn-secondary" style="display: none;">준비 취소</button>
-        <div class="lobby-actions">
-            <button id="btn-spectate" type="button" class="btn-secondary">관전하기</button>
-            <button id="btn-leave-room" type="button" class="btn-secondary">방 나가기</button>
+        <!-- 모바일에서는 화면 아래에 붙음 (가이드·설정 버튼도 여기로) -->
+        <div class="lobby-dock">
+            <p id="waiting-msg" class="lobby-wait" style="display: none;">방장이 시작하기를 기다리는 중...</p>
+            <button id="btn-start-game" type="button" style="display: none;">게임 시작</button>
+            <button id="btn-ready" type="button" class="lobby-main-btn" style="display: none;">준비</button>
+            <button id="btn-unready" type="button" class="lobby-main-btn btn-secondary" style="display: none;">준비 취소</button>
+            <div class="lobby-actions">
+                <button id="btn-spectate" type="button" class="btn-secondary">관전하기</button>
+                <button id="btn-leave-room" type="button" class="btn-secondary">방 나가기</button>
+                <button type="button" class="btn-secondary dock-only" data-open="btn-open-guide">가이드</button>
+                <button type="button" class="btn-secondary dock-only" data-open="btn-open-settings">설정</button>
+            </div>
         </div>
     </div>
 
@@ -313,6 +326,17 @@
 
     <!-- 게임 화면 (싱글플레이어와 같음) -->
     <div id="game-container" style="display: none;">
+        <!-- 모바일: 위 줄 — 차례 표시(#turn-box)는 ui.js가 여기로 옮김, 보드 확대·축소 -->
+        <div id="game-top">
+            <div id="board-zoom">
+                <button type="button" class="btn-secondary" data-zoom="out" aria-label="보드 축소">−</button>
+                <button type="button" class="btn-secondary" data-zoom="in" aria-label="보드 확대">+</button>
+            </div>
+        </div>
+
+        <!-- 모바일: 확대한 보드를 이 안에서 끌어서 이동 (PC에서는 상자 없이 그대로) -->
+        <div id="board-viewport">
+        <div id="board-wrap">
         <div id="board">
             <!-- 자바스크립트로 칸이 동적 생성됩니다 -->
 
@@ -342,6 +366,13 @@
                 <div id="log-box"></div>
             </div>
         </div>
+        <!-- 플레이어 말: 보드와 같이 확대·이동되도록 보드 옆에 둠 -->
+        <div id="tokens-container"></div>
+        </div>
+        </div>
+
+        <!-- 모바일: 아래 줄 — 버튼·최근 메시지(#controls)는 ui.js가 여기로 옮김 -->
+        <div id="game-bottom"></div>
     </div>
 
     <!-- 범용 팝업/모달 -->
@@ -369,18 +400,17 @@
         </div>
     </div>
 
-    <!-- 플레이어 말들 (초기엔 숨김) -->
-    <div id="tokens-container"></div>
-
     <!-- 셀 호버 툴팁 -->
     <div id="cell-tooltip"></div>
 
     <!-- 스크립트 로드 (서버 없음: 정적 파일만) -->
     <script src="vendor/trystero-nostr.min.js"></script>
     <script src="audio.js"></script>
-    <script src="servers.js"></script>
+    <!-- 서버 설명·이름: kkutu.site의 서버 파일을 그대로 씀 (사본 없음 — 사이트에서 고치면 바로 반영) -->
+    <script src="../data/servers.js"></script>
+    <script src="../servers-build.js"></script>
     <script src="recommended.js"></script>
-    <script src="unknown.js"></script>
+    <script src="../data/unknown.js"></script>
     <script src="nicknames.js"></script>
     <script src="theme.js"></script>
     <script src="gameLogic.js"></script>

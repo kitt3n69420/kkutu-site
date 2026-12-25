@@ -75,6 +75,10 @@
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && guide && guide.style.display !== 'none') closeGuide(); });
 
         document.getElementById('btn-open-settings')?.addEventListener('click', openSettingsDialog);
+        // 모바일 아래 버튼 줄의 가이드·설정 → 오른쪽 위 버튼과 같은 동작
+        document.querySelectorAll('button[data-open]').forEach(b => {
+            b.addEventListener('click', () => document.getElementById(b.dataset.open)?.click());
+        });
         document.getElementById('settings-close')?.addEventListener('click', window.closeSettingsDialog);
         // 바깥 어두운 부분을 누르면 닫힘
         overlay()?.addEventListener('click', (e) => { if (e.target === overlay()) window.closeSettingsDialog(); });

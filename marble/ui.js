@@ -4,6 +4,38 @@ function nameWithTag(name) {
     return esc.replace(/#(\d{3})/g, '<span class="nick-tag">#$1</span>');
 }
 
+// 모바일 보드용 줄임말 (끄투 커뮤니티 줄여 말하기)
+//  기본: 끄투코리아→끄코, 끄투닷사이트→끄닷, 바로끄투→바끄, 토스 쿵쿵따→토쿵 (단어마다 첫 글자)
+//  3글자 이하는 그대로. 아래는 예외
+const SHORT_CELL_NAMES = {
+    // 끄투만 뺌
+    'BF끄투': 'BF', '개미끄투': '개미', '끄투닷넷': '닷넷', '끄투닷컴': '닷컴', '알파끄투': '알파', '케이니끄투': '케이니',
+    // 온라인만 뺌
+    '멘트온라인': '멘트', '쯔투온라인': '쯔투', '해티온라인': '해티',
+    // 그 밖의 예외
+    '끄투 온라인': '끄3', '끄투온라인': '끄3', '끄투게임': '끄겜', '끄투닷플러스': '닷플', '끄튜브': '끄튭',
+    '티에프끄투': '톞끄', '프로젝트 끄투': '플젝', '프로젝트끄투': '플젝', '말꼬리': '말꼬리', '마이워드': '마이',
+    // 칸 종류 (끄투 이름이 아님)
+    '와일드카드': '와일드', '끄투발전기금 수령': '기금|수령', '끄투 발전 기금 수납처': '기금|수납',
+    '끄투 서버 목록': '서버|목록', 'free.kkutu.kr': '달달소', 'DE LZB 끄투': 'DELZB'
+};
+
+function shortCellName(name) {
+    if (SHORT_CELL_NAMES[name]) return SHORT_CELL_NAMES[name];
+    const compact = name.replace(/\s+/g, '');
+    if (compact.length <= 3) return name;                                                   // 3글자 이하는 예외 목록에 있는 것만 줄임
+    const words = name.trim().split(/\s+/);
+    if (compact.startsWith('끄투')) return '끄' + compact[2];                                   // 끄투코리아 → 끄코
+    if (compact.endsWith('끄투')) return compact[0] + '끄';                                  // 바로끄투 → 바끄
+    if (words.length > 1) return words.map(w => w[0]).join('');                              // 토스 쿵쿵따 → 토쿵
+    return name;
+}
+
+// 한 줄에 들어가는 글자 폭 (한글 1, 영문·숫자·기호 0.6) — 칸 폭에 맞춰 글씨 크기를 정할 때 씀
+function cellLineWidth(lines) {
+    return Math.max(1, ...lines.map(l => [...l].reduce((n, ch) => n + (/[가-힣]/.test(ch) ? 1 : 0.6), 0)));
+}
+
 class KkutuUI {
     constructor() {
         this.game = null;
@@ -15,12 +47,25 @@ class KkutuUI {
         this._tooltipCellIdx = null;
         this._isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
         if (this._isTouchDevice) {
-            // 보드 외부 터치 시 툴팁 닫기
-            document.addEventListener('touchstart', () => {
+            // 칸 정보는 탭(click)으로 — 보드를 끌어서 옮길 때는 뜨지 않음. 칸 밖을 누르면 닫기
+            document.addEventListener('click', (e) => {
+                const c = e.target.closest && e.target.closest('.cell');
+                if (c && c.dataset.prop) return;   // 땅 칸은 칸에서 처리
                 this._hideCellTooltip();
                 this._tooltipCellIdx = null;
-            }, { passive: true });
+            });
         }
+
+        // 모바일: 차례 표시는 위 줄, 버튼·메시지는 아래 줄로 옮기고 보드는 확대·이동 가능
+        // (style.css 모바일 블록과 같은 조건)
+        this.viewportEl = document.getElementById('board-viewport');
+        this._zoom = 1;
+        this._mobileMQ = window.matchMedia('(max-width: 600px), (max-height: 500px)');
+        const onLayout = () => this._applyMobileLayout();
+        if (this._mobileMQ.addEventListener) this._mobileMQ.addEventListener('change', onLayout);
+        else this._mobileMQ.addListener(onLayout);
+        this._applyMobileLayout();
+        this._bindBoardZoom();
         
         // 버튼 → PeerGame이 걸어 둔 onCommand('roll' | 'end' | 'build' | 'skip')
         // (내 차례일 때만 onCommand가 있고, 다른 사람 차례에는 버튼이 숨겨져 있음)
@@ -45,6 +90,80 @@ class KkutuUI {
         window.addEventListener('resize', () => {
             if (this.game && this.game.players.length) this.updateTokens();
         });
+        // 확대·아래 줄 높이 변화 등으로 보드 크기만 바뀔 때도
+        if (window.ResizeObserver) {
+            new ResizeObserver(() => {
+                if (this.game && this.game.players.length) this.updateTokens();
+            }).observe(this.boardEl);
+        }
+    }
+
+    _applyMobileLayout() {
+        const mobile = this._mobileMQ.matches;
+        const turnBox = document.getElementById('turn-box');
+        const controls = document.getElementById('controls');
+        if (mobile) {
+            const top = document.getElementById('game-top');
+            top.insertBefore(turnBox, top.firstChild);
+            document.getElementById('game-bottom').appendChild(controls);
+        } else {
+            document.getElementById('status-bar').insertBefore(turnBox, document.getElementById('player-info-container'));
+            document.getElementById('center-panel').insertBefore(controls, this.logBox);
+        }
+        this._setZoom(1);
+    }
+
+    /** 보드 확대 (모바일). anchor: 확대 중심 {x, y}(보드 상자 기준 화면 좌표) — 없으면 가운데 */
+    _setZoom(z, anchor) {
+        const vp = this.viewportEl;
+        if (!vp) return;
+        z = Math.min(2.5, Math.max(1, z));
+        const old = this._zoom;
+        const ax = anchor ? anchor.x : vp.clientWidth / 2;
+        const ay = anchor ? anchor.y : vp.clientHeight / 2;
+        const cx = (vp.scrollLeft + ax) / old;   // 확대 중심이 가리키는 보드 위 지점
+        const cy = (vp.scrollTop + ay) / old;
+        this._zoom = z;
+        vp.style.setProperty('--zoom', z);
+        vp.classList.toggle('zoomed', z >= 1.7);   // 크게 보면 원래 이름
+        // 말이 확대를 따라 미끄러지지 않게
+        this.tokensContainer.classList.add('no-anim');
+        clearTimeout(this._zoomAnimTimer);
+        this._zoomAnimTimer = setTimeout(() => this.tokensContainer.classList.remove('no-anim'), 250);
+        vp.scrollLeft = cx * z - ax;
+        vp.scrollTop = cy * z - ay;
+        this._hideCellTooltip();
+        this._tooltipCellIdx = null;
+    }
+
+    _bindBoardZoom() {
+        const vp = this.viewportEl;
+        if (!vp) return;
+        document.querySelectorAll('#board-zoom button[data-zoom]').forEach(b => {
+            b.addEventListener('click', () => this._setZoom(this._zoom * (b.dataset.zoom === 'in' ? 1.4 : 1 / 1.4)));
+        });
+
+        // 두 손가락 벌리기·오므리기 (한 손가락은 브라우저 스크롤 = 보드 이동)
+        const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+        let pinch = null, frame = 0;
+        vp.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 2) return;
+            pinch = { d: dist(e.touches), z: this._zoom };
+        }, { passive: true });
+        vp.addEventListener('touchmove', (e) => {
+            if (!pinch || e.touches.length !== 2) return;
+            e.preventDefault();   // 화면 전체 확대 대신 보드만
+            const t = e.touches, r = vp.getBoundingClientRect();
+            const z = pinch.z * dist(t) / pinch.d;
+            const anchor = { x: (t[0].clientX + t[1].clientX) / 2 - r.left, y: (t[0].clientY + t[1].clientY) / 2 - r.top };
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => this._setZoom(z, anchor));
+        }, { passive: false });
+        const end = (e) => { if (e.touches.length < 2) pinch = null; };
+        vp.addEventListener('touchend', end);
+        vp.addEventListener('touchcancel', end);
+        // 보드를 옮기면 칸 정보 창은 닫기 (화면에 고정된 창이라 칸과 어긋남)
+        vp.addEventListener('scroll', () => this._hideCellTooltip(), { passive: true });
     }
 
     _setBoardClickHandler(handler) {
@@ -68,6 +187,7 @@ class KkutuUI {
         this.logBox.innerHTML = '';
         this.tokensContainer.innerHTML = '';
         this.buildBoardDOM();
+        this._setZoom(1);
         if (this._ruleDisplayTimer) clearTimeout(this._ruleDisplayTimer);
         this._ruleDisplayTimer = null;
         this._showCurrentRules();
@@ -126,10 +246,18 @@ class KkutuUI {
             if(cell.group) cellEl.classList.add(`group-${cell.group}`);
 
             // Content
-            let innerHTML = `<div class="cell-name">${cell.name}</div>`;
+            // 이름: PC는 원래 이름, 모바일은 짧은 이름(크게 확대하면 원래 이름) — style.css가 골라 보여 줌
+            // --nl/--nlf: 가장 긴 줄의 글자 폭, --nl1: 짧은 이름을 한 줄로 이었을 때(가로 폰) → 칸 폭에 맞는 글씨 크기
+            // 줄바꿈: 띄어쓰기 → " <br>"(가로 폰에서 <br>을 숨기면 띄어쓰기만 남음), '|' → "<br>"(숨기면 붙음)
+            const short = shortCellName(cell.name);
+            const nl = cellLineWidth(short.split(/[ |]/));
+            const nl1 = cellLineWidth([short.replace(/\|/g, '')]);
+            const nlf = cellLineWidth(cell.name.split(/\s+/));
+            const shortHtml = short.replace(/ /g, ' <br>').replace(/\|/g, '<br>');
+            let innerHTML = `<div class="cell-name" style="--nl:${nl};--nl1:${nl1};--nlf:${nlf}"><span class="nm-full">${cell.name}</span><span class="nm-short">${shortHtml}</span></div>`;
             if (cell instanceof PropertyCell) {
                 const { color, glow } = this._getPriceColor(cell.price);
-                innerHTML += `<div class="cell-price" style="color:${color};text-shadow:0 1px 5px ${glow};">${cell.price.toLocaleString()}핑</div>`;
+                innerHTML += `<div class="cell-price" style="color:${color};text-shadow:0 1px 5px ${glow};">${cell.price.toLocaleString()}<span class="price-unit">핑</span></div>`;
             }
             if (cell.type === 'FUND_RECV' || cell.type === 'FUND_PAY') {
                 innerHTML += `<div class="cell-fund" id="fund-amount-${idx}">0 핑</div>`;
@@ -139,8 +267,9 @@ class KkutuUI {
 
             if (cell instanceof PropertyCell) {
                 if (this._isTouchDevice) {
-                    // 모바일: 탭으로 토글
-                    cellEl.addEventListener('touchstart', (e) => {
+                    // 모바일: 탭으로 토글 (click이라 보드를 끌어서 옮길 때는 안 뜸)
+                    cellEl.dataset.prop = '1';
+                    cellEl.addEventListener('click', () => {
                         // 칸 선택 중(이동·분배 등)에는 탭 = 선택이므로 정보창을 띄우지 않음
                         if (cellEl.classList.contains('clickable')) return;
                         if (this._tooltipCellIdx === idx) {
@@ -148,12 +277,10 @@ class KkutuUI {
                             this._hideCellTooltip();
                             this._tooltipCellIdx = null;
                         } else {
-                            // 다른 칸 탭 → 열기 (document 핸들러가 닫지 못하도록 전파 차단)
                             this._showCellTooltip(this.game.board[idx], cellEl);
                             this._tooltipCellIdx = idx;
-                            e.stopPropagation();
                         }
-                    }, { passive: true });
+                    });
                 } else {
                     // 데스크톱: 호버
                     cellEl.addEventListener('mouseenter', () => this._showCellTooltip(this.game.board[idx], cellEl));
@@ -207,6 +334,7 @@ class KkutuUI {
     }
 
     updateTokens() {
+        const base = this.tokensContainer.getBoundingClientRect();
         this.game.players.forEach(p => {
             if (p.isBankrupt) {
                 const existing = document.getElementById(`token-p${p.id}`);
@@ -253,8 +381,8 @@ class KkutuUI {
             ];
             const { x: offsetX, y: offsetY } = offsets[p.id % 8];
             
-            // 페이지가 스크롤될 수 있으므로 문서 기준 좌표로 배치 (#tokens-container는 absolute)
-            token.style.transform = `translate(${rect.left + window.scrollX + offsetX}px, ${rect.top + window.scrollY + offsetY}px)`;
+            // #tokens-container(보드 옆, absolute) 기준 좌표 — 보드를 확대·이동해도 같이 움직임
+            token.style.transform = `translate(${rect.left - base.left + offsetX}px, ${rect.top - base.top + offsetY}px)`;
             if (isNew) {
                 void token.offsetWidth;          // 위치를 먼저 확정하고
                 token.style.transition = '';     // 그다음부터는 CSS의 이동 애니메이션 사용
@@ -729,29 +857,32 @@ class KkutuUI {
         return await this.showModal("방어 아이템 사용", `${amount}핑을 지불해야 합니다. 아이템을 사용하시겠습니까?`, options);
     }
 
+    // 설명은 kkutu.site 서버 파일에서: ../data/servers.js(serversData) → ../data/unknown.js(unknownKkutus)
     getServerDescription(serverName) {
-        if (typeof serversData !== 'undefined') {
-            const normalize = s => s.replace(/\s+/g, '').toLowerCase();
-            const target = normalize(serverName);
+        const normalize = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+        const target = normalize(serverName);
+        // 9999년(준비 중) 제외하고 가장 최신
+        const latest = list => list
+            .filter(inst => inst.startYear !== 9999 && inst.description)
+            .reduce((prev, curr) => (!prev || curr.startYear > prev.startYear) ? curr : prev, null);
 
-            // 이름이 포함되거나 포함하는 그룹 찾기 (예: "바로끄투" <-> "바로끄투 (구. 랜덤스튜디오)")
+        if (typeof serversData !== 'undefined') {
+            // 1) 그룹 안 서버 이름과 같은 것 (예: 끄투클럽 그룹의 "스카이끄투")
+            const byInstance = latest(serversData.flatMap(g => (g.instances || []).filter(inst => normalize(inst.name) === target)));
+            if (byInstance) return byInstance.description;
+
+            // 2) 이름이 포함되거나 포함하는 그룹 (예: "바로끄투" <-> "바로끄투 (구. 랜덤스튜디오)")
             const group = serversData.find(g => {
                 const gName = normalize(g.name);
                 return gName.includes(target) || target.includes(gName);
             });
-
-            if (group && group.instances && group.instances.length > 0) {
-                // 9999년(준비 중) 제외하고 가장 최신 연도 찾기
-                const validInstances = group.instances.filter(inst => inst.startYear !== 9999);
-                if (validInstances.length > 0) {
-                    const latestInstance = validInstances.reduce((prev, curr) => 
-                        (prev.startYear > curr.startYear) ? prev : curr
-                    );
-                    return latestInstance.description || '';
-                }
-            }
+            const byGroup = group && latest(group.instances || []);
+            if (byGroup) return byGroup.description;
         }
-        return '';
+
+        // 3) 알려지지 않은 서버 목록 (예: 휴산끄투)
+        const unknown = (window.unknownKkutus || []).find(s => normalize(s.name) === target);
+        return (unknown && unknown.description) || '';
     }
 
     async promptPurchase(player, cell, isOwned) {

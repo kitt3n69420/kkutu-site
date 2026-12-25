@@ -51,7 +51,7 @@ const NICKNAME_PRESETS = [
 ];
 
 
-// 끄투 서버(servers.js)·끄투 추천 게임(recommended.js)·알려지지 않은 서버(unknown.js)의 이름을
+// 끄투 서버(../data/servers.js)·끄투 추천 게임(recommended.js)·알려지지 않은 서버(../data/unknown.js)의 이름을
 // 공백을 뺀 채로 동적으로 프리셋에 추가한다. (해당 스크립트를 먼저 불러와야 함)
 (function addDynamicNicknames() {
     if (typeof window === 'undefined') return;

@@ -540,3 +540,16 @@ html[data-design="classic"][data-theme="light"] #modal :is([style*="background:r
     background: var(--bg-secondary) !important;
     color: var(--text-color) !important;
 }
+
+/* 모바일 로비 아래 버튼 줄 */
+html[data-design="classic"] .lobby-dock {
+    background: var(--bg-card);
+    border-top-color: var(--border-color);
+    border-radius: 0 0 var(--radius) var(--radius);
+}
+
+/* 모바일 게임 화면 위·아래 줄 */
+html[data-design="classic"] :is(#game-top, #game-bottom) {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+}

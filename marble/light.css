@@ -383,7 +383,7 @@ html[data-design="modern"][data-theme="light"] .dice.stop {
 
 /* ---------- 칸 툴팁 ---------- */
 html[data-design="modern"][data-theme="light"] #cell-tooltip {
-    background: rgba(255, 255, 255, 0.97);
+    background: #ffffff;
     border-color: var(--lt-line);
     color: var(--lt-text);
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15), 0 0 0 1px rgba(15, 23, 42, 0.04);
@@ -454,4 +454,16 @@ html[data-design="modern"][data-theme="light"] #modal :is([style*="border:1px so
 /* 채널 구매 총 비용 (ui.js가 #00E5FF / #ef4444로 바꿔 가며 칠함 — 바뀐 뒤엔 rgb(...)로 적힘) */
 html[data-design="modern"][data-theme="light"] #total-purchase-cost:is([style*="#00E5FF"], [style*="0, 229, 255"]) {
     color: var(--lt-cyan-ink) !important;
+}
+
+/* 모바일 로비 아래 버튼 줄 */
+html[data-design="modern"][data-theme="light"] .lobby-dock {
+    background: #ffffff;
+    border-top-color: var(--lt-line-soft);
+}
+
+/* 모바일 게임 화면 위·아래 줄 */
+html[data-design="modern"][data-theme="light"] :is(#game-top, #game-bottom) {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: var(--lt-line-soft);
 }
