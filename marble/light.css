@@ -111,13 +111,15 @@ html[data-design="modern"][data-theme="light"] :is(button.btn-secondary, #modal-
     box-shadow: none;
 }
 
-html[data-design="modern"][data-theme="light"] #btn-open-settings {
+html[data-design="modern"][data-theme="light"] #btn-open-settings,
+html[data-design="modern"][data-theme="light"] #btn-open-guide {
     background: rgba(255, 255, 255, 0.8);
     border-color: var(--lt-line);
     color: var(--lt-text);
 }
 
-html[data-design="modern"][data-theme="light"] #btn-open-settings:hover {
+html[data-design="modern"][data-theme="light"] #btn-open-settings:hover,
+html[data-design="modern"][data-theme="light"] #btn-open-guide:hover {
     background: #ffffff;
 }
 

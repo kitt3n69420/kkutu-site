@@ -169,7 +169,8 @@ html[data-design="classic"] :is(button.btn-secondary, #modal-controls button.btn
     box-shadow: none;
 }
 
-html[data-design="classic"] #btn-open-settings {
+html[data-design="classic"] #btn-open-settings,
+html[data-design="classic"] #btn-open-guide {
     height: 36px;
     padding: 0 14px;
     background: var(--bg-card);
@@ -180,7 +181,8 @@ html[data-design="classic"] #btn-open-settings {
     box-shadow: var(--shadow-1);
 }
 
-html[data-design="classic"] #btn-open-settings:hover {
+html[data-design="classic"] #btn-open-settings:hover,
+html[data-design="classic"] #btn-open-guide:hover {
     background: var(--bg-card-hover);
     box-shadow: var(--shadow-2);
 }

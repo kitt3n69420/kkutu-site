@@ -173,6 +173,7 @@ function setScreen(name) {
     currentScreen = name;
     document.documentElement.setAttribute('data-screen', name);
     if (name === 'game' && typeof window.closeSettingsDialog === 'function') window.closeSettingsDialog();
+    if (name === 'game') { const g = document.getElementById('guide-overlay'); if (g) g.style.display = 'none'; }
     $('main-lobby').style.display = name === 'main_lobby' ? 'block' : 'none';
     $('lobby').style.display = name === 'room_lobby' ? 'block' : 'none';
     $('game-container').style.display = name === 'game' ? 'flex' : 'none';

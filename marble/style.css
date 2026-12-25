@@ -934,7 +934,8 @@ button.btn-secondary:disabled {
 }
 
 /* 설정 버튼 (로비에서만, 오른쪽 위) */
-#btn-open-settings {
+#btn-open-settings,
+#btn-open-guide {
     position: fixed;
     top: 16px;
     right: 16px;
@@ -949,13 +950,71 @@ button.btn-secondary:disabled {
     box-shadow: none;
 }
 
-#btn-open-settings:hover {
+#btn-open-settings:hover,
+#btn-open-guide:hover {
     background: rgba(255, 255, 255, 0.12);
     box-shadow: none;
 }
 
-html[data-screen="game"] #btn-open-settings {
+html[data-screen="game"] #btn-open-settings,
+html[data-screen="game"] #btn-open-guide {
     display: none;
+}
+
+#btn-open-guide {
+    right: 88px;
+}
+
+/* ---------- 가이드 창 ---------- */
+.dialog.guide-dialog {
+    width: 640px;
+    max-height: calc(100vh - 48px);
+    display: flex;
+    flex-direction: column;
+}
+
+.guide-dialog .dialog-body {
+    overflow-y: auto;
+    margin-bottom: 16px;
+    padding-right: 6px;
+}
+
+.guide-dialog h4 {
+    margin: 18px 0 6px;
+    font-size: 1.05em;
+}
+
+.guide-dialog h4:first-child {
+    margin-top: 0;
+}
+
+.guide-dialog p,
+.guide-dialog ul {
+    margin: 4px 0 8px;
+}
+
+.guide-dialog ul {
+    padding-left: 20px;
+}
+
+.guide-dialog table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 10px;
+    font-size: 13px;
+}
+
+.guide-dialog th,
+.guide-dialog td {
+    padding: 5px 8px;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    text-align: left;
+    vertical-align: top;
+}
+
+.guide-dialog th {
+    background: rgba(128, 128, 128, 0.15);
+    white-space: nowrap;
 }
 
 /* ---------- 로비 공통 ---------- */

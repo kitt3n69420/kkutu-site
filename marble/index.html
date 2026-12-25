@@ -36,6 +36,7 @@
 
     <!-- 설정 (로비에서만 보임) -->
     <button id="btn-open-settings" type="button" title="설정" aria-haspopup="dialog" aria-controls="settings-overlay">설정</button>
+    <button id="btn-open-guide" type="button" title="게임 방법" aria-haspopup="dialog" aria-controls="guide-overlay">가이드</button>
 
     <!-- 메인 로비 화면: 싱글플레이어 로비와 같은 배치 (왼쪽: 내 정보·접속자 / 오른쪽: 방 목록) -->
     <div id="main-lobby" class="lobby-panel">
@@ -203,6 +204,92 @@
             </div>
             <div class="dialog-controls">
                 <button type="button" id="settings-close">닫기</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- 가이드 (theme.js가 열고 닫음). 와일드카드·서버별 정보는 스포일러라 일부러 뺌 -->
+    <div id="guide-overlay" class="dialog-overlay" style="display: none;">
+        <div class="dialog guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+            <h3 class="dialog-title" id="guide-title">끄투마블 가이드</h3>
+            <div class="dialog-body">
+                <h4>한눈에 보기</h4>
+                <ul>
+                    <li>돈은 <b>핑</b>을 써요. 시작 자본은 방에서 고를 수 있어요.</li>
+                    <li>도시는 <b>서버(도메인)</b>, 건물은 <b>채널</b>, 통행료는 <b>도메인료</b>예요.</li>
+                    <li>기본 승리 조건은 <b>마지막까지 파산하지 않고 살아남기</b>예요. 룰을 켜면 승리 조건이 더 생겨요.</li>
+                    <li>2~8명이 플레이하고, 방장이 룰을 정해 시작해요.</li>
+                </ul>
+
+                <h4>게임 모드</h4>
+                <table>
+                    <tr><th>솔로</th><td>각자 한 명씩 개인전</td></tr>
+                    <tr><th>더블</th><td>한 자리를 두 명이 나눠 쓰고, 차례마다 번갈아 플레이해요</td></tr>
+                    <tr><th>팀전</th><td>팀원 땅에서는 통행료가 없고, 돈이 모자라면 팀원에게 도움을 요청할 수 있어요. 한 팀만 남으면 승리</td></tr>
+                </table>
+
+                <h4>내 차례</h4>
+                <ul>
+                    <li><b>주사위 굴리기</b>: 주사위 2개의 합만큼 이동해요.</li>
+                    <li><b>더블</b>(두 눈이 같음)이 나오면 한 번 더 굴려요.</li>
+                    <li>도착한 칸의 효과를 처리하고 <b>턴 넘기기</b>를 눌러 끝내요.</li>
+                    <li>출발 칸을 지나가면 <b>출석 보상 5,000핑</b>을 받아요. 이때 내 관광지·이동수단의 통행료가 +10%씩 올라가요.</li>
+                </ul>
+
+                <h4>칸 종류 (40칸)</h4>
+                <table>
+                    <tr><th>서버</th><td>빈 땅이면 도메인을 살 수 있어요. 내 땅이면 채널을 지을 수 있고, 남의 땅이면 통행료를 내요</td></tr>
+                    <tr><th>관광지</th><td>서버처럼 사고팔지만 채널은 없어요</td></tr>
+                    <tr><th>이동수단</th><td>주인이 자기 칸에 도착하면 다음 턴에 주사위 합 또는 차만큼 앞이나 뒤로 이동할 수 있어요</td></tr>
+                    <tr><th>와일드카드</th><td>카드를 한 장 뽑아요</td></tr>
+                    <tr><th>컴퓨터 금지</th><td>갇혀요. 내 차례에 더블이 나오면 바로 탈출하고, 3번 실패하면 다음 턴부터 정상적으로 움직여요</td></tr>
+                    <tr><th>끄투 서버 목록</th><td>다음 턴에 원하는 칸으로 이동해요. 이동수단(32번 칸) 주인에게 2,000핑을 내요</td></tr>
+                    <tr><th>발전기금 수납처</th><td>기금을 내요. 낼 때마다 금액이 2,000핑씩 올라요 (처음 2,000핑)</td></tr>
+                    <tr><th>발전기금 수령</th><td>쌓인 기금을 전부 받아요</td></tr>
+                </table>
+
+                <h4>채널</h4>
+                <table>
+                    <tr><th>감자 채널</th><td>가장 저렴. 한 서버에 최대 2개</td></tr>
+                    <tr><th>냉이 채널</th><td>중간. 한 서버에 최대 3개</td></tr>
+                    <tr><th>다래 채널</th><td>가장 비싸지만 통행료도 가장 커요. 한 서버에 최대 3개</td></tr>
+                </table>
+                <ul>
+                    <li>한 서버에 채널은 합쳐서 <b>8개까지</b> 지을 수 있어요.</li>
+                    <li>내 서버에 도착했을 때, 또는 내 차례에 <b>채널 건설</b> 버튼으로 내 서버 어디든 지을 수 있어요.</li>
+                    <li>통행료 = 기본 도메인료 + 채널별 통행료의 합이에요.</li>
+                </ul>
+
+                <h4>돈이 모자랄 때</h4>
+                <ul>
+                    <li><b>채널 매각</b>: 지은 값 그대로 돌려받아요.</li>
+                    <li><b>도메인 매각</b>: 도메인과 채널 값을 합쳐 은행이 사 줘요.</li>
+                    <li><b>도메인 양도</b>: 통행료를 받을 사람에게 땅을 넘기고, 가치만큼 통행료에서 빼요. 남으면 잔돈을 돌려받아요.</li>
+                    <li><b>서렌</b>: 가진 땅을 전부 은행에 넘기고 포기해요.</li>
+                    <li>모두 팔아도 모자라면 <b>파산</b>이에요. 파산하면 땅이 모두 빈 땅이 돼요.</li>
+                </ul>
+
+                <h4>룰 설정 (방장이 선택)</h4>
+                <table>
+                    <tr><th>도메인 분배</th><td>시작할 때 서버 땅을 한 칸씩 번갈아 무료로 골라요. 패스도 한 번으로 세요. 라인 독점과는 같이 쓸 수 없어요</td></tr>
+                    <tr><th>땅 인수</th><td>남의 땅에 도착했을 때 통행료 대신 돈을 내고 그 땅을 빼앗을 수 있어요</td></tr>
+                    <tr><th>라인/스페셜 독점</th><td>한 변(1~9, 11~19, 21~29, 31~39번 칸)의 땅을 전부 모으거나, 관광지와 이동수단을 모두 가지면 즉시 승리해요</td></tr>
+                    <tr><th>공공재</th><td>와일드카드로 내는 돈이 끄투 발전 기금에 쌓여요</td></tr>
+                    <tr><th>거지왕 룰</th><td>파산하는 사람이 승리해요</td></tr>
+                    <tr><th>서버 섞기</th><td>같은 종류의 칸끼리 위치가 뒤바뀌어요</td></tr>
+                    <tr><th>약간 랜덤</th><td>보드 배치가 조금씩 달라져요</td></tr>
+                </table>
+
+                <h4>팁</h4>
+                <ul>
+                    <li>주사위 합은 <b>7</b>이 가장 잘 나와요(6/36). 2와 12는 1/36뿐이에요.</li>
+                    <li>관광지와 이동수단은 출발을 지날수록 통행료가 불어나요.</li>
+                    <li>독점 룰이 켜져 있으면 한 변을 통째로 모으는 사람을 서로 견제하게 돼요.</li>
+                </ul>
+            </div>
+            <div class="dialog-controls">
+                <button type="button" id="guide-close">닫기</button>
             </div>
         </div>
     </div>

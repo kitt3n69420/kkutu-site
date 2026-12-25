@@ -62,6 +62,18 @@
             });
         });
 
+        // 가이드 창
+        const guide = document.getElementById('guide-overlay');
+        const closeGuide = () => { if (guide) guide.style.display = 'none'; };
+        document.getElementById('btn-open-guide')?.addEventListener('click', () => {
+            if (!guide) return;
+            guide.style.display = 'flex';
+            guide.querySelector('.dialog-body')?.scrollTo(0, 0);
+        });
+        document.getElementById('guide-close')?.addEventListener('click', closeGuide);
+        guide?.addEventListener('click', (e) => { if (e.target === guide) closeGuide(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && guide && guide.style.display !== 'none') closeGuide(); });
+
         document.getElementById('btn-open-settings')?.addEventListener('click', openSettingsDialog);
         document.getElementById('settings-close')?.addEventListener('click', window.closeSettingsDialog);
         // 바깥 어두운 부분을 누르면 닫힘
