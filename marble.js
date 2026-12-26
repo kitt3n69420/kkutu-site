@@ -114,6 +114,7 @@
         if (open) return;
         open = true;
         overlay.classList.add('active');
+        document.body.classList.add('marble-active');   // 사이트의 떠 있는 버튼을 숨김 (marble.css)
         document.body.style.overflow = 'hidden';
         if (loaded) { show(++session); } else { start(); }
     }
@@ -123,6 +124,7 @@
         open = false;
         session++;                           // 진행 중인 로딩 중단
         overlay.classList.remove('active', 'ready');
+        document.body.classList.remove('marble-active');
         document.body.style.overflow = '';
         frame.onload = null;
         frame.src = 'about:blank';           // 접속(P2P)과 BGM을 끊음
@@ -140,6 +142,15 @@
     document.addEventListener('keydown', (e) => {
         // 게임 안에서 누른 키는 여기까지 오지 않음. 로딩 중에만 ESC로 나감
         if (e.key === 'Escape' && open && !overlay.classList.contains('ready')) closeMarble();
+    });
+
+    // 게임 안 설정에서 테마·디자인을 바꾸면(같은 저장 키) 사이트도 따라 바꿈
+    // → 위에 떠 있는 로고 색이 게임 배경과 맞고, 닫은 뒤 사이트도 같은 모양
+    window.addEventListener('storage', (e) => {
+        if (e.storageArea !== localStorage || (e.key !== 'theme' && e.key !== 'design')) return;
+        const seg = document.getElementById(e.key === 'theme' ? 'themeSegment' : 'designSegment');
+        const btn = seg && seg.querySelector(`button[data-value="${e.newValue === 'light' || e.newValue === 'classic' ? e.newValue : (e.key === 'theme' ? 'dark' : 'modern')}"]`);
+        if (btn) btn.click();   // 사이트 설정 창의 버튼과 같은 처리 (저장 값은 이미 같아서 다시 알리지 않음)
     });
 
     window.MarbleView = { open: openMarble, close: closeMarble, isOpen: () => open };

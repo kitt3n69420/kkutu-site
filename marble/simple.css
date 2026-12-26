@@ -566,3 +566,53 @@ html[data-design="classic"] :is(#game-top, #game-bottom) {
     background: var(--bg-card);
     border-color: var(--border-color);
 }
+
+/* 채팅 (chat.js) */
+html[data-design="classic"] #chat-menu {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+html[data-design="classic"] #chat-menu .chat-item {
+    font-weight: 500;
+    color: var(--text-color);
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+}
+
+html[data-design="classic"] #chat-menu .chat-item:is(:hover, :focus-visible) {
+    color: var(--accent-primary);
+    background: var(--hover-tint-accent);
+    border-color: var(--accent-primary);
+}
+
+html[data-design="classic"] :is(button.chat-open, #modal-controls button.chat-open)[aria-expanded="true"] {
+    color: var(--accent-primary);
+    background: var(--hover-tint-accent);
+    border-color: var(--accent-primary);
+}
+
+html[data-design="classic"] .chat-bubble {
+    --bubble-bg: var(--bg-card);
+    --bubble-line: var(--bc, var(--accent-primary));
+    color: var(--text-color);
+    border-radius: 4px;
+    box-shadow: var(--shadow-2);
+}
+
+html[data-design="classic"] .chat-who {
+    color: var(--text-muted);
+}
+
+/* 모바일 로비: 사이트 로고 줄 (style.css body::before) */
+@media (max-width: 600px), (max-height: 500px) {
+    html[data-design="classic"][data-embedded]:not([data-screen="game"]) body::before {
+        background: var(--bg-card);
+        border-bottom-color: var(--border-color);
+    }
+}

@@ -170,6 +170,7 @@ window.isMyPlayer = (p) => !!(pg && p && pg.isMyPlayer(p.id));
 
 // 화면 전환: <html data-screen>에도 표시 (게임 화면에서는 설정 버튼을 숨김)
 function setScreen(name) {
+    if (currentScreen !== name && window.KkutuChat) KkutuChat.clear();
     currentScreen = name;
     document.documentElement.setAttribute('data-screen', name);
     if (name === 'game' && typeof window.closeSettingsDialog === 'function') window.closeSettingsDialog();
@@ -312,14 +313,15 @@ function renderMainLobby() {
 function renderUserList() {
     const list = $('user-list');
     const all = [];
-    if (selfId) all.push({ self: true, ...me });
-    for (const p of peers.values()) all.push({ self: false, ...p });
+    if (selfId) all.push({ peer: selfId, self: true, ...me });
+    for (const [peer, p] of peers) all.push({ peer, self: false, ...p });
     all.sort((a, b) => ((a.room || 99) - (b.room || 99)) || fullName(a).localeCompare(fullName(b)));
     $('user-list-count').textContent = all.length;
     list.innerHTML = '';
     all.forEach(u => {
         const item = document.createElement('div');
         item.className = 'users-item' + (u.self ? ' users-me' : '');
+        item.dataset.peer = u.peer;   // 채팅 말풍선 자리
         item.innerHTML = `
             <span class="users-room">${u.room ? `${u.room}번 방` : '로비'}</span>
             <span class="users-name">${nameHTML(u)}${u.self ? ' <span class="me-note">(나)</span>' : ''}</span>
@@ -424,6 +426,7 @@ function renderRoom() {
     info.members.forEach((c, i) => {
         const li = document.createElement('li');
         li.className = `room-user${c.self ? ' room-user-me' : ''}${c.role !== 'player' ? ' room-user-spectator' : ''}`;
+        li.dataset.peer = c.peer;     // 채팅 말풍선 자리
         let state;
         if (isPlayingMember(c)) state = '<span class="room-user-state state-playing">게임 중</span>';
         else if (c.gid) state = '<span class="room-user-state state-waiting">결과 보는 중</span>';
@@ -873,6 +876,61 @@ function onLateSyncr(data, from) {
 }
 
 // =============================================
+// 채팅 (chat.js) — 정해진 말의 번호만 주고받고, 같은 방(메인 로비끼리는 로비)에 있는 사람만 봄
+//  메인 로비: 접속자 목록 / 방: 참가자 목록 / 게임: 플레이어 카드 옆에 말풍선 (관전자는 알림으로)
+// =============================================
+const CHAT_COOLDOWN_MS = 1500;   // 내가 연달아 보낼 수 있는 간격
+const CHAT_PEER_GAP_MS = 1000;   // 한 사람이 이보다 빨리 보내면 무시
+let lastChatAt = 0;
+const lastChatFrom = new Map();  // peerId → 마지막으로 받은 때
+
+function sendChat(i) {
+    if (!net || !selfId) return toast('아직 접속하는 중이에요. 잠시 후 다시 보내 주세요.');
+    if (!KkutuChat.PRESETS[i]) return;
+    const now = Date.now();
+    if (now - lastChatAt < CHAT_COOLDOWN_MS) return toast('조금 있다가 다시 보낼 수 있어요.');
+    lastChatAt = now;
+    net.sendChat({ v: 1, i, room: me.room });
+    showChat(selfId, i);
+}
+
+function onChat(data, peer) {
+    if (!data || typeof data !== 'object' || data.v !== 1) return;
+    if (!Number.isInteger(data.i) || !KkutuChat.PRESETS[data.i]) return;
+    const room = data.room === undefined ? null : data.room;
+    const p = peers.get(peer);
+    if (!p || room !== me.room || p.room !== me.room) return;
+    const now = Date.now();
+    if (now - (lastChatFrom.get(peer) || 0) < CHAT_PEER_GAP_MS) return;
+    lastChatFrom.set(peer, now);
+    showChat(peer, data.i);
+}
+
+function showChat(peer, i) {
+    const text = KkutuChat.PRESETS[i];
+    const info = peer === selfId ? me : peers.get(peer);
+    const who = info ? fullName(info) : '';
+    const sel = (s) => `[data-peer="${CSS.escape(peer)}"] ${s}`;
+    if (currentScreen === 'game') {
+        const pid = pg && pg.playerOfPeer ? pg.playerOfPeer.get(peer) : undefined;
+        if (pid === undefined) {
+            // 관전자는 카드가 없어서 알림으로
+            toast(`${who} (관전): ${text}`);
+        } else {
+            const shared = !!(pg.game && pg.game.gameMode === 'double');   // 더블: 한 카드를 둘이 씀
+            KkutuChat.show(`card:${pid}`,
+                () => document.querySelector(`#player-info-container .player-info[data-player-id="${pid}"]`),
+                text, { who: shared ? who : '', color: getPlayerColor(pid) });
+        }
+    } else if (currentScreen === 'room_lobby') {
+        KkutuChat.show(`peer:${peer}`, () => document.querySelector('#player-list-ui ' + sel('.room-user-title')), text, { text: true });
+    } else {
+        KkutuChat.show(`peer:${peer}`, () => document.querySelector('#user-list ' + sel('.users-name')), text, { text: true });
+    }
+    if (window.audioManager && !BOT) window.audioManager.playSFX('chat');
+}
+
+// =============================================
 // 네트워크 메시지
 // =============================================
 function onGameMessage(type, data, from) {
@@ -896,6 +954,7 @@ function onPeerJoin(peer) {
 
 function onPeerLeave(peer) {
     peers.delete(peer);
+    lastChatFrom.delete(peer);
     if (pg) {
         if (pg.rosterSet.has(peer)) pg.setConnected(peer, false);
         else pg.removeMember(peer);
@@ -987,6 +1046,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-unready').addEventListener('click', () => setReady(false));
     $('btn-spectate').addEventListener('click', toggleRole);
     $('btn-leave-game').addEventListener('click', leaveGame);
+    KkutuChat.onPick = sendChat;
 
     setScreen('main_lobby');
     renderMainLobby();
@@ -997,6 +1057,7 @@ document.addEventListener('DOMContentLoaded', () => {
             onPeerJoin, onPeerLeave,
             onPresence,
             onGame: onGameMessage,
+            onChat,
             onError: (e) => console.warn('[net]', e)
         });
     } catch (e) {

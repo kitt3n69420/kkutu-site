@@ -79,6 +79,8 @@ class KkutuUI {
                 if (!this.onCommand) return;
                 window.audioManager.playSFX('generic');
                 this.disableControls();
+                // 분배 '패스'처럼 버튼으로 끝나는 칸 선택도 강조 표시·클릭 처리를 남기지 않게
+                this._endBoardSelection();
                 const fn = this.onCommand;
                 fn(cmd);
             });
@@ -378,9 +380,16 @@ class KkutuUI {
     cancelInteraction() {
         this.onCommand = null;
         this.disableControls();
+        this._endBoardSelection();
+        if (this.modalOverlay) this.modalOverlay.style.display = 'none';
+    }
+
+    /** 보드 칸 선택(해킹·우주여행·순간이동·분배)을 끝낸다: 클릭 처리, 강조 표시, 안내 배너를 함께 치운다 */
+    _endBoardSelection() {
         this._removeBoardClickHandler();
         document.querySelectorAll('.cell.clickable').forEach(c => c.classList.remove('clickable'));
-        if (this.modalOverlay) this.modalOverlay.style.display = 'none';
+        const cancelBtn = document.getElementById('btn-cancel-selection');
+        if (cancelBtn) cancelBtn.onclick = null;
         this.hideSelectionGuide();
     }
 
@@ -726,8 +735,7 @@ class KkutuUI {
             const cell = this.game.board[idx];
             if (cell instanceof ServerCell && !cell.owner) {
                 window.audioManager.playSFX('generic');
-                document.querySelectorAll('.cell').forEach(c => c.classList.remove('clickable'));
-                this._removeBoardClickHandler();
+                this._endBoardSelection();
                 onClickCb(idx);
             }
         };
@@ -750,8 +758,7 @@ class KkutuUI {
             const idx = parseInt(cellEl.id.replace('cell-', ''));
             if (isBlocked(this.game.board[idx])) return;
             window.audioManager.playSFX('generic');
-            document.querySelectorAll('.cell').forEach(c => c.classList.remove('clickable'));
-            this._removeBoardClickHandler();
+            this._endBoardSelection();
             cb(idx);
         };
         this._setBoardClickHandler(clickHandler);
@@ -771,8 +778,7 @@ class KkutuUI {
             const idx = parseInt(cellEl.id.replace('cell-', ''));
             if (!validIdxSet.has(idx)) return;
             window.audioManager.playSFX('generic');
-            document.querySelectorAll('.cell').forEach(c => c.classList.remove('clickable'));
-            this._removeBoardClickHandler();
+            this._endBoardSelection();
             cb(idx);
         };
 
@@ -904,9 +910,21 @@ class KkutuUI {
                 <p>축하합니다! 모든 경쟁자를 물리치고 최종 승자가 되었습니다.</p>
             </div>
         `;
-        return this.showModal("게임 종료", html, [
+        const done = this.showModal("게임 종료", html, [
             {text: "로비로 이동", primary: true, value: 'lobby'}
-        ]).then(res => {
+        ]);
+        // 결과 창이 화면을 덮고 있어도 인사할 수 있게 채팅 버튼 (chat.js — 눌러도 창은 닫히지 않음)
+        if (window.KkutuChat) {
+            const chatBtn = document.createElement('button');
+            chatBtn.type = 'button';
+            chatBtn.className = 'btn-secondary chat-open';
+            chatBtn.setAttribute('aria-haspopup', 'menu');
+            chatBtn.setAttribute('aria-expanded', 'false');
+            chatBtn.textContent = '채팅';
+            const controls = document.getElementById('modal-controls');
+            controls.insertBefore(chatBtn, controls.firstChild);
+        }
+        return done.then(res => {
             if (res === 'lobby') {
                 if (typeof window.onReturnToLobby === 'function') {
                     window.onReturnToLobby();
@@ -956,11 +974,7 @@ class KkutuUI {
             guide.style.display = 'block';
             cancelBtn.style.display = allowCancel ? 'inline-block' : 'none';
 
-            const cleanup = () => {
-                document.querySelectorAll('.cell').forEach(c => c.classList.remove('clickable'));
-                this.boardEl.removeEventListener('click', clickHandler);
-                guide.style.display = 'none';
-            };
+            const cleanup = () => this._endBoardSelection();
 
             const clickHandler = (e) => {
                 const cellEl = e.target.closest('.cell');
@@ -978,7 +992,9 @@ class KkutuUI {
                 resolve('cancel');
             };
 
-            this.boardEl.addEventListener('click', clickHandler);
+            // _setBoardClickHandler로 걸어야 시간 초과(cancelInteraction) 때 함께 떼어진다.
+            // 직접 addEventListener로 걸면 핸들러가 남아, 나중에 그 칸을 누를 때 다른 선택의 강조·안내까지 지워 버린다.
+            this._setBoardClickHandler(clickHandler);
             indices.forEach(idx => {
                 const el = document.getElementById(`cell-${idx}`);
                 if (el) el.classList.add('clickable');

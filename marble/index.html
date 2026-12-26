@@ -23,6 +23,8 @@
             root.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
             root.setAttribute('data-design', design === 'classic' ? 'classic' : 'modern');
             root.setAttribute('data-screen', 'main_lobby');
+            // kkutu.site 안(iframe)에서 열면 왼쪽 위에 사이트 로고가 떠 있음 → 모바일 로비에서 그 줄을 비워 둠 (style.css)
+            try { if (window.top !== window.self) root.setAttribute('data-embedded', ''); } catch (e) { root.setAttribute('data-embedded', ''); }
         })();
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;800&family=Noto+Sans+KR:wght@400;500;700&display=swap"
@@ -34,9 +36,11 @@
 
 <body>
 
-    <!-- 설정 (로비에서만 보임) -->
-    <button id="btn-open-settings" type="button" title="설정" aria-haspopup="dialog" aria-controls="settings-overlay">설정</button>
-    <button id="btn-open-guide" type="button" title="게임 방법" aria-haspopup="dialog" aria-controls="guide-overlay">가이드</button>
+    <!-- 가이드·설정: 로비에서만, 오른쪽 위에 한 줄로 (모바일은 아래 버튼 줄) -->
+    <div id="top-actions">
+        <button id="btn-open-guide" type="button" title="게임 방법" aria-haspopup="dialog" aria-controls="guide-overlay">가이드</button>
+        <button id="btn-open-settings" type="button" title="설정" aria-haspopup="dialog" aria-controls="settings-overlay">설정</button>
+    </div>
 
     <!-- 메인 로비 화면: 싱글플레이어 로비와 같은 배치 (왼쪽: 내 정보·접속자 / 오른쪽: 방 목록) -->
     <div id="main-lobby" class="lobby-panel">
@@ -53,7 +57,10 @@
                 </div>
 
                 <div class="setting-group">
-                    <label>접속자 (<span id="user-list-count">0</span>명):</label>
+                    <div class="group-head">
+                        <label>접속자 (<span id="user-list-count">0</span>명):</label>
+                        <button type="button" class="btn-secondary chat-open" aria-haspopup="menu" aria-expanded="false">채팅</button>
+                    </div>
                     <div class="user-list" id="user-list"></div>
                 </div>
 
@@ -92,7 +99,10 @@
         <div class="lobby-grid">
             <div class="lobby-col">
                 <div class="setting-group">
-                    <label><span id="room-head-number">-</span>번 방 플레이어 (<span id="connection-count">1</span> / 8):</label>
+                    <div class="group-head">
+                        <label><span id="room-head-number">-</span>번 방 플레이어 (<span id="connection-count">1</span> / 8):</label>
+                        <button type="button" class="btn-secondary chat-open" aria-haspopup="menu" aria-expanded="false">채팅</button>
+                    </div>
                     <ul id="player-list-ui" class="room-users">
                         <!-- client.js가 참가자를 채움 -->
                     </ul>
@@ -294,6 +304,12 @@
                     <tr><th>약간 랜덤</th><td>보드 배치가 조금씩 달라져요</td></tr>
                 </table>
 
+                <h4>채팅</h4>
+                <ul>
+                    <li><b>채팅</b> 버튼을 누르면 정해진 말 목록이 떠요. 하나 고르면 내 카드 옆에 말풍선으로 잠깐 보여요.</li>
+                    <li>로비에서는 로비에 있는 사람끼리, 방과 게임에서는 같은 방 사람끼리 보여요.</li>
+                </ul>
+
                 <h4>팁</h4>
                 <ul>
                     <li>주사위 합은 <b>7</b>이 가장 잘 나와요(6/36). 2와 12는 1/36뿐이에요.</li>
@@ -347,6 +363,7 @@
                         <!-- P2P: 누구를 기다리는지(남은 시간)·관전 표시, 게임 나가기 -->
                         <div id="turn-sub">
                             <span id="game-hud-wait"></span>
+                            <button id="btn-chat-game" type="button" class="btn-secondary chat-open" aria-haspopup="menu" aria-expanded="false">채팅</button>
                             <button id="btn-leave-game" type="button" class="btn-secondary">나가기</button>
                         </div>
                     </div>
@@ -418,6 +435,7 @@
     <script src="p2p/peerGame.js"></script>
     <script src="p2p/net.js"></script>
     <script src="ui.js"></script>
+    <script src="chat.js"></script>
     <script src="client.js"></script>
 </body>
 

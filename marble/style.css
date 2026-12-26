@@ -949,15 +949,23 @@ button.btn-secondary:disabled {
     background: rgba(255, 255, 255, 0.05);
 }
 
-/* 설정 버튼 (로비에서만, 오른쪽 위) */
-#btn-open-settings,
-#btn-open-guide {
+/* 가이드·설정 (로비에서만, 오른쪽 위에 한 줄 — 왼쪽 위 끄투.사이트 로고(바깥 페이지 marble.css)와 같은 높이) */
+#top-actions {
     position: fixed;
     top: 16px;
     right: 16px;
     z-index: 50;
-    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#btn-open-settings,
+#btn-open-guide {
+    height: 36px;
+    padding: 0 16px;
     font-size: 13px;
+    line-height: 1;
     color: #e2e8f0;
     background: rgba(30, 30, 46, 0.7);
     backdrop-filter: blur(20px);
@@ -972,13 +980,157 @@ button.btn-secondary:disabled {
     box-shadow: none;
 }
 
-html[data-screen="game"] #btn-open-settings,
-html[data-screen="game"] #btn-open-guide {
+html[data-screen="game"] #top-actions {
     display: none;
 }
 
-#btn-open-guide {
-    top: 60px;
+/* 로비 화면: 위쪽 줄(왼쪽 끄투.사이트 로고 — 바깥 페이지 / 오른쪽 가이드·설정)을 비워 둠
+   → 화면이 낮아 패널이 위에 붙어도 로고·버튼이 제목을 가리지 않음 */
+html:not([data-screen="game"]) body {
+    box-sizing: border-box;
+    padding: 68px 0 24px;
+}
+
+/* ---------- 채팅 (chat.js) ---------- */
+/* 목록 제목 줄: [접속자 (3명): ........ 채팅] */
+.group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.group-head label {
+    margin-bottom: 0;
+    min-width: 0;
+}
+
+.group-head .chat-open {
+    flex-shrink: 0;
+    padding: 5px 12px;
+    font-size: 12px;
+}
+
+:is(button.chat-open, #modal-controls button.chat-open)[aria-expanded="true"] {
+    background: rgba(99, 102, 241, 0.35);
+}
+
+/* 말 목록 */
+#chat-menu {
+    position: fixed;
+    z-index: 700;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 300px;
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+    padding: 10px;
+    background: rgba(30, 30, 46, 0.96);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+#chat-menu[hidden] {
+    display: none;
+}
+
+#chat-menu .chat-item {
+    min-width: 0;
+    padding: 9px 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 8px;
+    box-shadow: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background 0.15s;
+}
+
+#chat-menu .chat-item:hover,
+#chat-menu .chat-item:focus-visible {
+    background: rgba(99, 102, 241, 0.45);
+    box-shadow: none;
+    transform: none;
+    outline: none;
+}
+
+/* 말풍선: 카드 옆에 떴다가 사라짐 (꼬리는 카드 쪽, side-right = 카드 오른쪽에 뜸) */
+#chat-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 650;
+    pointer-events: none;
+}
+
+.chat-bubble {
+    --bubble-bg: #ffffff;
+    --bubble-line: var(--bc, #6366f1);
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: 220px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #111827;
+    word-break: keep-all;
+    background: var(--bubble-bg);
+    border: 2px solid var(--bubble-line);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    animation: chat-pop 0.18s ease-out;
+    transition: opacity 0.25s;
+}
+
+.chat-bubble.hidden { visibility: hidden; }
+.chat-bubble.out { opacity: 0; }
+
+.chat-who {
+    display: block;
+    margin-bottom: 1px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+}
+
+/* 꼬리: 두 변에만 테두리가 있는 사각형을 45도 돌림 */
+.chat-bubble::after {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    background: var(--bubble-bg);
+    border: 0 solid var(--bubble-line);
+    transform: rotate(45deg);
+}
+
+.chat-bubble.side-right::after { left: -8px; top: 50%; margin-top: -6px; border-left-width: 2px; border-bottom-width: 2px; }
+.chat-bubble.side-left::after { right: -8px; top: 50%; margin-top: -6px; border-top-width: 2px; border-right-width: 2px; }
+.chat-bubble.side-top::after { bottom: -8px; left: var(--tail-x, 50%); margin-left: -6px; border-right-width: 2px; border-bottom-width: 2px; }
+.chat-bubble.side-bottom::after { top: -8px; left: var(--tail-x, 50%); margin-left: -6px; border-left-width: 2px; border-top-width: 2px; }
+
+.chat-bubble.side-right { transform-origin: left center; }
+.chat-bubble.side-left { transform-origin: right center; }
+.chat-bubble.side-top { transform-origin: center bottom; }
+.chat-bubble.side-bottom { transform-origin: center top; }
+
+@keyframes chat-pop {
+    from { opacity: 0; transform: scale(0.8); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chat-bubble { animation: none; }
 }
 
 /* ---------- 가이드 창 ---------- */
@@ -1463,6 +1615,8 @@ button.room-card:disabled {
     bottom: 30px;
     left: 50%;
     z-index: 600;
+    box-sizing: border-box;
+    width: max-content;      /* left: 50%라서 폭이 화면 절반으로 줄어 일찍 줄바꿈되던 것 */
     max-width: calc(100vw - 32px);
     padding: 12px 30px;
     font-weight: 600;
@@ -1501,7 +1655,7 @@ button.room-card:disabled {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    min-width: 0;
+    min-width: 124px;        /* 채팅·나가기 버튼이 한 줄에 들어가는 폭 (모바일은 아래에서 0) */
     flex-shrink: 0;          /* 카드는 이름 폭만큼 줄지 않음, 아주 긴 이름은 … */
     max-width: 34%;
     padding: 8px 12px;
@@ -1516,7 +1670,7 @@ button.room-card:disabled {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
+    gap: 6px;
     width: 0;
     min-width: 100%;
     font-size: 12px;
@@ -1533,9 +1687,10 @@ button.room-card:disabled {
     font-weight: 600;
 }
 
+#btn-chat-game,
 #btn-leave-game {
     flex-shrink: 0;
-    padding: 4px 12px;
+    padding: 4px 8px;
     font-size: 12px;
 }
 
@@ -1627,12 +1782,12 @@ button.room-card:disabled {
         border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    /* 차례: [이름 턴 .......... 나가기] / 기다리는 중 */
+    /* 차례: [이름 턴 .......... 채팅 나가기] / 기다리는 중 */
     #turn-box {
         flex: 1;
         min-width: 0;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto auto;
         align-items: center;
         gap: 2px 8px;
         padding: 4px 4px 4px 10px;
@@ -1647,7 +1802,8 @@ button.room-card:disabled {
         overflow: hidden;
         text-overflow: ellipsis;
     }
-    #btn-leave-game { grid-column: 2; grid-row: 1; padding: 5px 10px; font-size: 12px; }
+    #btn-chat-game { grid-column: 2; grid-row: 1; padding: 5px 10px; font-size: 12px; }
+    #btn-leave-game { grid-column: 3; grid-row: 1; padding: 5px 10px; font-size: 12px; }
     #game-hud-wait { grid-column: 1 / -1; font-size: 11px; line-height: 1.3; }
 
     #board-zoom { display: flex; gap: 4px; flex-shrink: 0; }
@@ -1843,7 +1999,7 @@ button.room-card:disabled {
     }
     #turn-box { flex: 0 0 auto; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
     #current-turn-text { white-space: normal; }
-    #btn-leave-game { grid-column: 1; grid-row: auto; justify-self: start; }
+    #btn-chat-game, #btn-leave-game { grid-column: 1; grid-row: auto; justify-self: start; }
     #board-zoom { justify-content: center; }
     #controls { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
     #system-msg { flex-basis: auto; -webkit-line-clamp: 4; }
@@ -1856,7 +2012,21 @@ button.room-card:disabled {
 
 @media (max-width: 600px), (max-height: 500px) {
     /* 오른쪽 위 버튼은 제목을 가려서 숨기고, 아래 줄의 같은 버튼을 씀 */
-    #btn-open-settings, #btn-open-guide { display: none; }
+    #top-actions { display: none; }
+    html:not([data-screen="game"]) body { padding: 0; }
+    /* 사이트 안에서는 맨 위에 로고 줄 (게임 화면의 위 줄과 같은 색) — 스크롤한 내용이 로고 글자 뒤로 비치지 않게 */
+    html[data-embedded]:not([data-screen="game"]) body { padding-top: 46px; }
+    html[data-embedded]:not([data-screen="game"]) body::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 40;
+        height: 46px;
+        background: rgba(20, 21, 36, 0.92);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
     .dock-mobile { display: block; }
     .lobby-actions .dock-only { display: inline-block; }
 
