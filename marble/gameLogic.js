@@ -129,12 +129,13 @@ function josaQ(word, withBatchim, withoutBatchim) {
 // ─────────────────────────────────────────────────────────────
 // 맵: 칸 번호·가격·효과는 같고 칸 이름(과 카드 문구 일부)만 다르다.
 //   groups A~E: 서버 칸 그룹 (섞어서 필요한 만큼 씀), tourism: 관광지 5·25번, transport: 이동수단 15·28번
-//   fixedTransport: 32번 이동수단 (끄투 서버 목록 칸에서 이용료를 받음, 섞기에도 고정)
+//   spaceTravel: 30번 칸(우주여행) 이름 — 도착하면 다음 턴에 원하는 칸으로 감
+//   fixedTransport: 32번 이동수단 (30번 칸에서 이용료를 받음, 섞기에도 고정)
 //   lastTourism: 39번 관광지(가장 비싼 칸) 이름. 없으면 tourism 후보에서 하나 더 뽑음
 //   unit: 카드·안내 문구에서 땅을 부르는 말, domain: 구매·도메인 분배에서 땅을 부르는 말
 //   money: 돈 단위. 금액은 게임 안에서 늘 핑으로 계산하고, 보여 줄 때만 rate핑 = 1(name)로 바꾼다
-//   이름 항목: '이름' 또는 ['원래 글', '줄임말'] — 줄임말이 칸 이름이 되고, 원래 글은 칸 정보·구매 창에 보인다
-//     줄임말의 '|'는 모바일 보드에서 줄을 바꾸는 자리 (칸 이름에는 안 들어감)
+//   이름 항목: '이름' 또는 ['장문 전체', '줄임말'] — 칸 이름(cell.name)은 늘 전체라 기록·칸 정보·모든 창에 그대로 보이고,
+//     줄임말은 보드 칸에만 쓴다 (cell.boardName). 줄임말의 '|'는 모바일 보드에서 줄을 바꾸는 자리
 //   원래 글의 첫 8글자가 같은 두 항목은 한 판에 같이 나오지 않는다 (먼저 놓인 칸이 남음)
 // ─────────────────────────────────────────────────────────────
 const GAME_MAPS = {
@@ -154,6 +155,7 @@ const GAME_MAPS = {
         lastTourism: "끄투 온라인",
         // 15, 28번은 후보 3개 중 2개가 무작위로 배정됨
         transport: ["끄투미", "끄투닷사이트", "끄투커넥트"],
+        spaceTravel: "끄투 서버 목록",
         fixedTransport: "free.kkutu.kr",
         voice: true
     },
@@ -260,6 +262,7 @@ const GAME_MAPS = {
         tourism: ["이리듐", "기동돓", "기쁨", "다이디뮴"],   // 5, 25, 39번 (4개 중 3개)
         lastTourism: null,
         transport: ["끄투 단어사전", "끄코유틸"],
+        spaceTravel: "끄투 헬퍼",
         fixedTransport: "끄투 헬퍼",
         voice: false   // 칸 이름 음성 파일이 없음
     }
@@ -989,18 +992,16 @@ class KkutuMarbleGame {
             const pool = groups[groupName];
             while (pool.length > 0) {
                 const item = pool.pop();
-                const [full, short] = Array.isArray(item) ? item : [item, item];
-                const prefix = full.replace(/\s+/g, '').slice(0, 8);
+                const [name, short] = Array.isArray(item) ? item : [item, null];
+                const prefix = name.replace(/\s+/g, '').slice(0, 8);
                 if (usedPrefixes.has(prefix)) continue;
                 usedPrefixes.add(prefix);
-                const name = short.replace(/\|/g, '');
-                return { name, fullName: full !== name ? full : null, mobileName: short !== name ? short : null };
+                return { name, boardName: short };
             }
             throw new Error(`${map.label} 맵 ${groupName} 그룹의 이름이 모자랍니다.`);
         };
         const named = (cell, entry) => {
-            if (entry.fullName) cell.fullName = entry.fullName;        // 칸 정보에 보이는 원래 글
-            if (entry.mobileName) cell.mobileName = entry.mobileName;  // 모바일 보드 이름 ('|'에서 줄바꿈)
+            if (entry.boardName) cell.boardName = entry.boardName;  // 보드 칸에만 쓰는 줄임말 ('|'은 모바일 보드 줄바꿈)
             if (!map.voice) cell.noVoice = true;
             return cell;
         };
@@ -1046,9 +1047,9 @@ class KkutuMarbleGame {
         board[27] = createServer(27, 'C', [26, 8, 75, 45, 15, 115, 80, 11, 33]);
         board[28] = createTransport(28, 3000, 2000);
         board[29] = createServer(29, 'D', [28, 8, 75, 45, 15, 120, 85, 12, 36]);
-        board[30] = new Cell(30, "끄투 서버 목록", 'SPACE_TRAVEL');
+        board[30] = named(new Cell(30, map.spaceTravel, 'SPACE_TRAVEL'), {});
         board[31] = createServer(31, 'D', [30, 9, 100, 60, 20, 125, 90, 13, 39]);
-        board[32] = named(new PropertyCell(32, map.fixedTransport, 'TRANSPORT', 4500, 4000), {});   // 끄투 서버 목록 칸과 짝 (섞기에도 고정)
+        board[32] = named(new PropertyCell(32, map.fixedTransport, 'TRANSPORT', 4500, 4000), {});   // 30번 칸과 짝 (섞기에도 고정)
         board[33] = createServer(33, 'D', [32, 9, 100, 60, 20, 140, 100, 15, 45]);
         board[34] = createServer(34, 'D', [32, 9, 100, 60, 20, 140, 100, 15, 45]);
         board[35] = new Cell(35, "와일드카드", 'WILDCARD');
@@ -1086,6 +1087,11 @@ class KkutuMarbleGame {
     /** 구매·분배에서 땅을 부르는 말 (프리서버 맵: 도메인, 장문 맵: 단어) */
     get domain() {
         return GAME_MAPS[this.map].domain;
+    }
+
+    /** 30번 칸(우주여행) 이름 (프리서버 맵: 끄투 서버 목록, 장문 맵: 끄투 헬퍼) */
+    get spaceTravelName() {
+        return GAME_MAPS[this.map].spaceTravel;
     }
 
     /** 돈 단위 이름 (프리서버 맵: 핑, 장문 맵: 점) */
@@ -1766,12 +1772,12 @@ class KkutuMarbleGame {
                         spaceTargetCell.owner !== player &&
                         spaceTargetCell.owner.teamId === player.teamId;
                     if (spaceTargetCell.owner && spaceTargetCell.owner !== player && !spaceOwnerIsTeammate) {
-                        await this.ui.log(`끄투 서버 목록! ${spaceTargetCell.name} 소유자 ${spaceTargetCell.owner.name}님에게 ${this.money(2000)}을 지불합니다.`);
+                        await this.ui.log(`${cell.name}! ${spaceTargetCell.name} 소유자 ${spaceTargetCell.owner.name}님에게 ${this.money(2000)}을 지불합니다.`);
                         const spaceOwner = spaceTargetCell.owner;
                         const spacePaid = await player.pay(2000, this, false);
                         if (spacePaid > 0) spaceOwner.receive(spacePaid, this);
                     } else {
-                        await this.ui.log(`끄투 서버 목록 칸! 이용료 없음.`);
+                        await this.ui.log(`${cell.name} 칸! 이용료 없음.`);
                     }
 
                     if (!player.isBankrupt) {

@@ -18,7 +18,7 @@ const SHORT_CELL_NAMES = {
     // 칸 종류 (끄투 이름이 아님)
     '와일드카드': '와일드', '끄투발전기금 수령': '기금|수령', '끄투 발전 기금 수납처': '기금|수납',
     '끄투 서버 목록': '서버|목록', 'free.kkutu.kr': '달달소', 'DE LZB 끄투': 'DELZB', '컴퓨터 금지': '금지',
-    // 장문 맵 이동수단 (장문 칸은 gameLogic.js의 mobileName을 씀)
+    // 장문 맵 이동수단 (장문 칸은 gameLogic.js의 boardName을 씀)
     '끄투 단어사전': '단어|사전', '끄코유틸': '끄코|유틸', '끄투 헬퍼': '헬퍼'
 };
 
@@ -442,12 +442,15 @@ class KkutuUI {
             // 이름: PC는 원래 이름, 모바일은 짧은 이름(크게 확대하면 원래 이름) — style.css가 골라 보여 줌
             // --nl/--nlf: 가장 긴 줄의 글자 폭, --nl1: 짧은 이름을 한 줄로 이었을 때(가로 폰) → 칸 폭에 맞는 글씨 크기
             // 줄바꿈: 띄어쓰기 → " <br>"(가로 폰에서 <br>을 숨기면 띄어쓰기만 남음), '|' → "<br>"(숨기면 붙음)
-            const short = cell.mobileName || shortCellName(cell.name);
+            // 장문 맵: 보드에는 줄임말(cell.boardName — PC는 '|'을 빼고 이어서, 모바일은 '|'에서 줄바꿈).
+            //   줄임말은 보드에서만 — 기록·칸 정보·창은 cell.name(장문 전체)
+            const boardFull = cell.boardName ? cell.boardName.replace(/\|/g, '') : cell.name;
+            const short = cell.boardName || shortCellName(cell.name);
             const nl = cellLineWidth(short.split(/[ |]/));
             const nl1 = cellLineWidth([short.replace(/\|/g, '')]);
-            const nlf = cellLineWidth(cell.name.split(/\s+/));
+            const nlf = cellLineWidth(boardFull.split(/\s+/));
             const shortHtml = short.replace(/ /g, ' <br>').replace(/\|/g, '<br>');
-            let innerHTML = `<div class="cell-name" style="--nl:${nl};--nl1:${nl1};--nlf:${nlf};--nll:${short.split(/[ |]/).length}"><span class="nm-full">${cell.name}</span><span class="nm-short">${shortHtml}</span></div>`;
+            let innerHTML = `<div class="cell-name" style="--nl:${nl};--nl1:${nl1};--nlf:${nlf};--nll:${short.split(/[ |]/).length}"><span class="nm-full">${boardFull}</span><span class="nm-short">${shortHtml}</span></div>`;
             if (cell instanceof PropertyCell) {
                 const { color, glow } = this._getPriceColor(cell.price);
                 innerHTML += `<div class="cell-price" style="color:${color};text-shadow:0 1px 5px ${glow};">${this.moneyNum(cell.price, true)}<span class="price-unit">${this.moneyName}</span></div>`;
@@ -1064,7 +1067,7 @@ class KkutuUI {
 
         let html = `
             <div style="text-align:center; padding: 4px 0 8px;">
-                <div style="font-size:15px; margin-bottom:12px;"><strong>${ownerName}</strong>님의 <strong>'${cell.name}'</strong>에 도착!</div>
+                <div style="font-size:15px; margin-bottom:12px; overflow-wrap:anywhere;"><strong>${ownerName}</strong>님의 <strong>'${cell.name}'</strong>에 도착!</div>
                 <div style="display:flex; gap:12px; margin-bottom:12px;">
                     <div style="flex:1; background:rgba(255,255,255,0.05); border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.1);">
                         <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">통행료 지불</div>
@@ -1139,8 +1142,10 @@ class KkutuUI {
             return { buy, darae: 0, naengi: 0, potato: 0 };
         }
 
-        // 장문 맵은 원래 글을, 프리서버 맵은 서버 소개를 보여 줌
-        const desc = cell.fullName || this.getServerDescription(cell.name);
+        // 장문 맵은 제목이 장문 전체(긴 글이라 작게, 아무 글자에서나 줄바꿈), 프리서버 맵은 제목 아래에 서버 소개
+        const longMap = this._isLongMap();
+        const desc = longMap ? '' : this.getServerDescription(cell.name);
+        const titleStyle = longMap ? 'font-size: 15px; line-height: 1.4; overflow-wrap: anywhere;' : 'font-size: 20px;';
         const descHtml = desc ? `<div style="font-size:12px; color:#cbd5e1; margin-bottom:10px; padding:10px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.05); border-radius:8px; overflow-wrap:anywhere;">${desc.replace(/\n/g, '<br>')}</div>` : '';
 
         const showModalLoop = async () => {
@@ -1150,7 +1155,7 @@ class KkutuUI {
 
             let html = `
                 <div style="background: linear-gradient(135deg, #6366f1, #a855f7); color: white; padding: 15px; border-radius: 16px 16px 0 0; margin: -25px -25px 15px -25px;">
-                    <div style="font-size: 20px; font-weight: bold;">${cell.name}</div>
+                    <div style="${titleStyle} font-weight: bold;">${cell.name}</div>
                     <div style="font-size: 13px; opacity: 0.9; margin-top: 4px;">${this.game ? this.game.unit : '서버'} 상세 정보 및 채널 건설</div>
                 </div>
             `;
@@ -1226,7 +1231,7 @@ class KkutuUI {
                 <div class="server-select-item" onclick="document.getElementById('server-radio-${idx}').click()" style="display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); transition: all 0.2s;">
                     <input type="radio" name="server-choice" id="server-radio-${idx}" value="${idx}" ${idx === 0 ? 'checked' : ''} style="margin-top: 0;">
                     <div style="flex: 1;">
-                        <div style="font-weight: bold; color: #fff; font-size: 14px;">${s.name}</div>
+                        <div style="font-weight: bold; color: #fff; font-size: 14px; overflow-wrap: anywhere;">${s.name}</div>
                         <div style="font-size: 12px; color: #94a3b8; margin-top: 4px; display: flex; gap: 12px;">
                             <span>감자 ${s.channels.potato}/2</span>
                             <span>냉이 ${s.channels.naengi}/3</span>
@@ -1256,7 +1261,22 @@ class KkutuUI {
             if (i === player.position || i === 39) continue;
             indices.push(i);
         }
-        return await this.selectFromBoard(indices, "끄투 서버 모음", "이동할 칸을 선택하세요.");
+        return await this.selectFromBoard(indices, this.game ? this.game.spaceTravelName : '끄투 서버 목록', "이동할 칸을 선택하세요.");
+    }
+
+    /** 장문 맵인지 (칸 이름이 긴 장문 전체라 창을 그에 맞게 꾸밈) */
+    _isLongMap() {
+        return !!this.game && this.game.map === 'long';
+    }
+
+    /**
+     * 매각·양도 목록 한 줄. 장문 맵의 장문은 길어서 목록 상자에서 뒤가 잘리니,
+     * 채널·금액을 앞에 두고 이름은 맨 뒤에: "[채널 매각] 다래 (+100점) 국가보위에관한특별조치법…"
+     */
+    _assetLabel(tag, cell, channel, price) {
+        const amount = `(+${this.money(price)})`;
+        if (this._isLongMap()) return `${tag} ${channel ? channel + ' ' : ''}${amount} ${cell.name}`;
+        return `${tag} ${cell.name}${channel ? ' - ' + channel : ''} ${amount}`;
     }
 
     async promptDebtAction(player, debt, creditor = null, beggarKing = false) {
@@ -1268,14 +1288,14 @@ class KkutuUI {
             const debtOpts = [];
             player.properties.forEach((p, idx) => {
                 if (p instanceof ServerCell) {
-                    if (p.channels.darae > 0) debtOpts.push({ value: `sell_channel_${idx}_darae`, label: `[채널 매각] ${p.name} - 다래 (+${this.money(p.prices.darae)})`, price: p.prices.darae, name: p.name, kind: 0 });
-                    if (p.channels.naengi > 0) debtOpts.push({ value: `sell_channel_${idx}_naengi`, label: `[채널 매각] ${p.name} - 냉이 (+${this.money(p.prices.naengi)})`, price: p.prices.naengi, name: p.name, kind: 0 });
-                    if (p.channels.potato > 0) debtOpts.push({ value: `sell_channel_${idx}_potato`, label: `[채널 매각] ${p.name} - 감자 (+${this.money(p.prices.potato)})`, price: p.prices.potato, name: p.name, kind: 0 });
+                    if (p.channels.darae > 0) debtOpts.push({ value: `sell_channel_${idx}_darae`, label: this._assetLabel('[채널 매각]', p, '다래', p.prices.darae), price: p.prices.darae, name: p.name, kind: 0 });
+                    if (p.channels.naengi > 0) debtOpts.push({ value: `sell_channel_${idx}_naengi`, label: this._assetLabel('[채널 매각]', p, '냉이', p.prices.naengi), price: p.prices.naengi, name: p.name, kind: 0 });
+                    if (p.channels.potato > 0) debtOpts.push({ value: `sell_channel_${idx}_potato`, label: this._assetLabel('[채널 매각]', p, '감자', p.prices.potato), price: p.prices.potato, name: p.name, kind: 0 });
                 }
                 const val = p.getTotalValue();
-                debtOpts.push({ value: `sell_domain_${idx}`, label: `[은행 매각] ${p.name} (+${this.money(val)})`, price: val, name: p.name, kind: 0 });
+                debtOpts.push({ value: `sell_domain_${idx}`, label: this._assetLabel('[은행 매각]', p, null, val), price: val, name: p.name, kind: 0 });
                 if (creditor) {
-                    debtOpts.push({ value: `transfer_domain_${idx}`, label: `[${creditor.name}에게 양도] ${p.name} (+${this.money(val)})`, price: val, name: p.name, kind: 1 });
+                    debtOpts.push({ value: `transfer_domain_${idx}`, label: this._assetLabel(`[${creditor.name}에게 양도]`, p, null, val), price: val, name: p.name, kind: 1 });
                 }
             });
             debtOpts.sort((a, b) => {
@@ -1321,12 +1341,12 @@ class KkutuUI {
         const sellOpts = [];
         player.properties.forEach((p, idx) => {
             if (p instanceof ServerCell) {
-                if (p.channels.darae > 0) sellOpts.push({ value: `sell_channel_${idx}_darae`, label: `[채널 매각] ${p.name} - 다래 (+${this.money(p.prices.darae)})`, price: p.prices.darae, name: p.name });
-                if (p.channels.naengi > 0) sellOpts.push({ value: `sell_channel_${idx}_naengi`, label: `[채널 매각] ${p.name} - 냉이 (+${this.money(p.prices.naengi)})`, price: p.prices.naengi, name: p.name });
-                if (p.channels.potato > 0) sellOpts.push({ value: `sell_channel_${idx}_potato`, label: `[채널 매각] ${p.name} - 감자 (+${this.money(p.prices.potato)})`, price: p.prices.potato, name: p.name });
+                if (p.channels.darae > 0) sellOpts.push({ value: `sell_channel_${idx}_darae`, label: this._assetLabel('[채널 매각]', p, '다래', p.prices.darae), price: p.prices.darae, name: p.name });
+                if (p.channels.naengi > 0) sellOpts.push({ value: `sell_channel_${idx}_naengi`, label: this._assetLabel('[채널 매각]', p, '냉이', p.prices.naengi), price: p.prices.naengi, name: p.name });
+                if (p.channels.potato > 0) sellOpts.push({ value: `sell_channel_${idx}_potato`, label: this._assetLabel('[채널 매각]', p, '감자', p.prices.potato), price: p.prices.potato, name: p.name });
             }
             const sellVal = p.getTotalValue();
-            sellOpts.push({ value: `sell_domain_${idx}`, label: `[은행 매각] ${p.name} (+${this.money(sellVal)})`, price: sellVal, name: p.name });
+            sellOpts.push({ value: `sell_domain_${idx}`, label: this._assetLabel('[은행 매각]', p, null, sellVal), price: sellVal, name: p.name });
         });
         sellOpts.sort((a, b) => {
             if (a.price !== b.price) return a.price - b.price;
@@ -1352,10 +1372,8 @@ class KkutuUI {
         const tooltip = document.getElementById('cell-tooltip');
         if (!tooltip) return;
 
-        // 장문 맵: 제목은 줄임말 대신 원래 글 전체
-        let content = cell.fullName
-            ? `<div class="tt-name tt-long">${cell.fullName}</div>`
-            : `<div class="tt-name">${cell.name}</div>`;
+        // 장문 맵: 제목은 보드의 줄임말 대신 장문 전체
+        let content = `<div class="tt-name${this._isLongMap() && cell instanceof ServerCell ? ' tt-long' : ''}">${cell.name}</div>`;
         content += `<div class="tt-row tt-price"><span class="tt-label">구매가</span><span class="tt-value">${this.money(cell.price, true)}</span></div>`;
 
         // 글로벌 배율 계산

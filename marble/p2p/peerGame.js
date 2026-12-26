@@ -449,7 +449,7 @@
             if (!this.live) return dead();
             return this._decide(this._current(), 'space', {
                 ask: v => new Promise(r => {
-                    if (v.showSelectionGuide) v.showSelectionGuide('끄투 서버 목록', '이동할 칸을 클릭하세요.');
+                    if (v.showSelectionGuide) v.showSelectionGuide(this.game.spaceTravelName, '이동할 칸을 클릭하세요.');
                     v.enableSpaceTravelSelection(r);
                 }),
                 bot: r => Math.floor(r() * 40),
