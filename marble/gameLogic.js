@@ -787,8 +787,8 @@ class KkutuMarbleGame {
             D: rng.shuffle(["BF끄투", "분홍끄투", "끄투닷넷", "끄투클럽", "끄투한국", "알파끄투", "끄투닷컴"]),
             E: rng.shuffle(["끄투리오", "끄투코리아"]),
             X: rng.shuffle(["말꼬리", "이끼", "파워 쿵쿵따", "토스 쿵쿵따", "마이워드", "캔디바 쿵쿵따", "한국 끝말잇기"]),
-            // 이동수단 칸(15, 28, 32) 후보 4개 중 3개가 무작위로 배정됨
-            T: rng.shuffle(["끄투미", "끄투닷사이트", "free.kkutu.kr", "끄투커넥트"])
+            // 이동수단 칸 15, 28은 후보 3개 중 2개가 무작위로 배정됨 (32번 칸은 항상 달달소 = free.kkutu.kr)
+            T: rng.shuffle(["끄투미", "끄투닷사이트", "끄투커넥트"])
         };
 
         const createServer = (idx, groupName, pArr) => {
@@ -832,7 +832,7 @@ class KkutuMarbleGame {
         board[29] = createServer(29, 'D', [28, 8, 75, 45, 15, 120, 85, 12, 36]);
         board[30] = new Cell(30, "끄투 서버 목록", 'SPACE_TRAVEL');
         board[31] = createServer(31, 'D', [30, 9, 100, 60, 20, 125, 90, 13, 39]);
-        board[32] = new PropertyCell(32, groups['T'].pop(), 'TRANSPORT', 4500, 4000);
+        board[32] = new PropertyCell(32, "free.kkutu.kr", 'TRANSPORT', 4500, 4000);
         board[33] = createServer(33, 'D', [32, 9, 100, 60, 20, 140, 100, 15, 45]);
         board[34] = createServer(34, 'D', [32, 9, 100, 60, 20, 140, 100, 15, 45]);
         board[35] = new Cell(35, "와일드카드", 'WILDCARD');
@@ -858,7 +858,7 @@ class KkutuMarbleGame {
         this.board.forEach((cell, i) => {
             if (cell instanceof ServerCell) serverPos.push(i);
             else if (cell.type === 'TOURISM') tourismPos.push(i);
-            else if (cell.type === 'TRANSPORT') transportPos.push(i);
+            else if (cell.type === 'TRANSPORT' && cell.index !== 32) transportPos.push(i); // 32번(달달소)은 고정
         });
         shuffleAtPositions(serverPos);
         shuffleAtPositions(tourismPos);

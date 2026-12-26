@@ -7,6 +7,7 @@
     const CHOICES = {
         'data-theme': { storageKey: 'theme', values: ['dark', 'light'] },
         'data-design': { storageKey: 'design', values: ['modern', 'classic'] },
+        'data-iso': { storageKey: 'iso', values: ['on', 'off'] },
     };
 
     function markSegment(segment, value) {
@@ -45,9 +46,25 @@
         if (o) o.style.display = 'none';
     };
 
+    // 보드 눕혀보기: 켜져 있고 데스크탑·가로 화면일 때만. 켜면 중앙 패널을 보드 밖으로 빼서 모서리에 배치
+    const ISO_MQ = window.matchMedia('(min-width: 601px) and (min-height: 501px) and (orientation: landscape)');
+    window.isIsoActive = () => root.getAttribute('data-iso') === 'on' && ISO_MQ.matches;
+    window.applyIsoLayout = function () {
+        const panel = document.getElementById('center-panel');
+        const board = document.getElementById('board');
+        const game = document.getElementById('game-container');
+        if (!panel || !board || !game) return;
+        const want = window.isIsoActive() ? game : board;
+        if (panel.parentElement !== want) want.appendChild(panel);
+        window.dispatchEvent(new Event('resize'));   // 말 위치 다시 계산
+    };
+    ISO_MQ.addEventListener('change', window.applyIsoLayout);
+
     document.addEventListener('DOMContentLoaded', () => {
         bindSegment('theme-segment', 'data-theme');
         bindSegment('design-segment', 'data-design');
+        bindSegment('iso-segment', 'data-iso');
+        document.getElementById('iso-segment')?.addEventListener('click', () => requestAnimationFrame(window.applyIsoLayout));
 
         // 음악 / 효과음 / 음성 켜기·끄기
         document.querySelectorAll('.settings-segment[data-sound]').forEach(seg => {

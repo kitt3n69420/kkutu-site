@@ -425,6 +425,7 @@ class KkutuUI {
             else if (idx >= 20 && idx <= 30) { row = 1; col = 1 + (idx - 20); dirClass = 'top-row'; }
             else { col = 11; row = 1 + (idx - 30); dirClass = 'right-row'; }
             
+            cellEl.style.setProperty('--zo', row + col);   // 눕혀보기: 앞쪽(아래) 칸이 위에 그려지게
             cellEl.style.gridRow = row;
             cellEl.style.gridColumn = col;
             cellEl.classList.add(dirClass);
@@ -452,8 +453,9 @@ class KkutuUI {
             if (cell.type === 'FUND_RECV' || cell.type === 'FUND_PAY') {
                 innerHTML += `<div class="cell-fund" id="fund-amount-${idx}">0 핑</div>`;
             }
-            innerHTML += `<div class="cell-channels" id="channels-${idx}"></div>`;
-            cellEl.innerHTML = innerHTML;
+            // .cell-in: 눕혀보기에서 글씨를 똑바로 세우는 상자 (평소엔 display: contents라 영향 없음)
+            // 채널은 그 밖에 둠 — 눕혀보기에서 마름모 칸의 변을 따라 놓아야 해서
+            cellEl.innerHTML = `<div class="cell-in">${innerHTML}</div><div class="cell-channels" id="channels-${idx}"></div>`;
 
             if (cell instanceof PropertyCell) {
                 if (this._isTouchDevice) {
@@ -480,6 +482,7 @@ class KkutuUI {
 
             this.boardEl.appendChild(cellEl);
         });
+        if (window.applyIsoLayout) window.applyIsoLayout();
     }
 
     updateBoard() {
@@ -571,7 +574,22 @@ class KkutuUI {
                 { x: margin, y: cy      },  // 6: 중좌
                 { x: rx,     y: cy      },  // 7: 중우
             ];
-            const { x: offsetX, y: offsetY } = offsets[p.id % 8];
+            let { x: offsetX, y: offsetY } = offsets[p.id % 8];
+            if (window.isIsoActive && window.isIsoActive()) {
+                // 눕혀보기: 칸은 45° 돌린 정사각형을 세로로 반 누른 마름모 (style.css: scaleY(.5) rotate(45deg))
+                // 평소 보드와 같은 9칸 배치를 칸 좌표(u, v: -0.5~0.5)로 잡고, 마름모 꼭짓점·중심 기준으로 옮김
+                //  칸의 왼쪽 위 = 위 꼭짓점, 오른쪽 위 = 오른쪽 꼭짓점, 오른쪽 아래 = 아래 꼭짓점, 왼쪽 아래 = 왼쪽 꼭짓점
+                const grid9 = [[-1, -1], [1, 1], [1, -1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]][p.id % 8];
+                const k = 0.3;                                    // 중심에서 꼭짓점·변 가운데까지의 60%
+                const u = grid9[0] * k, v = grid9[1] * k;
+                const sx = (u - v) * rect.width / 2;              // (-.5,-.5)→위 꼭짓점, (.5,-.5)→오른쪽 꼭짓점
+                const sy = (u + v) * rect.height / 2;
+                offsetX = rect.width / 2 + sx - tokenSize / 2;    // 말 밑동이 그 자리에 서게
+                offsetY = rect.height / 2 + sy - tokenSize * 0.85;
+                token.style.zIndex = String(30 + Math.round(rect.top + rect.height / 2 + sy));   // 앞(아래) 말이 위에
+            } else {
+                token.style.zIndex = '';
+            }
             
             // #tokens-container(보드 옆, absolute) 기준 좌표 — 보드를 확대·이동해도 같이 움직임
             token.style.transform = `translate(${rect.left - base.left + offsetX}px, ${rect.top - base.top + offsetY}px)`;

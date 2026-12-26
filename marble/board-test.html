@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko" data-screen="game">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>끄투마블 보드 테스트</title>
+    <link rel="icon" href="data:,">
+    <!-- 게임 없이 보드만 보는 테스트 페이지: index.html의 게임 화면 마크업·CSS·ui.js를 그대로 씀
+         주소로 고를 수 있음: ?iso=on|off&design=modern|classic&theme=dark|light&players=1~8&at=칸번호(말을 모두 그 칸에) (저장하지 않음)
+         게임 화면 마크업은 index.html에서 복사한 것 — index.html의 #game-container를 바꾸면 여기도 맞춰 줄 것 -->
+    <script>
+        (function () {
+            var root = document.documentElement, q = new URLSearchParams(location.search), ls = {};
+            try { ls = { theme: localStorage.getItem('theme'), design: localStorage.getItem('design') }; } catch (e) { }
+            var theme = q.get('theme') || ls.theme, design = q.get('design') || ls.design;
+            root.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+            root.setAttribute('data-design', design === 'classic' ? 'classic' : 'modern');
+            root.setAttribute('data-iso', q.get('iso') === 'off' ? 'off' : 'on');
+        })();
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;800&family=Noto+Sans+KR:wght@400;500;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="light.css">
+    <link rel="stylesheet" href="simple.css">
+    <style>
+        /* 테스트 도구 줄: 화면 위 가운데 (네 모서리 UI와 안 겹치게) */
+        #test-bar {
+            position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 1000;
+            display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
+            padding: 6px 8px; border-radius: 10px; font-size: 12px;
+            background: rgba(0, 0, 0, 0.55); color: #fff;
+        }
+        #test-bar button { padding: 4px 10px; font-size: 12px; }
+        #test-bar button[aria-pressed="true"] { outline: 2px solid #00E5FF; }
+    </style>
+</head>
+
+<body>
+    <div id="test-bar">
+        <span>보드 테스트</span>
+        <button type="button" class="btn-secondary" data-attr="data-iso" data-on="on" data-off="off">눕혀보기</button>
+        <button type="button" class="btn-secondary" data-attr="data-design" data-on="classic" data-off="modern">심플</button>
+        <button type="button" class="btn-secondary" data-attr="data-theme" data-on="light" data-off="dark">라이트</button>
+        <button type="button" class="btn-secondary" id="test-shuffle">땅·채널 다시</button>
+        <button type="button" class="btn-secondary" id="test-move">말 이동</button>
+        <button type="button" class="btn-secondary" id="test-stack">말 한 칸에</button>
+        <button type="button" class="btn-secondary" id="test-select">칸 선택 표시</button>
+    </div>
+
+    <!-- 게임 화면 (싱글플레이어와 같음) -->
+    <div id="game-container" style="display: flex;">
+        <!-- 모바일: 위 줄 — 차례 표시(#turn-box)는 ui.js가 여기로 옮김, 보드 확대·축소 -->
+        <div id="game-top">
+            <div id="board-zoom">
+                <button type="button" class="btn-secondary" data-zoom="out" aria-label="보드 축소">−</button>
+                <button type="button" class="btn-secondary" data-zoom="in" aria-label="보드 확대">+</button>
+            </div>
+        </div>
+
+        <!-- 모바일: 확대한 보드를 이 안에서 끌어서 이동 (PC에서는 상자 없이 그대로) -->
+        <div id="board-viewport">
+        <div id="board-wrap">
+        <div id="board">
+            <!-- 자바스크립트로 칸이 동적 생성됩니다 -->
+
+            <div id="center-panel">
+                <div id="status-bar">
+                    <div id="turn-box">
+                        <h2 id="current-turn-text">-</h2>
+                        <!-- P2P: 누구를 기다리는지(남은 시간)·관전 표시, 게임 나가기 -->
+                        <div id="turn-sub">
+                            <span id="game-hud-wait"></span>
+                            <button id="btn-chat-game" type="button" class="btn-secondary chat-open" aria-haspopup="menu" aria-expanded="false">채팅</button>
+                            <button id="btn-leave-game" type="button" class="btn-secondary">나가기</button>
+                        </div>
+                    </div>
+                    <div id="player-info-container"></div>
+                </div>
+
+                <div id="active-effects"></div>
+
+                <div id="controls">
+                    <button id="btn-roll-dice" style="display: none;">주사위 굴리기</button>
+                    <button id="btn-end-turn" style="display: none;">턴 넘기기</button>
+                    <button id="btn-build-channels" style="display: none; background-color: #28a745;">채널 건설</button>
+                    <button id="btn-skip-draft" style="display: none;">선택 패스</button>
+                    <p id="system-msg">게임이 시작되었습니다.</p>
+                </div>
+
+                <div id="log-box"></div>
+            </div>
+        </div>
+        <!-- 플레이어 말: 보드와 같이 확대·이동되도록 보드 옆에 둠 -->
+        <div id="tokens-container"></div>
+        </div>
+        </div>
+
+        <!-- 모바일: 아래 줄 — 버튼·최근 메시지(#controls)는 ui.js가 여기로 옮김 -->
+        <div id="game-bottom"></div>
+    </div>
+
+    <!-- 범용 팝업/모달 -->
+    <div id="modal-overlay" style="display: none;">
+        <div id="modal">
+            <h3 id="modal-title">알림</h3>
+            <div id="modal-body"></div>
+            <div id="modal-controls"></div>
+        </div>
+    </div>
+
+    <!-- 보드 선택 가이드 (모달 대신 사용) -->
+    <div id="selection-guide" style="display: none;">
+        <div class="guide-content">
+            <div id="selection-guide-msg"></div>
+            <button id="btn-cancel-selection" class="btn-secondary">선택 취소</button>
+        </div>
+    </div>
+
+    <!-- 주사위 굴림 오버레이 -->
+    <div id="dice-overlay">
+        <div class="dice-container">
+            <div id="dice-1" class="dice"></div>
+            <div id="dice-2" class="dice"></div>
+        </div>
+    </div>
+
+    <!-- 셀 호버 툴팁 -->
+    <div id="cell-tooltip"></div>
+
+    <!-- 셀 호버 툴팁 -->
+    <div id="cell-tooltip"></div>
+
+    <!-- 서버 설명(툴팁)용 데이터: index.html과 같음 -->
+    <script src="../data/servers.js"></script>
+    <script src="../servers-build.js"></script>
+    <script src="recommended.js"></script>
+    <script src="../data/unknown.js"></script>
+    <script src="theme.js"></script>
+    <script src="gameLogic.js"></script>
+    <script src="ui.js"></script>
+    <script>
+        // client.js 대신 필요한 것만: 효과음 없음, 플레이어 색
+        window.audioManager = window.audioManager || { playSFX() { }, playBGM() { }, stopBGM() { }, on: {} };
+        const COLORS = (window.GameLogic && window.GameLogic.GAME_COLORS) || GAME_COLORS;
+        function getPlayerColor(p) { return COLORS[(typeof p === 'object' ? p.id : p) % COLORS.length]; }
+        COLORS.forEach((hex, i) => {
+            const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+            document.documentElement.style.setProperty(`--player-color-${i}`, hex);
+            document.documentElement.style.setProperty(`--player-color-${i}-rgb`, `${r}, ${g}, ${b}`);
+        });
+
+        const q = new URLSearchParams(location.search);
+        const count = Math.min(8, Math.max(1, parseInt(q.get('players'), 10) || 4));
+        const names = ['쯔투러#001', '끄코왕#002', '바끄#003', '닷넷#004', '알파#005', '개미#006', '토쿵#007', '말꼬리#008'].slice(0, count);
+
+        let seedNo = 0;
+        function rand(n) { return Math.floor(Math.random() * n); }
+
+        // 무작위로 땅 주인·채널을 나눠 줌 (서버 칸에 채널 0~8개)
+        function fillBoard(game) {
+            game.board.forEach(cell => {
+                if (!(cell instanceof PropertyCell)) return;
+                cell.owner = Math.random() < 0.6 ? game.players[rand(game.players.length)] : null;
+                if (cell instanceof ServerCell) {
+                    cell.channels = { potato: 0, naengi: 0, darae: 0 };
+                    if (!cell.owner) return;
+                    const total = rand(9);
+                    cell.channels.potato = Math.min(2, rand(3), total);
+                    cell.channels.naengi = Math.min(3, rand(4), total - cell.channels.potato);
+                    cell.channels.darae = Math.min(3, total - cell.channels.potato - cell.channels.naengi);
+                }
+            });
+            game.fundAmount = 12000;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const ui = new KkutuUI();
+            window.ui = ui;
+            const game = new KkutuMarbleGame(ui, count, 100000, 'instant', names, {}, 'solo', null, { seed: 'iso-test' });
+            window.game = game;
+            ui.game = game;
+            const at = parseInt(q.get('at'), 10);
+            game.players.forEach((p, i) => { p.position = at >= 0 && at < 40 ? at : (i * 7) % 40; });
+            fillBoard(game);
+            ui.startGame();
+            ui.updateStatus();
+            ui.updateTokens();
+            document.getElementById('system-msg').textContent = '테스트 보드예요. 위 버튼으로 바꿔 볼 수 있어요.';
+            document.getElementById('btn-roll-dice').style.display = '';
+            document.getElementById('btn-end-turn').style.display = '';
+            for (let i = 0; i < 5; i++) ui.log(`테스트 로그 ${i + 1}: ${names[i % count]}님이 이동했어요.`);
+
+            // 도구 줄
+            const root = document.documentElement;
+            const marks = () => document.querySelectorAll('#test-bar button[data-attr]').forEach(b =>
+                b.setAttribute('aria-pressed', root.getAttribute(b.dataset.attr) === b.dataset.on ? 'true' : 'false'));
+            marks();
+            document.querySelectorAll('#test-bar button[data-attr]').forEach(b => b.addEventListener('click', () => {
+                const on = root.getAttribute(b.dataset.attr) === b.dataset.on;
+                root.setAttribute(b.dataset.attr, on ? b.dataset.off : b.dataset.on);
+                marks();
+                if (b.dataset.attr === 'data-iso') requestAnimationFrame(window.applyIsoLayout);
+                else requestAnimationFrame(() => ui.updateTokens());
+            }));
+            document.getElementById('test-shuffle').addEventListener('click', () => { fillBoard(game); ui.updateBoard(); });
+            document.getElementById('test-move').addEventListener('click', () => {
+                game.players.forEach(p => { p.position = (p.position + 1 + rand(6)) % 40; });
+                game.currentPlayerIndex = (game.currentPlayerIndex + 1) % game.players.length;
+                ui.updateStatus();
+                ui.updateTokens();
+            });
+            document.getElementById('test-stack').addEventListener('click', () => {
+                const at = rand(40);
+                game.players.forEach(p => { p.position = at; });
+                ui.updateTokens();
+            });
+            let selecting = false;
+            document.getElementById('test-select').addEventListener('click', (e) => {
+                selecting = !selecting;
+                e.currentTarget.setAttribute('aria-pressed', String(selecting));
+                document.querySelectorAll('#board .cell').forEach((c, i) => c.classList.toggle('clickable', selecting && i % 3 === 0));
+            });
+        });
+    </script>
+</body>
+
+</html>

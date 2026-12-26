@@ -22,6 +22,7 @@
             } catch (e) { }
             root.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
             root.setAttribute('data-design', design === 'classic' ? 'classic' : 'modern');
+            try { root.setAttribute('data-iso', localStorage.getItem('iso') === 'on' ? 'on' : 'off'); } catch (e) { root.setAttribute('data-iso', 'off'); }
             root.setAttribute('data-screen', 'main_lobby');
             // kkutu.site 안(iframe)에서 열면 왼쪽 위에 사이트 로고가 떠 있음 → 모바일 로비에서 그 줄을 비워 둠 (style.css)
             try { if (window.top !== window.self) root.setAttribute('data-embedded', ''); } catch (e) { root.setAttribute('data-embedded', ''); }
@@ -200,6 +201,13 @@
                         <button type="button" data-value="light">라이트</button>
                     </div>
                 </div>
+                <div class="settings-row iso-row">
+                    <span class="settings-label">보드 눕혀보기</span>
+                    <div class="settings-segment" id="iso-segment">
+                        <button type="button" data-value="off">끄기</button>
+                        <button type="button" data-value="on">켜기</button>
+                    </div>
+                </div>
                 <div class="settings-row">
                     <span class="settings-label">음악</span>
                     <div class="settings-segment" data-sound="music">
@@ -264,7 +272,7 @@
                     <tr><th>이동수단</th><td>주인이 자기 칸에 도착하면 다음 턴에 주사위 합 또는 차만큼 앞이나 뒤로 이동할 수 있어요</td></tr>
                     <tr><th>와일드카드</th><td>카드를 한 장 뽑아요</td></tr>
                     <tr><th>컴퓨터 금지</th><td>갇혀요. 내 차례에 더블이 나오면 바로 탈출하고, 3번 실패하면 다음 턴부터 정상적으로 움직여요</td></tr>
-                    <tr><th>끄투 서버 목록</th><td>다음 턴에 원하는 칸으로 이동해요. 이동수단(32번 칸) 주인에게 2,000핑을 내요</td></tr>
+                    <tr><th>끄투 서버 목록</th><td>다음 턴에 원하는 칸으로 이동해요. 이동수단 달달소(32번 칸, 고정) 주인에게 2,000핑을 내요</td></tr>
                     <tr><th>발전기금 수납처</th><td>기금을 내요. 낼 때마다 금액이 2,000핑씩 올라요 (처음 2,000핑)</td></tr>
                     <tr><th>발전기금 수령</th><td>쌓인 기금을 전부 받아요</td></tr>
                 </table>
