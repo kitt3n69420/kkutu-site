@@ -888,13 +888,10 @@ button:not(.room-card) { white-space: nowrap; }
     padding-bottom: 6px;
     margin-bottom: 6px;
 }
-/* 장문 맵: 칸 이름(줄임말) 아래 원래 글 — 띄어쓰기가 없어 아무 글자에서나 줄바꿈 */
-.tt-full {
-    max-width: 220px;
-    margin: -2px 0 6px;
-    font-size: 11px;
+/* 장문 맵: 제목이 긴 원래 글 — 띄어쓰기가 없어 아무 글자에서나 줄바꿈 */
+.tt-name.tt-long {
+    font-size: 12px;
     line-height: 1.4;
-    color: #94a3b8;
     overflow-wrap: anywhere;
 }
 .tt-row {

@@ -405,7 +405,6 @@ html[data-design="modern"][data-theme="light"] #cell-tooltip {
 
 html[data-design="modern"][data-theme="light"] .tt-name { color: var(--lt-strong); border-bottom-color: var(--lt-line); }
 html[data-design="modern"][data-theme="light"] .tt-row .tt-label { color: var(--lt-muted); }
-html[data-design="modern"][data-theme="light"] .tt-full { color: var(--lt-muted); }
 html[data-design="modern"][data-theme="light"] .tt-row .tt-value { color: var(--lt-text); }
 html[data-design="modern"][data-theme="light"] .tt-toll .tt-value { color: #dc2626; }
 html[data-design="modern"][data-theme="light"] .tt-price .tt-value { color: var(--lt-gold); }

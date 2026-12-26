@@ -131,7 +131,8 @@ function josaQ(word, withBatchim, withoutBatchim) {
 //   groups A~E: 서버 칸 그룹 (섞어서 필요한 만큼 씀), tourism: 관광지 5·25번, transport: 이동수단 15·28번
 //   fixedTransport: 32번 이동수단 (끄투 서버 목록 칸에서 이용료를 받음, 섞기에도 고정)
 //   lastTourism: 39번 관광지(가장 비싼 칸) 이름. 없으면 tourism 후보에서 하나 더 뽑음
-//   unit: 카드·안내 문구에서 땅을 부르는 말
+//   unit: 카드·안내 문구에서 땅을 부르는 말, domain: 구매·도메인 분배에서 땅을 부르는 말
+//   money: 돈 단위. 금액은 게임 안에서 늘 핑으로 계산하고, 보여 줄 때만 rate핑 = 1(name)로 바꾼다
 //   이름 항목: '이름' 또는 ['원래 글', '줄임말'] — 줄임말이 칸 이름이 되고, 원래 글은 칸 정보·구매 창에 보인다
 //     줄임말의 '|'는 모바일 보드에서 줄을 바꾸는 자리 (칸 이름에는 안 들어감)
 //   원래 글의 첫 8글자가 같은 두 항목은 한 판에 같이 나오지 않는다 (먼저 놓인 칸이 남음)
@@ -140,6 +141,8 @@ const GAME_MAPS = {
     free: {
         label: '프리서버',
         unit: '서버',
+        domain: '도메인',
+        money: { name: '핑', noun: '핑', rate: 1 },
         groups: {
             A: ["DE LZB 끄투", "바로끄투", "티에프끄투", "라이트끄투", "스카이끄투", "개미끄투", "연끄투"],
             B: ["쯔투온라인", "레전드끄투", "끄투엔", "이름 없는 끄투", "철팽끄투", "행성끄투", "음악끄투", "카투", "호박파이 끄투", "차누끄투", "휴산끄투", "끄투게임", "파얼끄투"],
@@ -157,36 +160,72 @@ const GAME_MAPS = {
     long: {
         label: '장문',
         unit: '장문',
+        domain: '단어',
+        money: { name: '점', noun: '점수', rate: 10 },   // 1점 = 10핑
+        // 짧은 장문일수록 앞쪽(싼) 그룹, 긴 장문일수록 뒤쪽(비싼) 그룹
         groups: {
-            A: [
-                ["국가보위에관한특별조치법제오조제사항에의한동원대상지역내의토지의수용사용에관한특별조치령에의하여수용사용된토지의정리에관한특별조치법", "국가보위"],
-                ["냠냠이와요추방당한아가씨의몬스터를먹을수록강해지는스킬은한끼에한레벨업하는전대미문의최강스킬이었습니다삼일만에인류최강이되었사와요", "냠냠이|와요"],
-                ["이세상은이미내가구해부와권력을손에넣었고여기사나여마왕과성에서즐겁게살고있으니나말고다른용사는이제더이상이세계에오지마시길바랍니다", "이세상"],
-                ["믿었던동료들에게던전오지에서살해당할뻔했지만기프트무한뽑기로레벨9999의동료들을손에넣어전파티멤버와세계에복수앤드참교육합니다", "믿었던"],
-                ["약혼파기를노리고기억상실인척했더니냉담하던약혼자가기억을잃기전의넌나에게완전히푹빠져있었다는말도안되는거짓말을하기시작했다", "약혼파기"]
+            A: [   // 가장 짧은 장문 (1~8번, 가장 싼 칸)
+                ["나의히어로아카데미아", "나의|히어로"],
+                ["동대문역사문화공원역", "동대문|역사"],
+                ["마법소녀마도카마기카", "마법|소녀"],
+                ["식샤를합시다3비긴즈", "식샤를|합시다"],
+                ["장난을잘치는타카기양", "타카|기양"],
+                ["개와가위는쓰기나름", "개와|가위"],
+                ["기체크로마토그래피", "기체|크로마토"],
+                ["까막바늘까치밥나무", "까막|바늘"],
+                ["다이크로뮴산나트륨", "다이|크로뮴"],
+                ["댕기머리탐정김영서", "댕기|머리"],
+                ["면사포를쓰고픈남자", "면사|포를"],
+                ["을종배당이자소득세", "을종|배당"],
+                ["이멋진세계에축복을", "이멋진|세계"],
+                ["이상한나라의앨리스", "이상한|나라"],
+                ["트라이앵글포메이션", "트라이|앵글"]
             ],
             B: [
-                ["티타임을위하여착한사람문성현열린사회와그적들눈사람속의검은항아리씨앗불목마른계절술먹고담배피우는엄마목련꽃그늘아래서", "티타임"],
-                ["이제일하고싶지않습니다모험가따위그만두겠습니다이제와서잘해줄테니돌아오라고해도거절합니다저는절대일하지않습니다", "이제|일하고"],
-                ["악역영애로환생실패해서진짜히로인이되어버렸습니다악역영애오빠와의가족엔딩을포기하고연인엔딩을목표로합니다", "악역영애"],
-                ["현역프로미소녀라이트노벨작가가알려드립니다라이트노벨을읽는것도즐겁지만써보면더즐거울지도몰라요", "현역프로"],
-                ["너따위가마왕을이길수있다고생각하지마라며용사파티에서추방되었으니왕도에서멋대로살고싶다", "너따위가"],
-                ["사랑하긴했었나요스쳐가는인연이엇나요짧지않은우리함께했던시간들이자꾸내마음을가둬두네", "사랑하긴"],
-                ["인기라이트노벨작가인남고생이연하의클래스메이트이자성우인여자아이에게목을졸리고있다", "인기|라이트"],
-                ["이세계에서펜션을시작했습니다세계유일의흑마녀입니다만이힘은고객님을위해쓰겠습니다", "이세계|펜션"],
-                ["이하응초상일괄흑단령포본금관조복본와룡관학창의본흑건청포본복건심의본", "이하응"],
-                ["이나즈마타타라스나지역에존재했을가능성이있는중대한역사사건분석자료", "이나즈마"]
+                ["트로피카나퓨어주스오렌지100퍼센트", "트로피|카나"],
+                ["건전가정의례의정착및지원에관한법률", "건전|가정"],
+                ["국제연합팔레스타인난민구제사업기관", "국제|연합"],
+                ["아시아아프리카라틴아메리카문화회의", "문화|회의"],
+                ["이소익스플로시브보디웨이트점프스쾃", "점프|스쾃"],
+                ["이멋진세계에축복을판타스틱데이즈", "판타|스틱"],
+                ["장곡사철조약사여래좌상부석조대좌", "장곡사|철조"],
+                ["지독하게끌어안고지독하게키스하고", "지독|하게"],
+                ["권선징악은옛적의옳으신말씀이니", "권선|징악"],
+                ["늠름하게뛰어다니는하이드로펌프", "하이드로|펌프"],
+                ["역시내청춘러브코메디는잘못됐다", "역시내|청춘"],
+                ["리제로부터시작하는이세계생활", "리제로"],
+                ["트라이메틸렌트라이나이트라민", "트라이|메틸렌"],
+                ["다이오드트랜지스터논리회로", "논리|회로"],
+                ["사이클로헥실설파민산나트륨", "사이클로|헥실"],
+                ["소비에트사회주의공화국연방", "소비|에트"],
+                ["스리랑카민주사회주의공화국", "스리|랑카"],
+                ["자라투스트라는이렇게말했다", "자라투|스트라"],
+                ["지금남편이무슨말을하는거지", "지금|남편이"],
+                ["아픈것아아픈것아날아가라", "아픈|것아"],
+                ["이윤율의경향적저하의법칙", "이윤|율의"],
+                ["인간적인너무나인간적인것", "인간|적인"],
+                ["터미네이터미래전쟁의시작", "터미|네이터"],
+                ["값을매길수없는건희망뿐", "값을|매길"],
+                ["관촉사석조미륵보살입상", "관촉사|석조"],
+                ["기교소녀는상처받지않아", "기교|소녀"],
+                ["기체크로마토질량분석법", "질량|분석법"],
+                ["리액터그레이드지르코늄", "리액터"],
+                ["법천사지광국사현묘탑비", "법천|사지"],
+                ["상자는마가붙는물밑바닥", "물밑|바닥"],
+                ["줘쟝화산암벽화문화경관", "줘쟝|화산"],
+                ["키위맛쿠키의소중한열쇠", "키위맛|쿠키"],
+                ["타르타르산안티모닐칼륨", "타르|타르산"]
             ],
             C: [
                 ["이세계에서돌아온아저씨가부성스킬로파더콤아가씨들을헤롱헤롱", "이세계|아저씨"],
                 ["터무니없는스킬로이세계방랑밥01돼지고기생강구이전설의마수", "이세계|방랑밥"],
                 ["라이트노벨을읽는것도즐겁지만써보면더즐거울지도몰라요", "라이트|노벨"],
-                ["사랑이다연심이다를단속하는나에게봄이찾아왔기에무질서", "사랑이다"],
+                ["사랑이다연심이다를단속하는나에게봄이찾아왔기에무질서", "사랑|이다"],
                 ["가끔씩툭하고러시아어로부끄러워하는옆자리의아랴양", "가끔씩|툭하고"],
                 ["가챠를돌려동료를늘리고최강의미소녀군단을만들자", "가챠를|돌려"],
-                ["다른모든눈송이와아주비슷하게생긴단하나의눈송이", "다른모든"],
-                ["이억빚을진내게우주님이가르쳐준운이풀리는말버릇", "이억빚을"],
-                ["널오타쿠로만들어줄테니까날리얼충으로만들어줘", "널|오타쿠로"],
+                ["다른모든눈송이와아주비슷하게생긴단하나의눈송이", "다른|모든"],
+                ["이억빚을진내게우주님이가르쳐준운이풀리는말버릇", "이억|빚을"],
+                ["널오타쿠로만들어줄테니까날리얼충으로만들어줘", "오타쿠|리얼충"],
                 ["다른사람과하는러브코미디는용서하지않을거니까", "다른|사람과"],
                 ["드레스차림의내가높으신분들의가정교사가된사건", "드레스|차림"],
                 ["로또400억에당첨되었지만이세계로이주한다", "로또|400억"],
@@ -199,56 +238,23 @@ const GAME_MAPS = {
                 ["기동전사건담역습의샤아벨토치카칠드런", "역습의|샤아"]
             ],
             D: [
-                ["트로피카나퓨어주스오렌지100퍼센트", "트로피|카나"],
-                ["건전가정의례의정착및지원에관한법률", "건전가정"],
-                ["국제연합팔레스타인난민구제사업기관", "국제연합"],
-                ["아시아아프리카라틴아메리카문화회의", "아시아|아프리카"],
-                ["이소익스플로시브보디웨이트점프스쾃", "이소익스"],
-                ["이멋진세계에축복을판타스틱데이즈", "판타스틱|데이즈"],
-                ["장곡사철조약사여래좌상부석조대좌", "장곡사|철조"],
-                ["지독하게끌어안고지독하게키스하고", "지독하게"],
-                ["권선징악은옛적의옳으신말씀이니", "권선징악"],
-                ["늠름하게뛰어다니는하이드로펌프", "늠름하게"],
-                ["역시내청춘러브코메디는잘못됐다", "역시내|청춘"],
-                ["리제로부터시작하는이세계생활", "리제로"],
-                ["트라이메틸렌트라이나이트라민", "트라이|메틸렌"],
-                ["다이오드트랜지스터논리회로", "다이오드"],
-                ["사이클로헥실설파민산나트륨", "사이클로|헥실"],
-                ["소비에트사회주의공화국연방", "소비에트"],
-                ["스리랑카민주사회주의공화국", "스리랑카"],
-                ["자라투스트라는이렇게말했다", "자라|투스트라"],
-                ["지금남편이무슨말을하는거지", "지금|남편이"],
-                ["아픈것아아픈것아날아가라", "아픈것아"],
-                ["이윤율의경향적저하의법칙", "이윤율의"],
-                ["인간적인너무나인간적인것", "인간적인"],
-                ["터미네이터미래전쟁의시작", "터미|네이터"],
-                ["값을매길수없는건희망뿐", "값을매길"],
-                ["관촉사석조미륵보살입상", "관촉사|석조"],
-                ["기교소녀는상처받지않아", "기교소녀"],
-                ["기체크로마토질량분석법", "질량|분석법"],
-                ["리액터그레이드지르코늄", "리액터"],
-                ["법천사지광국사현묘탑비", "법천사지"],
-                ["상자는마가붙는물밑바닥", "상자는"],
-                ["줘쟝화산암벽화문화경관", "줘쟝화산"],
-                ["키위맛쿠키의소중한열쇠", "키위맛|쿠키"],
-                ["타르타르산안티모닐칼륨", "타르|타르산"]
+                ["티타임을위하여착한사람문성현열린사회와그적들눈사람속의검은항아리씨앗불목마른계절술먹고담배피우는엄마목련꽃그늘아래서", "티타임"],
+                ["이제일하고싶지않습니다모험가따위그만두겠습니다이제와서잘해줄테니돌아오라고해도거절합니다저는절대일하지않습니다", "이제|일하고"],
+                ["악역영애로환생실패해서진짜히로인이되어버렸습니다악역영애오빠와의가족엔딩을포기하고연인엔딩을목표로합니다", "악역|영애"],
+                ["현역프로미소녀라이트노벨작가가알려드립니다라이트노벨을읽는것도즐겁지만써보면더즐거울지도몰라요", "현역|프로"],
+                ["너따위가마왕을이길수있다고생각하지마라며용사파티에서추방되었으니왕도에서멋대로살고싶다", "너따위가"],
+                ["사랑하긴했었나요스쳐가는인연이엇나요짧지않은우리함께했던시간들이자꾸내마음을가둬두네", "사랑|하긴"],
+                ["인기라이트노벨작가인남고생이연하의클래스메이트이자성우인여자아이에게목을졸리고있다", "인기|라이트"],
+                ["이세계에서펜션을시작했습니다세계유일의흑마녀입니다만이힘은고객님을위해쓰겠습니다", "이세계|펜션"],
+                ["이하응초상일괄흑단령포본금관조복본와룡관학창의본흑건청포본복건심의본", "이하응"],
+                ["이나즈마타타라스나지역에존재했을가능성이있는중대한역사사건분석자료", "이나|즈마"]
             ],
-            E: [
-                ["나의히어로아카데미아", "나의|히어로"],
-                ["동대문역사문화공원역", "동대문|역사"],
-                ["마법소녀마도카마기카", "마법소녀"],
-                ["식샤를합시다3비긴즈", "식샤를|합시다"],
-                ["장난을잘치는타카기양", "장난을|잘치는"],
-                ["개와가위는쓰기나름", "개와가위"],
-                ["기체크로마토그래피", "기체|크로마토"],
-                ["까막바늘까치밥나무", "까막바늘"],
-                ["다이크로뮴산나트륨", "다이|크로뮴"],
-                ["댕기머리탐정김영서", "댕기머리"],
-                ["면사포를쓰고픈남자", "면사포를"],
-                ["을종배당이자소득세", "을종배당"],
-                ["이멋진세계에축복을", "이멋진|세계"],
-                ["이상한나라의앨리스", "이상한|나라"],
-                ["트라이앵글포메이션", "트라이|앵글"]
+            E: [   // 가장 긴 장문 (36·37번, 가장 비싼 칸)
+                ["국가보위에관한특별조치법제오조제사항에의한동원대상지역내의토지의수용사용에관한특별조치령에의하여수용사용된토지의정리에관한특별조치법", "국가|보위"],
+                ["냠냠이와요추방당한아가씨의몬스터를먹을수록강해지는스킬은한끼에한레벨업하는전대미문의최강스킬이었습니다삼일만에인류최강이되었사와요", "냠냠이|와요"],
+                ["이세상은이미내가구해부와권력을손에넣었고여기사나여마왕과성에서즐겁게살고있으니나말고다른용사는이제더이상이세계에오지마시길바랍니다", "이세상"],
+                ["믿었던동료들에게던전오지에서살해당할뻔했지만기프트무한뽑기로레벨9999의동료들을손에넣어전파티멤버와세계에복수앤드참교육합니다", "믿었던"],
+                ["약혼파기를노리고기억상실인척했더니냉담하던약혼자가기억을잃기전의넌나에게완전히푹빠져있었다는말도안되는거짓말을하기시작했다", "약혼|파기"]
             ]
         },
         tourism: ["이리듐", "기동돓", "기쁨", "다이디뮴"],   // 5, 25, 39번 (4개 중 3개)
@@ -303,11 +309,11 @@ class Player {
             }
 
             if (itemUse === 'freePass' && isToll && this.inventory.freePass > 0) {
-                await game.ui.log(`[아이템] ${this.name}님이 ${josaQ(game.cardName('freePass'), '을', '를')} 사용하여 통행료 ${amount}핑을 면제받았습니다!`);
+                await game.ui.log(`[아이템] ${this.name}님이 ${josaQ(game.cardName('freePass'), '을', '를')} 사용하여 통행료 ${game.money(amount)}을 면제받았습니다!`);
                 this.inventory.freePass--;
                 return 0;
             } else if (itemUse === 'goldenCard' && this.inventory.goldenCard > 0) {
-                await game.ui.log(`[아이템] ${this.name}님이 ${josaQ(game.cardName('goldenCard'), '을', '를')} 사용하여 ${amount}핑 지불을 방어했습니다!`);
+                await game.ui.log(`[아이템] ${this.name}님이 ${josaQ(game.cardName('goldenCard'), '을', '를')} 사용하여 ${game.money(amount)} 지불을 방어했습니다!`);
                 this.inventory.goldenCard--;
                 return 0;
             }
@@ -424,6 +430,31 @@ function wildcardText(id, map, field) {
     return (map === 'long' && t.long && t.long[field]) || t[field] || (field === 'name' ? id : '');
 }
 
+/** 핑 금액 → 맵 단위의 수 (장문 맵: 10핑 = 1점, 정수로 반올림) */
+function moneyValue(amount, map) {
+    const rate = (GAME_MAPS[map] || GAME_MAPS.free).money.rate;
+    return rate === 1 ? amount : Math.round(amount / rate);
+}
+
+/** 핑 금액 → 화면 글자. sep이면 천 단위 쉼표 (예: 장문 맵 15000 → "1,500점") */
+function formatMoney(amount, map, sep) {
+    const v = moneyValue(amount, map);
+    return (sep ? v.toLocaleString() : String(v)) + (GAME_MAPS[map] || GAME_MAPS.free).money.name;
+}
+
+/** 카드 설명 속 "2000핑"·"0원"을 맵 단위로, 숫자 없는 "핑"은 그 맵의 돈 이름으로 (프리서버 맵은 그대로) */
+function convertMoneyText(text, map) {
+    const m = (GAME_MAPS[map] || GAME_MAPS.free).money;
+    if (m.rate === 1) return text;
+    return text
+        .replace(/(\d[\d,]*)\s*(?:핑|원)/g, (_, n) => formatMoney(Number(n.replace(/,/g, '')), map, n.includes(',')))
+        .replace(/핑(으로|로|을|를|이|가|은|는|과|와)?/g, (_, particle) => {
+            if (!particle) return m.noun;
+            const pairs = { 을: ['을', '를'], 를: ['을', '를'], 이: ['이', '가'], 가: ['이', '가'], 은: ['은', '는'], 는: ['은', '는'], 과: ['과', '와'], 와: ['과', '와'], 으로: ['으로', '로'], 로: ['으로', '로'] };
+            return josa(m.noun, pairs[particle][0], pairs[particle][1]);
+        });
+}
+
 class WildcardDeck {
     constructor() {
         this.cards = [
@@ -530,8 +561,8 @@ class WildcardDeck {
                     const servers = p.properties.filter(prop => prop instanceof ServerCell).sort((a, b) => b.getTotalValue() - a.getTotalValue());
                     if (servers.length > 0) {
                         const server = servers[0];
-                        const sellPrice = server.getTotalValue() / 2;
-                        await g.ui.log(`[${g.cardName('shutdown')}] ${server.name} ${josa(g.unit, '을', '를')} 반값(${sellPrice}핑)에 팝니다.`);
+                        const sellPrice = g.roundMoney(server.getTotalValue() / 2);
+                        await g.ui.log(`[${g.cardName('shutdown')}] ${server.name} ${josa(g.unit, '을', '를')} 반값(${g.money(sellPrice)})에 팝니다.`);
                         p.receive(sellPrice, g);
                         releaseCell(server);
                         p.properties = p.properties.filter(prop => prop !== server);
@@ -549,7 +580,7 @@ class WildcardDeck {
                             cost += prop.channels.darae * 2000 + prop.channels.naengi * 1500 + prop.channels.potato * 1000;
                         }
                     });
-                    await g.ui.log(`[${g.cardName('repair')}] 채널 비용으로 ${cost}핑을 청구합니다.`);
+                    await g.ui.log(`[${g.cardName('repair')}] 채널 비용으로 ${g.money(cost)}을 청구합니다.`);
                     if (cost > 0) {
                         const paid = await p.pay(cost, g);
                         if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); }
@@ -564,7 +595,7 @@ class WildcardDeck {
                             cost += prop.channels.darae * 1500 + prop.channels.naengi * 1000 + prop.channels.potato * 600;
                         }
                     });
-                    await g.ui.log(`[${g.cardName('serverFee')}] 채널 비용으로 ${cost}핑을 청구합니다.`);
+                    await g.ui.log(`[${g.cardName('serverFee')}] 채널 비용으로 ${g.money(cost)}을 청구합니다.`);
                     if (cost > 0) {
                         const paid = await p.pay(cost, g);
                         if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); }
@@ -579,7 +610,7 @@ class WildcardDeck {
                             cost += prop.channels.darae * 1000 + prop.channels.naengi * 600 + prop.channels.potato * 300;
                         }
                     });
-                    await g.ui.log(`[${g.cardName('hireAdmin')}] 채널 비용으로 ${cost}핑을 청구합니다.`);
+                    await g.ui.log(`[${g.cardName('hireAdmin')}] 채널 비용으로 ${g.money(cost)}을 청구합니다.`);
                     if (cost > 0) {
                         const paid = await p.pay(cost, g);
                         if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); }
@@ -614,10 +645,10 @@ class WildcardDeck {
                     const betEven = (prediction === 'even');
 
                     if (isEven === betEven) {
-                        await g.ui.log(`주사위 합: ${diceSum}. 예측 성공! ${diceSum * 500}핑 획득.`); p.receive(diceSum * 500, g);
+                        await g.ui.log(`주사위 합: ${diceSum}. 예측 성공! ${g.money(diceSum * 500)} 획득.`); p.receive(diceSum * 500, g);
                     }
                     else {
-                        await g.ui.log(`주사위 합: ${diceSum}. 예측 실패! ${diceSum * 500}핑 잃음.`); await p.pay(diceSum * 500, g);
+                        await g.ui.log(`주사위 합: ${diceSum}. 예측 실패! ${g.money(diceSum * 500)} 잃음.`); await p.pay(diceSum * 500, g);
                     }
                 }
             },
@@ -675,7 +706,7 @@ class WildcardDeck {
             },
             {
                 id: 'yummy', action: async (g, p) => {
-                    await g.ui.log(`[기금 획득] 누적된 기금 ${g.fundAmount}핑 획득!`);
+                    await g.ui.log(`[기금 획득] 누적된 기금 ${g.money(g.fundAmount)} 획득!`);
                     p.receive(g.fundAmount, g);
                     g.fundAmount = 0;
                     g.ui.updateBoard();
@@ -693,9 +724,9 @@ class WildcardDeck {
                             const s = upgradeableServers[decision];
 
                             const channelOptions = [];
-                            if (s.channels.darae < 3) channelOptions.push({ value: 'darae', label: `다래 채널 (${s.prices.darae}핑, ${s.channels.darae}/3)` });
-                            if (s.channels.naengi < 3) channelOptions.push({ value: 'naengi', label: `냉이 채널 (${s.prices.naengi}핑, ${s.channels.naengi}/3)` });
-                            if (s.channels.potato < 2) channelOptions.push({ value: 'potato', label: `감자 채널 (${s.prices.potato}핑, ${s.channels.potato}/2)` });
+                            if (s.channels.darae < 3) channelOptions.push({ value: 'darae', label: `다래 채널 (${g.money(s.prices.darae)}, ${s.channels.darae}/3)` });
+                            if (s.channels.naengi < 3) channelOptions.push({ value: 'naengi', label: `냉이 채널 (${g.money(s.prices.naengi)}, ${s.channels.naengi}/3)` });
+                            if (s.channels.potato < 2) channelOptions.push({ value: 'potato', label: `감자 채널 (${g.money(s.prices.potato)}, ${s.channels.potato}/2)` });
 
                             const type = channelOptions.length > 0
                                 ? await g.ui.promptSelect(`'${s.name}' 채널 선택`, '설치할 채널 종류를 선택하세요.', channelOptions)
@@ -725,7 +756,7 @@ class WildcardDeck {
                 }
             },
             { id: 'legend', action: async (g, p) => await g.movePlayerTo(p, g.getBoardPos(39), true) },
-            { id: 'home', action: async (g, p) => { await g.movePlayerTo(p, 0, true, true); await g.ui.log("출발지로 돌아가 5000핑을 받았습니다."); } },
+            { id: 'home', action: async (g, p) => { await g.movePlayerTo(p, 0, true, true); await g.ui.log(`출발지로 돌아가 ${g.money(5000)}을 받았습니다.`); } },
             { id: 'freePass', action: async (g, p) => { p.inventory.freePass++; await g.ui.log(`[획득] '${g.cardName('freePass')}' 획득!`); } },
             { id: 'fakePass', action: async (g, p) => { await g.ui.log(`[획득] '${g.cardName('fakePass')}' 획득!`); } },
             { id: 'goldenCard', action: async (g, p) => { p.inventory.goldenCard++; await g.ui.log(`[획득] '${g.cardName('goldenCard')}' 획득!`); } },
@@ -787,12 +818,12 @@ class WildcardDeck {
                     }
                     const land = (await g.nextRandom('speculator')).pick(emptyLands);
                     const buyPrice = land.price * 2;
-                    await g.ui.log(`[${g.cardName('speculator')}] '${land.name}' 땅이 선택되었습니다! 2배 가격(${buyPrice}핑)에 구입 가능합니다.`);
+                    await g.ui.log(`[${g.cardName('speculator')}] '${land.name}' 땅이 선택되었습니다! 2배 가격(${g.money(buyPrice)})에 구입 가능합니다.`);
                     if (p.money < buyPrice) {
                         await g.ui.log(`[${g.cardName('speculator')}] 자금이 부족하여 구입할 수 없습니다.`);
                         return;
                     }
-                    const confirmed = await g.ui.confirm(`'${land.name}'을(를) ${buyPrice}핑(2배 가격)에 구입하시겠습니까?`);
+                    const confirmed = await g.ui.confirm(`'${land.name}'을(를) ${g.money(buyPrice)}(2배 가격)에 구입하시겠습니까?`);
                     if (confirmed) {
                         p.money -= buyPrice;
                         g.ui.animateMoney(p, buyPrice, 'minus');
@@ -801,7 +832,7 @@ class WildcardDeck {
                         p.properties.push(land);
                         g.ui.playSFX('purchase');
                         g.ui.playVoice('purchasecomplete');
-                        await g.ui.log(`[${g.cardName('speculator')}] '${land.name}' 구입 완료! (${buyPrice}핑 지불)`);
+                        await g.ui.log(`[${g.cardName('speculator')}] '${land.name}' 구입 완료! (${g.money(buyPrice)} 지불)`);
                         g.ui.updateBoard();
                         g.ui.updateStatus();
                         g.checkAndDeclareMonopolyWin(p);
@@ -1037,7 +1068,7 @@ class KkutuMarbleGame {
 
     /** 카드 설명 (wildcards.js) — {39}는 원래 39번 칸 이름, {15:을}은 이름 + 조사 */
     cardDesc(id) {
-        return wildcardText(id, this.map, 'desc').replace(/\{(\d+)(?::([^}]+))?\}/g, (m, idx, particle) => {
+        return convertMoneyText(wildcardText(id, this.map, 'desc'), this.map).replace(/\{(\d+)(?::([^}]+))?\}/g, (m, idx, particle) => {
             const cell = this.board[this.getBoardPos(Number(idx))];
             if (!cell) return m;
             if (!particle) return cell.name;
@@ -1050,6 +1081,41 @@ class KkutuMarbleGame {
     /** 카드·안내 문구에서 땅을 부르는 말 (프리서버 맵: 서버, 장문 맵: 장문) */
     get unit() {
         return GAME_MAPS[this.map].unit;
+    }
+
+    /** 구매·분배에서 땅을 부르는 말 (프리서버 맵: 도메인, 장문 맵: 단어) */
+    get domain() {
+        return GAME_MAPS[this.map].domain;
+    }
+
+    /** 돈 단위 이름 (프리서버 맵: 핑, 장문 맵: 점) */
+    get moneyName() {
+        return GAME_MAPS[this.map].money.name;
+    }
+
+    /** 핑 금액을 화면 글자로: money(15000) → "15000핑" / 장문 맵 "1500점". sep이면 천 단위 쉼표 */
+    money(amount, sep) {
+        return formatMoney(amount, this.map, sep);
+    }
+
+    /** 단위 없이 수만: 보드 칸 가격처럼 단위를 따로 꾸밀 때 */
+    moneyNum(amount, sep) {
+        const v = moneyValue(amount, this.map);
+        return sep ? v.toLocaleString() : String(v);
+    }
+
+    /** 화면에 입력한 금액(맵 단위) → 핑. 소수는 버림 (예전 parseInt와 같음) */
+    moneyFromInput(value) {
+        return Math.trunc(Number(value) || 0) * GAME_MAPS[this.map].money.rate;
+    }
+
+    /**
+     * 배율·반값으로 계산한 금액을 맵 단위로 반올림: 장문 맵은 10핑(1점) 단위라 점수에 소수가 생기지 않음.
+     * 프리서버 맵은 그대로 (기존 계산과 같음)
+     */
+    roundMoney(amount) {
+        const rate = GAME_MAPS[this.map].money.rate;
+        return rate === 1 ? amount : Math.round(amount / rate) * rate;
     }
 
     getBoardPos(originalIndex) {
@@ -1188,7 +1254,7 @@ class KkutuMarbleGame {
             const serverCount = this.board.filter(c => c instanceof ServerCell).length;
             this.draftMaxTurns = Math.ceil(serverCount / this.players.length) + 2;
             this.draftTurnsUsed = this.players.map(() => 0);
-            await this.ui.log(`도메인 분배 룰 시작: ${this.unit} 칸을 하나씩 가져가세요. (특수 칸 제외, 각자 최대 ${this.draftMaxTurns}턴 / 패스도 1턴)`);
+            await this.ui.log(`${this.domain} 분배 룰 시작: ${this.unit} 칸을 하나씩 가져가세요. (특수 칸 제외, 각자 최대 ${this.draftMaxTurns}턴 / 패스도 1턴)`);
             this.draftQueue = this.players.map((_, i) => i);
             this.draftIndex = 0;
             this.draftDirection = 1;
@@ -1242,7 +1308,7 @@ class KkutuMarbleGame {
                 cell.owner = p;
                 cell.tollMultiplier = 1.0;
                 p.properties.push(cell);
-                await this.ui.log(`${p.name}님이 '${cell.name}' 도메인을 선택했습니다.`);
+                await this.ui.log(`${p.name}님이 '${cell.name}' ${josa(this.domain, '을', '를')} 선택했습니다.`);
                 this.ui.updateBoard();
                 this.ui.updateStatus();
                 if (!this.checkAndDeclareMonopolyWin(p)) this.nextDraftTurn();
@@ -1427,7 +1493,7 @@ class KkutuMarbleGame {
             
             // 주사위 굴림 등으로 인한 이동 중 출발지 통과 처리
             if (currentPos === 0 && dir > 0) {
-                await this.ui.log(`${player.name}님이 출발지를 지나가며 출석 보상 5000핑을 받습니다.`);
+                await this.ui.log(`${player.name}님이 출발지를 지나가며 출석 보상 ${this.money(5000)}을 받습니다.`);
                 player.receive(5000, this);
                 await this.applySurchargeOnPassStart(player);
             }
@@ -1467,7 +1533,7 @@ class KkutuMarbleGame {
                 player.position = currentPos;
                 
                 if (checkStart && isForward && currentPos === 0) {
-                    await this.ui.log(`${player.name}님이 출발지를 지나가며 출석 보상 5000핑을 받습니다.`);
+                    await this.ui.log(`${player.name}님이 출발지를 지나가며 출석 보상 ${this.money(5000)}을 받습니다.`);
                     player.receive(5000, this);
                     await this.applySurchargeOnPassStart(player);
                 }
@@ -1528,6 +1594,7 @@ class KkutuMarbleGame {
                     toll = Math.round(toll * multiplier);
                     if (multiplier > 1.0) surchargeNote = ` (${multiplier.toFixed(1)}배 할증)`;
                 }
+                toll = this.roundMoney(toll);   // 장문 맵: 1점 단위 (뒤의 2배들은 단위를 유지함)
                 if (this.globalDoubleToll > 0) {
                     const multiplier = Math.pow(2, this.globalDoubleToll);
                     toll *= multiplier;
@@ -1542,9 +1609,9 @@ class KkutuMarbleGame {
 
                 this.ui.playVoice('payfee');
                 if (isPowerOutage) {
-                    await this.ui.log(`[${this.cardName('outage')}] '${cell.name}'의 통행료는 0핑입니다.`);
+                    await this.ui.log(`[${this.cardName('outage')}] '${cell.name}'의 통행료는 ${this.money(0)}입니다.`);
                 } else {
-                    await this.ui.log(`${player.name}님이 ${cell.owner.name}님에게 통행료 ${toll}핑을 지불해야 합니다.${surchargeNote}`);
+                    await this.ui.log(`${player.name}님이 ${cell.owner.name}님에게 통행료 ${this.money(toll)}을 지불해야 합니다.${surchargeNote}`);
                 }
 
                 const nominalToll = cell instanceof ServerCell
@@ -1557,7 +1624,7 @@ class KkutuMarbleGame {
                         return t;
                     })()
                     : cell.baseToll;
-                const buyoutCost = Math.round(nominalToll * (cell.tollMultiplier + 1.5));
+                const buyoutCost = this.roundMoney(Math.round(nominalToll * (cell.tollMultiplier + 1.5)));
                 const canAffordBuyout = player.money >= buyoutCost;
                 const action = await this.ui.promptTollOrBuyout(player, cell, toll, buyoutCost, this.rules.landBuyout && canAffordBuyout);
 
@@ -1573,7 +1640,7 @@ class KkutuMarbleGame {
                     player.properties.push(cell);
                     this.ui.playSFX('purchase');
                     this.ui.playVoice('purchasecomplete');
-                    await this.ui.log(`${player.name}님이 '${cell.name}'을(를) ${buyoutCost}핑에 인수했습니다!`);
+                    await this.ui.log(`${player.name}님이 '${cell.name}'을(를) ${this.money(buyoutCost)}에 인수했습니다!`);
                     this.ui.updateBoard();
                     this.ui.updateStatus();
                     if (this.checkAndDeclareMonopolyWin(player)) return;
@@ -1608,7 +1675,7 @@ class KkutuMarbleGame {
                 const canBuyChannels = cell instanceof ServerCell;
 
                 if (!isOwned && player.money < cell.price) {
-                    await this.ui.log(`자본이 부족하여 도메인 구매를 건너뜁니다.`);
+                    await this.ui.log(`자본이 부족하여 ${this.domain} 구매를 건너뜁니다.`);
                     return;
                 }
 
@@ -1628,7 +1695,7 @@ class KkutuMarbleGame {
                             cell.owner = player;
                             cell.tollMultiplier = 1.0;
                             player.properties.push(cell);
-                            await this.ui.log(`'${cell.name}' 도메인 구매 완료.`);
+                            await this.ui.log(`'${cell.name}' ${this.domain} 구매 완료.`);
                             this.ui.updateBoard();
                             this.ui.updateStatus();
                             // 독점은 도메인을 사는 순간 완성되므로 채널 설치 결과와 상관없이 바로 판정
@@ -1650,7 +1717,7 @@ class KkutuMarbleGame {
                                 }
                                 // 서버에서 직접 잔액 검증 (클라이언트 우회 방지)
                                 if (totalCost > player.money) {
-                                    await this.ui.log(`[구매 오류] 채널 설치 잔액 부족 (필요: ${totalCost}핑, 보유: ${player.money}핑)`);
+                                    await this.ui.log(`[구매 오류] 채널 설치 잔액 부족 (필요: ${this.money(totalCost)}, 보유: ${this.money(player.money)})`);
                                     return;
                                 }
                                 this.ui.playSFX('purchase');
@@ -1660,7 +1727,7 @@ class KkutuMarbleGame {
                                 cell.channels.darae = newDarae;
                                 cell.channels.naengi = newNaengi;
                                 cell.channels.potato = newPotato;
-                                await this.ui.log(`   + 채널 설치 완료 (${totalCost}핑 소모)`);
+                                await this.ui.log(`   + 채널 설치 완료 (${this.money(totalCost)} 소모)`);
                             }
                         }
                         this.ui.updateBoard();
@@ -1699,7 +1766,7 @@ class KkutuMarbleGame {
                         spaceTargetCell.owner !== player &&
                         spaceTargetCell.owner.teamId === player.teamId;
                     if (spaceTargetCell.owner && spaceTargetCell.owner !== player && !spaceOwnerIsTeammate) {
-                        await this.ui.log(`끄투 서버 목록! ${spaceTargetCell.name} 소유자 ${spaceTargetCell.owner.name}님에게 2000핑을 지불합니다.`);
+                        await this.ui.log(`끄투 서버 목록! ${spaceTargetCell.name} 소유자 ${spaceTargetCell.owner.name}님에게 ${this.money(2000)}을 지불합니다.`);
                         const spaceOwner = spaceTargetCell.owner;
                         const spacePaid = await player.pay(2000, this, false);
                         if (spacePaid > 0) spaceOwner.receive(spacePaid, this);
@@ -1716,7 +1783,7 @@ class KkutuMarbleGame {
                 case 'FUND_RECV':
                     if (this.fundAmount > 0) {
                         this.ui.playVoice('gigum_get');
-                        await this.ui.log(`모인 끄투 발전기금 ${this.fundAmount}핑을 받습니다!`);
+                        await this.ui.log(`모인 끄투 발전기금 ${this.money(this.fundAmount)}을 받습니다!`);
                         player.receive(this.fundAmount, this);
                         this.fundAmount = 0;
                         this.ui.updateBoard();
@@ -1724,7 +1791,7 @@ class KkutuMarbleGame {
                     break;
                 case 'FUND_PAY': {
                     this.ui.playVoice('gigum_pay');
-                    await this.ui.log(`끄투 발전기금에 ${this.fundTax}핑을 기부합니다.`);
+                    await this.ui.log(`끄투 발전기금에 ${this.money(this.fundTax)}을 기부합니다.`);
                     const actualPaid = await player.pay(this.fundTax, this, false);
                     this.fundAmount += actualPaid;
                     this.fundTax += 2000;
@@ -1781,7 +1848,7 @@ class KkutuMarbleGame {
                     cell.channels.darae = newDarae;
                     cell.channels.naengi = newNaengi;
                     cell.channels.potato = newPotato;
-                    await this.ui.log(`'${cell.name}'에 채널 설치 완료 (${totalCost}핑 소모)`);
+                    await this.ui.log(`'${cell.name}'에 채널 설치 완료 (${this.money(totalCost)} 소모)`);
                     this.ui.updateBoard();
                     this.ui.updateStatus();
                 }
@@ -1956,7 +2023,7 @@ class KkutuMarbleGame {
             const remaining = debt - player.money;
             const maxSend = Math.min(teammate.money, remaining);
 
-            await this.ui.log(`[팀전] ${player.name}님에게 지불금 ${remaining}핑이 부족합니다. 팀원 ${teammate.name}님에게 지원을 요청합니다.`);
+            await this.ui.log(`[팀전] ${player.name}님에게 지불금 ${this.money(remaining)}이 부족합니다. 팀원 ${teammate.name}님에게 지원을 요청합니다.`);
 
             const amount = await this.ui.promptTeammateSupport(teammate, player, remaining, maxSend);
             const safeAmount = Math.min(Math.max(0, Math.floor(amount || 0)), maxSend);
@@ -1967,7 +2034,7 @@ class KkutuMarbleGame {
                 player.money += safeAmount;
                 this.ui.animateMoney(player, safeAmount, 'plus');
                 this.ui.updateStatus();
-                await this.ui.log(`[팀전] ${teammate.name}님이 ${player.name}님에게 ${safeAmount}핑을 지원했습니다.`);
+                await this.ui.log(`[팀전] ${teammate.name}님이 ${player.name}님에게 ${this.money(safeAmount)}을 지원했습니다.`);
             }
         }
     }
@@ -2005,7 +2072,7 @@ class KkutuMarbleGame {
                 }
                 player.properties = [];
                 if (player.money > 0) {
-                    await this.ui.log(`[서렌] 남은 현금 ${player.money}핑은 은행으로 회수됩니다.`);
+                    await this.ui.log(`[서렌] 남은 현금 ${this.money(player.money)}은 은행으로 회수됩니다.`);
                 }
                 player.money = 0;
                 this.ui.updateBoard();
@@ -2021,7 +2088,7 @@ class KkutuMarbleGame {
                 cell.channels[type]--;
                 const refund = cell.prices[type];
                 player.receive(refund, this);
-                await this.ui.log(`[채널 매각] ${cell.name}의 ${type} 채널을 팔아 ${refund}핑을 마련했습니다.`);
+                await this.ui.log(`[채널 매각] ${cell.name}의 ${type} 채널을 팔아 ${this.money(refund)}을 마련했습니다.`);
             } else if (decision.action === 'transfer_domain') {
                 const cell = decision.cell;
                 if (!player.properties.includes(cell)) { continue; }
@@ -2039,21 +2106,21 @@ class KkutuMarbleGame {
                         remainingDebt = 0;
                         if (change > 0) {
                             player.receive(change, this);
-                            await this.ui.log(`[양도] ${cell.name}를(을) ${creditor.name}님에게 양도했습니다. 통행료 완납, 잔돈 ${change}핑 반환.`);
+                            await this.ui.log(`[양도] ${cell.name}를(을) ${creditor.name}님에게 양도했습니다. 통행료 완납, 잔돈 ${this.money(change)} 반환.`);
                         } else {
-                            await this.ui.log(`[양도] ${cell.name}를(을) ${value}핑 가치로 ${creditor.name}님에게 양도하여 통행료를 완납했습니다.`);
+                            await this.ui.log(`[양도] ${cell.name}를(을) ${this.money(value)} 가치로 ${creditor.name}님에게 양도하여 통행료를 완납했습니다.`);
                         }
                         this.ui.updateBoard();
                         this.ui.updateStatus();
                         break;
                     } else {
                         remainingDebt -= value;
-                        await this.ui.log(`[양도] ${cell.name}를(을) ${value}핑 가치로 ${creditor.name}님에게 양도했습니다. (남은 통행료: ${remainingDebt}핑)`);
+                        await this.ui.log(`[양도] ${cell.name}를(을) ${this.money(value)} 가치로 ${creditor.name}님에게 양도했습니다. (남은 통행료: ${this.money(remainingDebt)})`);
                     }
                 } else {
                     player.receive(value, this);
                     releaseCell(cell);
-                    await this.ui.log(`[양도] ${cell.name}를(을) 은행에 매각했습니다 (${value}핑).`);
+                    await this.ui.log(`[양도] ${cell.name}를(을) 은행에 매각했습니다 (${this.money(value)}).`);
                 }
             } else if (decision.action === 'sell_domain') {
                 const cell = decision.cell;
@@ -2062,7 +2129,7 @@ class KkutuMarbleGame {
                 player.receive(value, this);
                 player.properties = player.properties.filter(p => p !== cell);
                 releaseCell(cell);
-                await this.ui.log(`[은행 매각] ${cell.name}를(을) 은행에 매각하여 ${value}핑을 마련했습니다.`);
+                await this.ui.log(`[은행 매각] ${cell.name}를(을) 은행에 매각하여 ${this.money(value)}을 마련했습니다.`);
             }
             this.ui.updateBoard();
             this.ui.updateStatus();
@@ -2105,7 +2172,7 @@ class KkutuMarbleGame {
                 cell.channels[type]--;
                 const refund = cell.prices[type];
                 player.receive(refund, this);
-                await this.ui.log(`[채널 매각] ${cell.name}의 ${type} 채널을 팔아 ${refund}핑을 마련했습니다.`);
+                await this.ui.log(`[채널 매각] ${cell.name}의 ${type} 채널을 팔아 ${this.money(refund)}을 마련했습니다.`);
             } else if (decision.action === 'sell_domain') {
                 const cell = decision.cell;
                 if (!player.properties.includes(cell)) { continue; }
@@ -2113,7 +2180,7 @@ class KkutuMarbleGame {
                 player.receive(value, this);
                 player.properties = player.properties.filter(p => p !== cell);
                 releaseCell(cell);
-                await this.ui.log(`[은행 매각] ${cell.name}를(을) 은행에 매각하여 ${value}핑을 마련했습니다.`);
+                await this.ui.log(`[은행 매각] ${cell.name}를(을) 은행에 매각하여 ${this.money(value)}을 마련했습니다.`);
             }
             this.ui.updateBoard();
             this.ui.updateStatus();
@@ -2143,7 +2210,7 @@ WildcardDeck.BLOCKABLE = ['shutdown', 'maintenance', 'sleeping', 'exam', 'outage
 WildcardDeck.ITEM_CARDS = ['freePass', 'fakePass', 'goldenCard', 'molcom'];
 WildcardDeck.BAD_CARDS = ['shutdown', 'repair', 'serverFee', 'hireAdmin', 'splurge', 'lostBet', 'rating', 'maintenance', 'sleeping', 'exam', 'outage'];
 
-const GAME_LOGIC_EXPORTS = { GAME_MAPS, josa, wildcardText, KkutuMarbleGame, Player, Cell, ServerCell, PropertyCell, WildcardDeck, SeededRandom, createSeedRandomProvider, GAME_COLORS };
+const GAME_LOGIC_EXPORTS = { GAME_MAPS, josa, wildcardText, formatMoney, convertMoneyText, KkutuMarbleGame, Player, Cell, ServerCell, PropertyCell, WildcardDeck, SeededRandom, createSeedRandomProvider, GAME_COLORS };
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = GAME_LOGIC_EXPORTS;
 } else if (typeof window !== 'undefined') {

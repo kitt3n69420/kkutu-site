@@ -450,10 +450,10 @@ class KkutuUI {
             let innerHTML = `<div class="cell-name" style="--nl:${nl};--nl1:${nl1};--nlf:${nlf};--nll:${short.split(/[ |]/).length}"><span class="nm-full">${cell.name}</span><span class="nm-short">${shortHtml}</span></div>`;
             if (cell instanceof PropertyCell) {
                 const { color, glow } = this._getPriceColor(cell.price);
-                innerHTML += `<div class="cell-price" style="color:${color};text-shadow:0 1px 5px ${glow};">${cell.price.toLocaleString()}<span class="price-unit">핑</span></div>`;
+                innerHTML += `<div class="cell-price" style="color:${color};text-shadow:0 1px 5px ${glow};">${this.moneyNum(cell.price, true)}<span class="price-unit">${this.moneyName}</span></div>`;
             }
             if (cell.type === 'FUND_RECV' || cell.type === 'FUND_PAY') {
-                innerHTML += `<div class="cell-fund" id="fund-amount-${idx}">0 핑</div>`;
+                innerHTML += `<div class="cell-fund" id="fund-amount-${idx}">0 ${this.moneyName}</div>`;
             }
             // .cell-in: 눕혀보기에서 글씨를 똑바로 세우는 상자 (평소엔 display: contents라 영향 없음)
             // 채널은 그 밖에 둠 — 눕혀보기에서 마름모 칸의 변을 따라 놓아야 해서
@@ -523,7 +523,7 @@ class KkutuUI {
             // 기금 표시 업데이트
             const fundEl = document.getElementById(`fund-amount-${idx}`);
             if (fundEl) {
-                fundEl.innerText = `${this.game.fundAmount} 핑`;
+                fundEl.innerText = `${this.moneyNum(this.game.fundAmount)} ${this.moneyName}`;
             }
         });
     }
@@ -686,7 +686,7 @@ class KkutuUI {
             if (items.length) el.title = items.map(i => i[1]).join(', ') + ' 보유';
 
             el.innerHTML = `
-                <strong>${nameWithTag(p.name)}${mine ? ' <em class="me-tag">나</em>' : ''}</strong><span>${p.money.toLocaleString()} 핑</span>
+                <strong>${nameWithTag(p.name)}${mine ? ' <em class="me-tag">나</em>' : ''}</strong><span>${this.moneyNum(p.money, true)} ${this.moneyName}</span>
             `;
             container.appendChild(el);
         });
@@ -715,7 +715,7 @@ class KkutuUI {
         const modeNames = { solo: '솔로', double: '더블', team: '팀전' };
         const parts = [`모드: ${modeNames[rules.gameMode] || '솔로'}`, `맵: ${rules.map === 'long' ? '장문' : '프리서버'}`];
         const active = [];
-        if (rules.draft) active.push('도메인 분배');
+        if (rules.draft) active.push(`${this.domainWord} 분배`);
         if (rules.landBuyout) active.push('땅 인수');
         if (rules.lineMonopoly) active.push('라인 독점');
         if (rules.publicGoods) active.push('공공재');
@@ -833,6 +833,29 @@ class KkutuUI {
         });
     }
 
+    // 돈 표시: 금액은 늘 핑으로 받고, 장문 맵이면 점으로 바꿔 보여 줌 (10핑 = 1점). 게임이 없으면 핑
+    money(amount, sep) {
+        return this.game ? this.game.money(amount, sep) : `${this.money(sep ? amount.toLocaleString() : amount)}`;
+    }
+
+    moneyNum(amount, sep) {
+        return this.game ? this.game.moneyNum(amount, sep) : (sep ? amount.toLocaleString() : String(amount));
+    }
+
+    get moneyName() {
+        return this.game ? this.game.moneyName : '핑';
+    }
+
+    // 실제 통행료와 같은 반올림 (장문 맵: 1점 = 10핑 단위)
+    _roundMoney(amount) {
+        return this.game ? this.game.roundMoney(amount) : amount;
+    }
+
+    // 구매·분배에서 땅을 부르는 말 (프리서버 맵: 도메인, 장문 맵: 단어)
+    get domainWord() {
+        return this.game ? this.game.domain : '도메인';
+    }
+
     alert(msg) {
         return this.showModal("알림", msg, [{text: "확인", primary: true, value: true}]);
     }
@@ -844,12 +867,12 @@ class KkutuUI {
             const bodyHtml = `
                 <div style="margin-bottom:12px;">
                     <strong style="color:#FF2A55;">${bankruptPlayerName}</strong>님이 통행료를 내지 못하고 있습니다.
-                    <div style="margin-top:8px; font-size:13px; color:#94a3b8;">부족한 금액: <strong style="color:#FFD700;">${shortfall.toLocaleString()}핑</strong></div>
+                    <div style="margin-top:8px; font-size:13px; color:#94a3b8;">부족한 금액: <strong style="color:#FFD700;">${this.money(shortfall, true)}</strong></div>
                 </div>
-                <div style="margin-bottom:8px; font-size:14px;">얼마를 지원하시겠습니까? (0~${maxAmount.toLocaleString()}핑)</div>
-                <input id="${inputId}" type="number" value="0" min="0" max="${maxAmount}" step="100"
+                <div style="margin-bottom:8px; font-size:14px;">얼마를 지원하시겠습니까? (0~${this.money(maxAmount, true)})</div>
+                <input id="${inputId}" type="number" value="0" min="0" max="${this.moneyNum(maxAmount)}" step="${this.moneyNum(100)}"
                     style="width:100%; padding:10px; font-size:16px; border-radius:8px; border:1px solid rgba(255,255,255,0.2); background:rgba(0,0,0,0.3); color:#fff; box-sizing:border-box;">
-                <div style="margin-top:6px; font-size:12px; color:#64748b;">내 잔액 기준 최대 ${maxAmount.toLocaleString()}핑까지 가능</div>
+                <div style="margin-top:6px; font-size:12px; color:#64748b;">내 잔액 기준 최대 ${this.money(maxAmount, true)}까지 가능</div>
             `;
             document.getElementById('modal-title').innerText = '팀원 긴급 지원';
             document.getElementById('modal-body').innerHTML = bodyHtml;
@@ -860,7 +883,9 @@ class KkutuUI {
             sendBtn.innerText = '지원하기';
             sendBtn.className = 'btn-primary';
             sendBtn.onclick = () => {
-                const val = Math.min(Math.max(0, parseInt(document.getElementById(inputId)?.value || 0)), maxAmount);
+                // 입력은 화면 단위(장문 맵: 점) → 핑으로 바꿔서 돌려줌
+                const typed = parseFloat(document.getElementById(inputId)?.value || 0);
+                const val = Math.min(Math.max(0, this.game ? this.game.moneyFromInput(typed) : Math.floor(typed)), maxAmount);
                 window.audioManager?.playSFX('generic');
                 this.modalOverlay.style.display = 'none';
                 resolve(isNaN(val) ? 0 : val);
@@ -1033,7 +1058,7 @@ class KkutuUI {
         const buyoutPanel = allowBuyout ? `
                     <div style="flex:1; background:rgba(255,215,0,${canAffordBuyout ? '0.1' : '0.03'}); border-radius:10px; padding:12px; border:1px solid rgba(255,215,0,${canAffordBuyout ? '0.4' : '0.1'});">
                         <div style="font-size:12px; color:${canAffordBuyout ? '#FFD700' : '#64748b'}; margin-bottom:6px;">인수 (기본 통행료 ×2.5)</div>
-                        <div style="font-size:20px; font-weight:bold; color:${canAffordBuyout ? '#FFD700' : '#475569'};">${buyoutCost}핑</div>
+                        <div style="font-size:20px; font-weight:bold; color:${canAffordBuyout ? '#FFD700' : '#475569'};">${this.money(buyoutCost)}</div>
                         <div style="font-size:11px; color:${canAffordBuyout ? '#94a3b8' : '#ef4444'}; margin-top:4px;">${canAffordBuyout ? '이 땅이 내 것이 됩니다!' : '잔액 부족'}</div>
                     </div>` : '';
 
@@ -1043,19 +1068,19 @@ class KkutuUI {
                 <div style="display:flex; gap:12px; margin-bottom:12px;">
                     <div style="flex:1; background:rgba(255,255,255,0.05); border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.1);">
                         <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">통행료 지불</div>
-                        <div style="font-size:20px; font-weight:bold; color:#e2e8f0;">${toll}핑</div>
+                        <div style="font-size:20px; font-weight:bold; color:#e2e8f0;">${this.money(toll)}</div>
                     </div>
                     ${buyoutPanel}
                 </div>
-                <div style="font-size:12px; color:#64748b;">현재 잔액: ${player.money}핑</div>
+                <div style="font-size:12px; color:#64748b;">현재 잔액: ${this.money(player.money)}</div>
             </div>
         `;
 
         const buttons = [];
         if (canAffordBuyout) {
-            buttons.push({ text: `인수! (${buyoutCost}핑)`, primary: true, value: 'buyout' });
+            buttons.push({ text: `인수! (${this.money(buyoutCost)})`, primary: true, value: 'buyout' });
         }
-        buttons.push({ text: `통행료 지불 (${toll}핑)`, primary: !canAffordBuyout, value: 'toll' });
+        buttons.push({ text: `통행료 지불 (${this.money(toll)})`, primary: !canAffordBuyout, value: 'toll' });
 
         return await this.showModal("통행료 납부", html, buttons);
     }
@@ -1073,7 +1098,7 @@ class KkutuUI {
         
         options.push({ text: "사용 안 함", value: 'none', primary: false });
         
-        return await this.showModal("방어 아이템 사용", `${amount}핑을 지불해야 합니다. 아이템을 사용하시겠습니까?`, options);
+        return await this.showModal("방어 아이템 사용", `${this.money(amount)}을 지불해야 합니다. 아이템을 사용하시겠습니까?`, options);
     }
 
     // 설명은 kkutu.site 서버 파일에서: ../data/servers.js(serversData) → ../data/unknown.js(unknownKkutus)
@@ -1106,7 +1131,7 @@ class KkutuUI {
 
     async promptPurchase(player, cell, isOwned) {
         if (!(cell instanceof ServerCell)) {
-            const buy = await this.confirm(`'${cell.name}' 도메인을 구매하시겠습니까?\n가격: ${cell.price}핑\n(내 잔액: ${player.money}핑)`);
+            const buy = await this.confirm(`'${cell.name}' ${josa(this.domainWord, '을', '를')} 구매하시겠습니까?\n가격: ${this.money(cell.price)}\n(내 잔액: ${this.money(player.money)})`);
             if (buy === false) {
                 const reallyCancel = await this.confirm("구매를 취소하시겠습니까?");
                 if (!reallyCancel) return await this.promptPurchase(player, cell, isOwned);
@@ -1130,8 +1155,8 @@ class KkutuUI {
                 </div>
             `;
             html += `<div>${descHtml}</div>`;
-            html += `<div style="margin-bottom: 10px; font-weight: bold; color:#e2e8f0;">구매할 채널을 선택하세요. <span style="float:right; color:#00E5FF;">내 잔액: ${player.money}핑</span></div><hr>`;
-            if(!isOwned) html += `<div style="background:rgba(255, 215, 0, 0.15); border:1px solid rgba(255, 215, 0, 0.3); color:#e2e8f0; padding:10px; border-radius:8px; margin-bottom:10px;">도메인 가격: <strong style="color:#FFD700; font-size:1.1em;">${cell.price}핑</strong> (최초 구매 필수)</div><hr>`;
+            html += `<div style="margin-bottom: 10px; font-weight: bold; color:#e2e8f0;">구매할 채널을 선택하세요. <span style="float:right; color:#00E5FF;">내 잔액: ${this.money(player.money)}</span></div><hr>`;
+            if(!isOwned) html += `<div style="background:rgba(255, 215, 0, 0.15); border:1px solid rgba(255, 215, 0, 0.3); color:#e2e8f0; padding:10px; border-radius:8px; margin-bottom:10px;">${this.domainWord} 가격: <strong style="color:#FFD700; font-size:1.1em;">${this.money(cell.price)}</strong> (최초 구매 필수)</div><hr>`;
             
             // 실시간 합계 계산을 위한 글로벌 함수 등록
             window.updatePurchaseTotal = () => {
@@ -1140,30 +1165,30 @@ class KkutuUI {
                 const p = parseInt(document.getElementById('buy-potato')?.value) || 0;
                 const cost = (isOwned ? 0 : cell.price) + d*cell.prices.darae + n*cell.prices.naengi + p*cell.prices.potato;
                 const el = document.getElementById('total-purchase-cost');
-                if(el) el.innerText = cost.toLocaleString();
+                if(el) el.innerText = this.moneyNum(cost, true);
                 if(el) el.style.color = (cost > player.money) ? '#ef4444' : '#00E5FF';
             };
 
             html += `
                 <div class="channel-buy-row">
-                    <span>다래 (비용: ${cell.prices.darae}핑 / 통행료: +${cell.tolls.darae}핑)</span>
+                    <span>다래 (비용: ${this.money(cell.prices.darae)} / 통행료: +${this.money(cell.tolls.darae)})</span>
                     <input type="number" id="buy-darae" min="0" max="${maxDarae}" value="0" oninput="updatePurchaseTotal()">
                 </div>
                 <div class="channel-buy-row">
-                    <span>냉이 (비용: ${cell.prices.naengi}핑 / 통행료: +${cell.tolls.naengi}핑)</span>
+                    <span>냉이 (비용: ${this.money(cell.prices.naengi)} / 통행료: +${this.money(cell.tolls.naengi)})</span>
                     <input type="number" id="buy-naengi" min="0" max="${maxNaengi}" value="0" oninput="updatePurchaseTotal()">
                 </div>
                 <div class="channel-buy-row">
-                    <span style="font-size: 0.9em;">감자 (비용: ${cell.prices.potato}핑 / 통행료: +${cell.tolls.potato1}핑, 2개시 +${cell.tolls.potato2}핑)</span>
+                    <span style="font-size: 0.9em;">감자 (비용: ${this.money(cell.prices.potato)} / 통행료: +${this.money(cell.tolls.potato1)}, 2개시 +${this.money(cell.tolls.potato2)})</span>
                     <input type="number" id="buy-potato" min="0" max="${maxPotato}" value="0" oninput="updatePurchaseTotal()">
                 </div>
                 <hr>
                 <div style="text-align: right; font-size: 1.2em; font-weight: bold; color: #e2e8f0;">
-                    총 비용: <span id="total-purchase-cost" style="color: #00E5FF;">${isOwned ? 0 : cell.price.toLocaleString()}</span> 핑
+                    총 비용: <span id="total-purchase-cost" style="color: #00E5FF;">${this.moneyNum(isOwned ? 0 : cell.price, true)}</span> ${this.moneyName}
                 </div>
             `;
 
-            const res = await this.showModal(isOwned ? "채널 추가 설치" : "도메인 및 채널 구매", html, [
+            const res = await this.showModal(isOwned ? "채널 추가 설치" : `${this.domainWord} 및 채널 구매`, html, [
                 {text: "구매", primary: true, value: 'buy'},
                 {text: "취소", primary: false, value: 'cancel'}
             ]);
@@ -1236,21 +1261,21 @@ class KkutuUI {
 
     async promptDebtAction(player, debt, creditor = null, beggarKing = false) {
         while (true) {
-            let html = `<div>지불해야 할 금액: <strong>${debt}핑</strong><br>내 잔액: ${player.money}핑<br>부족한 금액: <strong style="color:#ef4444;">${debt - player.money}핑</strong></div><hr>`;
+            let html = `<div>지불해야 할 금액: <strong>${this.money(debt)}</strong><br>내 잔액: ${this.money(player.money)}<br>부족한 금액: <strong style="color:#ef4444;">${this.money(debt - player.money)}</strong></div><hr>`;
             html += `<div style="margin-bottom:6px;">매각하거나 양도할 자산을 선택하세요.</div>`;
             html += `<select id="debt-action-select" style="width:100%; padding: 5px; margin-top: 4px;">`;
 
             const debtOpts = [];
             player.properties.forEach((p, idx) => {
                 if (p instanceof ServerCell) {
-                    if (p.channels.darae > 0) debtOpts.push({ value: `sell_channel_${idx}_darae`, label: `[채널 매각] ${p.name} - 다래 (+${p.prices.darae}핑)`, price: p.prices.darae, name: p.name, kind: 0 });
-                    if (p.channels.naengi > 0) debtOpts.push({ value: `sell_channel_${idx}_naengi`, label: `[채널 매각] ${p.name} - 냉이 (+${p.prices.naengi}핑)`, price: p.prices.naengi, name: p.name, kind: 0 });
-                    if (p.channels.potato > 0) debtOpts.push({ value: `sell_channel_${idx}_potato`, label: `[채널 매각] ${p.name} - 감자 (+${p.prices.potato}핑)`, price: p.prices.potato, name: p.name, kind: 0 });
+                    if (p.channels.darae > 0) debtOpts.push({ value: `sell_channel_${idx}_darae`, label: `[채널 매각] ${p.name} - 다래 (+${this.money(p.prices.darae)})`, price: p.prices.darae, name: p.name, kind: 0 });
+                    if (p.channels.naengi > 0) debtOpts.push({ value: `sell_channel_${idx}_naengi`, label: `[채널 매각] ${p.name} - 냉이 (+${this.money(p.prices.naengi)})`, price: p.prices.naengi, name: p.name, kind: 0 });
+                    if (p.channels.potato > 0) debtOpts.push({ value: `sell_channel_${idx}_potato`, label: `[채널 매각] ${p.name} - 감자 (+${this.money(p.prices.potato)})`, price: p.prices.potato, name: p.name, kind: 0 });
                 }
                 const val = p.getTotalValue();
-                debtOpts.push({ value: `sell_domain_${idx}`, label: `[은행 매각] ${p.name} (+${val}핑)`, price: val, name: p.name, kind: 0 });
+                debtOpts.push({ value: `sell_domain_${idx}`, label: `[은행 매각] ${p.name} (+${this.money(val)})`, price: val, name: p.name, kind: 0 });
                 if (creditor) {
-                    debtOpts.push({ value: `transfer_domain_${idx}`, label: `[${creditor.name}에게 양도] ${p.name} (+${val}핑)`, price: val, name: p.name, kind: 1 });
+                    debtOpts.push({ value: `transfer_domain_${idx}`, label: `[${creditor.name}에게 양도] ${p.name} (+${this.money(val)})`, price: val, name: p.name, kind: 1 });
                 }
             });
             debtOpts.sort((a, b) => {
@@ -1291,17 +1316,17 @@ class KkutuUI {
 
     async promptSellAction(player, debt) {
         // 벌금 등 은행에 매각
-        let html = `<div>지불해야 할 금액: ${debt}핑<br>내 잔액: ${player.money}핑<br>부족한 금액: ${debt - player.money}핑</div><hr>`;
+        let html = `<div>지불해야 할 금액: ${this.money(debt)}<br>내 잔액: ${this.money(player.money)}<br>부족한 금액: ${this.money(debt - player.money)}</div><hr>`;
         html += `<select id="sell-action-select" style="width:100%; padding: 5px; margin-top: 10px;">`;
         const sellOpts = [];
         player.properties.forEach((p, idx) => {
             if (p instanceof ServerCell) {
-                if (p.channels.darae > 0) sellOpts.push({ value: `sell_channel_${idx}_darae`, label: `[채널 매각] ${p.name} - 다래 (+${p.prices.darae}핑)`, price: p.prices.darae, name: p.name });
-                if (p.channels.naengi > 0) sellOpts.push({ value: `sell_channel_${idx}_naengi`, label: `[채널 매각] ${p.name} - 냉이 (+${p.prices.naengi}핑)`, price: p.prices.naengi, name: p.name });
-                if (p.channels.potato > 0) sellOpts.push({ value: `sell_channel_${idx}_potato`, label: `[채널 매각] ${p.name} - 감자 (+${p.prices.potato}핑)`, price: p.prices.potato, name: p.name });
+                if (p.channels.darae > 0) sellOpts.push({ value: `sell_channel_${idx}_darae`, label: `[채널 매각] ${p.name} - 다래 (+${this.money(p.prices.darae)})`, price: p.prices.darae, name: p.name });
+                if (p.channels.naengi > 0) sellOpts.push({ value: `sell_channel_${idx}_naengi`, label: `[채널 매각] ${p.name} - 냉이 (+${this.money(p.prices.naengi)})`, price: p.prices.naengi, name: p.name });
+                if (p.channels.potato > 0) sellOpts.push({ value: `sell_channel_${idx}_potato`, label: `[채널 매각] ${p.name} - 감자 (+${this.money(p.prices.potato)})`, price: p.prices.potato, name: p.name });
             }
             const sellVal = p.getTotalValue();
-            sellOpts.push({ value: `sell_domain_${idx}`, label: `[은행 매각] ${p.name} (+${sellVal}핑)`, price: sellVal, name: p.name });
+            sellOpts.push({ value: `sell_domain_${idx}`, label: `[은행 매각] ${p.name} (+${this.money(sellVal)})`, price: sellVal, name: p.name });
         });
         sellOpts.sort((a, b) => {
             if (a.price !== b.price) return a.price - b.price;
@@ -1327,9 +1352,11 @@ class KkutuUI {
         const tooltip = document.getElementById('cell-tooltip');
         if (!tooltip) return;
 
-        let content = `<div class="tt-name">${cell.name}</div>`;
-        if (cell.fullName) content += `<div class="tt-full">${cell.fullName}</div>`;   // 장문 맵: 원래 글
-        content += `<div class="tt-row tt-price"><span class="tt-label">구매가</span><span class="tt-value">${cell.price.toLocaleString()}핑</span></div>`;
+        // 장문 맵: 제목은 줄임말 대신 원래 글 전체
+        let content = cell.fullName
+            ? `<div class="tt-name tt-long">${cell.fullName}</div>`
+            : `<div class="tt-name">${cell.name}</div>`;
+        content += `<div class="tt-row tt-price"><span class="tt-label">구매가</span><span class="tt-value">${this.money(cell.price, true)}</span></div>`;
 
         // 글로벌 배율 계산
         let globalMult = 1.0;
@@ -1340,23 +1367,23 @@ class KkutuUI {
 
         if (cell instanceof ServerCell) {
             const multiplier = cell.tollMultiplier || 1.0;
-            const baseTollValue = cell.owner ? cell.calculateToll() : cell.baseToll;
+            const baseTollValue = this._roundMoney(cell.owner ? cell.calculateToll() : cell.baseToll);
             const currentToll = Math.round(baseTollValue * globalMult);
             const totalMult = multiplier * globalMult;
             const label = cell.owner ? `현재 통행료 (×${totalMult.toFixed(1)})` : '기본 통행료';
-            content += `<div class="tt-row tt-toll"><span class="tt-label">${label}</span><span class="tt-value">${currentToll.toLocaleString()}핑</span></div>`;
+            content += `<div class="tt-row tt-toll"><span class="tt-label">${label}</span><span class="tt-value">${this.money(currentToll, true)}</span></div>`;
             if (cell.owner) {
                 content += `<div class="tt-row tt-owner"><span class="tt-label">소유자</span><span class="tt-value">${cell.owner.name}</span></div>`;
             }
         } else if (cell instanceof PropertyCell) {
             const multiplier = cell.tollMultiplier || 1.0;
-            const baseTollValue = Math.round(cell.baseToll * multiplier);
+            const baseTollValue = this._roundMoney(Math.round(cell.baseToll * multiplier));
             const currentToll = Math.round(baseTollValue * globalMult);
             const totalMult = multiplier * globalMult;
             const label = totalMult !== 1.0
                 ? `통행료 (×${totalMult.toFixed(1)})`
                 : (cell.owner ? '현재 통행료' : '기본 통행료');
-            content += `<div class="tt-row tt-toll"><span class="tt-label">${label}</span><span class="tt-value">${currentToll.toLocaleString()}핑</span></div>`;
+            content += `<div class="tt-row tt-toll"><span class="tt-label">${label}</span><span class="tt-value">${this.money(currentToll, true)}</span></div>`;
             if (cell.owner) {
                 content += `<div class="tt-row tt-owner"><span class="tt-label">소유자</span><span class="tt-value">${cell.owner.name}</span></div>`;
             }

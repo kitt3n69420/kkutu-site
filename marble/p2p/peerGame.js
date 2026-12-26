@@ -921,7 +921,7 @@
                         gainers.add(mate);
                         if (p.money > 0) {
                             mate.money += p.money;
-                            this.ui.log(`[팀 자산 이전] ${p.money}핑을 ${mate.name}님에게 이전했습니다.`);
+                            this.ui.log(`[팀 자산 이전] ${game.money(p.money)}을 ${mate.name}님에게 이전했습니다.`);
                             p.money = 0;
                         }
                     }

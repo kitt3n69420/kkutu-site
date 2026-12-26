@@ -487,20 +487,27 @@ function renderRoom() {
 // 게임 모드 설명 (모드 선택 아래)
 // =============================================
 const MODE_HINT = {
-    solo: '개인전. 마지막 생존자 승리.',
-    double: '2인 1팀, 말 공유. 짝수 인원 필요. 팀은 시작할 때 무작위로 정해집니다.',
-    team: '2인 1팀, 각자 말 보유. 짝수 인원 필요. 팀은 시작할 때 무작위로 정해집니다.'
+    solo: '개인전입니다. 마지막 남은 플레이어가 승리합니다.',
+    double: '팀끼리 같은 말을 공유하여 플레이합니다. 인원이 짝수여야 합니다.',
+    team: '2인 1팀으로 각자 말을 가지고 플레이합니다. 인원이 짝수여야 합니다.'
 };
 
 // 맵 설명 (맵 선택 아래)
 const MAP_HINT = {
-    free: '끄투 프리서버를 사고파는 기본 맵.',
-    long: '끄투 장문이 땅이 되는 맵. 이동수단·관광지도 바뀝니다.'
+    free: '인터넷을 누비며 끄투 프리서버를 사고파는, 기본 맵입니다.',
+    long: '끄투에서 사용하는 아주아주 긴 단어들로 진행하는 맵입니다.'
 };
 
 function renderRoomSummary(rules) {
     $('game-mode-hint').textContent = MODE_HINT[rules.gameMode || 'solo'] || '';
     $('map-hint').textContent = MAP_HINT[rules.map || 'free'] || '';
+    // 맵마다 용어·돈 단위가 다름 (장문 맵: 도메인 → 단어, 핑 → 점, 10핑 = 1점)
+    const GL = window.GameLogic;
+    const mapDef = GL && GL.GAME_MAPS[rules.map] || GL && GL.GAME_MAPS.free;
+    if (!mapDef) return;
+    $('rule-draft-name').textContent = `${mapDef.domain} 분배`;
+    $('start-money-unit').textContent = mapDef.money.name;
+    for (const opt of $('start-money').options) opt.textContent = GL.formatMoney(Number(opt.value), rules.map);
 }
 
 function emitRulesUpdate() {

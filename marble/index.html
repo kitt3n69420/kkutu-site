@@ -118,7 +118,7 @@
                 </div>
 
                 <div class="setting-group">
-                    <label>시작 자본 (핑):</label>
+                    <label>시작 자본 (<span id="start-money-unit">핑</span>):</label>
                     <select id="start-money">
                         <option value="50000">50000핑</option>
                         <option value="75000">75000핑</option>
@@ -147,7 +147,7 @@
                     <div class="checkbox-group rule-grid" id="rule-checkboxes">
                         <label class="checkbox-label" data-rule="draft" title="시작할 때 타일을 한 칸씩 번갈아 무료로 골라요. 라인 독점과는 같이 쓸 수 없어요.">
                             <input type="checkbox" id="rule-draft">
-                            <span><span class="rule-name">도메인 분배</span><span class="rule-hint">타일을 번갈아 무료로</span></span>
+                            <span><span class="rule-name" id="rule-draft-name">도메인 분배</span><span class="rule-hint">타일을 번갈아 무료로</span></span>
                         </label>
                         <label class="checkbox-label" data-rule="landBuyout" title="남의 땅에 도착했을 때 통행료 대신 돈을 더 내고 그 땅을 빼앗을 수 있어요.">
                             <input type="checkbox" id="rule-land-buyout">
@@ -256,7 +256,7 @@
             <div class="dialog-body">
                 <h4>한눈에 보기</h4>
                 <ul>
-                    <li>돈은 <b>핑</b>을 써요. 시작 자본은 방에서 고를 수 있어요.</li>
+                    <li>돈은 <b>핑</b>을 써요. 시작 자본은 방에서 고를 수 있어요. 장문 맵에서는 <b>점수</b>로 보여요 (1점 = 10핑, 숫자만 10분의 1이고 실제 값은 같아요). 배율로 계산한 금액에 소수점이 생기면 1점 단위로 반올림해요. 이 안내의 금액은 핑 기준이에요.</li>
                     <li>도시는 <b>타일(도메인)</b>, 건물은 <b>채널</b>, 통행료는 <b>도메인료</b>예요.</li>
                     <li>방에서 <b>맵</b>을 골라요. 프리서버 맵은 끄투 프리서버가, 장문 맵은 끄투 장문이 타일이 돼요.</li>
                     <li>기본 승리 조건은 <b>마지막까지 파산하지 않고 살아남기</b>예요. 룰을 켜면 승리 조건이 더 생겨요.</li>
@@ -293,7 +293,7 @@
                 <h4>맵</h4>
                 <table>
                     <tr><th>프리서버 맵</th><td>끄투 프리서버가 타일이에요. 이동수단은 끄투미·끄투닷사이트·끄투커넥트 중 두 곳과 달달소, 관광지는 끝말잇기·쿵쿵따 게임 두 곳과 마지막 칸 끄투 온라인이에요</td></tr>
-                    <tr><th>장문 맵</th><td>끄투 장문이 타일이에요. 보드에는 줄임말이 보이고, 칸에 마우스를 올리면(모바일은 누르면) 원래 글이 보여요. 이동수단은 끄투 단어사전·끄코유틸과 끄투 헬퍼, 관광지 세 곳(마지막 칸 포함)은 이리듐·기동돓·기쁨·다이디뮴 중에서 나와요</td></tr>
+                    <tr><th>장문 맵</th><td>끄투 장문이 타일이에요. 보드에는 줄임말이 보이고, 칸에 마우스를 올리면(모바일은 누르면) 원래 글 전체가 보여요. 도메인은 <b>단어</b>, 돈은 <b>점수</b>라고 불러요. 이동수단은 끄투 단어사전·끄코유틸과 끄투 헬퍼, 관광지 세 곳(마지막 칸 포함)은 이리듐·기동돓·기쁨·다이디뮴 중에서 나와요</td></tr>
                 </table>
                 <ul>
                     <li>장문 맵에서는 첫 8글자가 같은 두 장문이 한 판에 같이 나오지 않아요.</li>
