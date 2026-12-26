@@ -36,8 +36,9 @@
 
 <body>
 
-    <!-- 가이드·설정: 로비에서만, 오른쪽 위에 한 줄로 (모바일은 아래 버튼 줄) -->
+    <!-- 채팅·가이드·설정: 로비에서만, 오른쪽 위에 한 줄로 (모바일은 아래 버튼 줄) -->
     <div id="top-actions">
+        <button id="btn-open-chat" type="button" class="chat-open" aria-haspopup="menu" aria-expanded="false">채팅</button>
         <button id="btn-open-guide" type="button" title="게임 방법" aria-haspopup="dialog" aria-controls="guide-overlay">가이드</button>
         <button id="btn-open-settings" type="button" title="설정" aria-haspopup="dialog" aria-controls="settings-overlay">설정</button>
     </div>
@@ -57,10 +58,7 @@
                 </div>
 
                 <div class="setting-group">
-                    <div class="group-head">
-                        <label>접속자 (<span id="user-list-count">0</span>명):</label>
-                        <button type="button" class="btn-secondary chat-open" aria-haspopup="menu" aria-expanded="false">채팅</button>
-                    </div>
+                    <label>접속자 (<span id="user-list-count">0</span>명):</label>
                     <div class="user-list" id="user-list"></div>
                 </div>
 
@@ -83,9 +81,10 @@
             </div>
         </div>
 
-        <!-- 모바일: 화면 아래에 붙는 버튼 줄 (오른쪽 위 가이드·설정 버튼 대신) -->
+        <!-- 모바일: 화면 아래에 붙는 버튼 줄 (오른쪽 위 채팅·가이드·설정 버튼 대신) -->
         <div class="lobby-dock dock-mobile">
             <div class="lobby-actions">
+                <button type="button" class="btn-secondary chat-open" aria-haspopup="menu" aria-expanded="false">채팅</button>
                 <button type="button" class="btn-secondary" data-open="btn-open-guide">가이드</button>
                 <button type="button" class="btn-secondary" data-open="btn-open-settings">설정</button>
             </div>
@@ -99,10 +98,7 @@
         <div class="lobby-grid">
             <div class="lobby-col">
                 <div class="setting-group">
-                    <div class="group-head">
-                        <label><span id="room-head-number">-</span>번 방 플레이어 (<span id="connection-count">1</span> / 8):</label>
-                        <button type="button" class="btn-secondary chat-open" aria-haspopup="menu" aria-expanded="false">채팅</button>
-                    </div>
+                    <label><span id="room-head-number">-</span>번 방 플레이어 (<span id="connection-count">1</span> / 8):</label>
                     <ul id="player-list-ui" class="room-users">
                         <!-- client.js가 참가자를 채움 -->
                     </ul>
@@ -169,7 +165,7 @@
             </div>
         </div>
 
-        <!-- 모바일에서는 화면 아래에 붙음 (가이드·설정 버튼도 여기로) -->
+        <!-- 모바일에서는 화면 아래에 붙음 (채팅·가이드·설정 버튼도 여기로) -->
         <div class="lobby-dock">
             <p id="waiting-msg" class="lobby-wait" style="display: none;">방장이 시작하기를 기다리는 중...</p>
             <button id="btn-start-game" type="button" style="display: none;">게임 시작</button>
@@ -178,6 +174,7 @@
             <div class="lobby-actions">
                 <button id="btn-spectate" type="button" class="btn-secondary">관전하기</button>
                 <button id="btn-leave-room" type="button" class="btn-secondary">방 나가기</button>
+                <button type="button" class="btn-secondary dock-only chat-open" aria-haspopup="menu" aria-expanded="false">채팅</button>
                 <button type="button" class="btn-secondary dock-only" data-open="btn-open-guide">가이드</button>
                 <button type="button" class="btn-secondary dock-only" data-open="btn-open-settings">설정</button>
             </div>

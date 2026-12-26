@@ -949,7 +949,7 @@ button.btn-secondary:disabled {
     background: rgba(255, 255, 255, 0.05);
 }
 
-/* 가이드·설정 (로비에서만, 오른쪽 위에 한 줄 — 왼쪽 위 끄투.사이트 로고(바깥 페이지 marble.css)와 같은 높이) */
+/* 채팅·가이드·설정 (로비에서만, 오른쪽 위에 한 줄 — 왼쪽 위 끄투.사이트 로고(바깥 페이지 marble.css)와 같은 높이) */
 #top-actions {
     position: fixed;
     top: 16px;
@@ -960,6 +960,7 @@ button.btn-secondary:disabled {
     gap: 8px;
 }
 
+#btn-open-chat,
 #btn-open-settings,
 #btn-open-guide {
     height: 36px;
@@ -974,17 +975,24 @@ button.btn-secondary:disabled {
     box-shadow: none;
 }
 
+#btn-open-chat:hover,
 #btn-open-settings:hover,
 #btn-open-guide:hover {
     background: rgba(255, 255, 255, 0.12);
     box-shadow: none;
 }
 
+/* 채팅은 자주 누르는 버튼이라 강조색 테두리로 눈에 띄게 */
+#btn-open-chat {
+    color: #c7d2fe;
+    border-color: rgba(129, 140, 248, 0.55);
+}
+
 html[data-screen="game"] #top-actions {
     display: none;
 }
 
-/* 로비 화면: 위쪽 줄(왼쪽 끄투.사이트 로고 — 바깥 페이지 / 오른쪽 가이드·설정)을 비워 둠
+/* 로비 화면: 위쪽 줄(왼쪽 끄투.사이트 로고 — 바깥 페이지 / 오른쪽 채팅·가이드·설정)을 비워 둠
    → 화면이 낮아 패널이 위에 붙어도 로고·버튼이 제목을 가리지 않음 */
 html:not([data-screen="game"]) body {
     box-sizing: border-box;
@@ -992,26 +1000,7 @@ html:not([data-screen="game"]) body {
 }
 
 /* ---------- 채팅 (chat.js) ---------- */
-/* 목록 제목 줄: [접속자 (3명): ........ 채팅] */
-.group-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-
-.group-head label {
-    margin-bottom: 0;
-    min-width: 0;
-}
-
-.group-head .chat-open {
-    flex-shrink: 0;
-    padding: 5px 12px;
-    font-size: 12px;
-}
-
+/* 채팅 버튼: 데스크톱은 오른쪽 위(#btn-open-chat), 모바일은 아래 버튼 줄, 게임은 차례 표시 옆·결과 창 */
 :is(button.chat-open, #modal-controls button.chat-open)[aria-expanded="true"] {
     background: rgba(99, 102, 241, 0.35);
 }
@@ -2050,4 +2039,9 @@ button.room-card:disabled {
     .lobby-dock .lobby-actions { margin-top: 8px; gap: 6px; }
     .lobby-dock .lobby-actions:first-child { margin-top: 0; }
     .lobby-dock .lobby-actions button { flex: 1; min-width: 0; padding: 8px 4px; }
+}
+
+/* 아주 좁은 폰: 방 아래 줄 버튼 5개(관전하기·방 나가기·채팅·가이드·설정)가 한 줄에 들어가게 */
+@media (max-width: 340px) {
+    .lobby-dock .lobby-actions button { padding: 8px 2px; font-size: 12px; }
 }

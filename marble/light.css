@@ -111,6 +111,7 @@ html[data-design="modern"][data-theme="light"] :is(button.btn-secondary, #modal-
     box-shadow: none;
 }
 
+html[data-design="modern"][data-theme="light"] #btn-open-chat,
 html[data-design="modern"][data-theme="light"] #btn-open-settings,
 html[data-design="modern"][data-theme="light"] #btn-open-guide {
     background: rgba(255, 255, 255, 0.8);
@@ -118,6 +119,7 @@ html[data-design="modern"][data-theme="light"] #btn-open-guide {
     color: var(--lt-text);
 }
 
+html[data-design="modern"][data-theme="light"] #btn-open-chat:hover,
 html[data-design="modern"][data-theme="light"] #btn-open-settings:hover,
 html[data-design="modern"][data-theme="light"] #btn-open-guide:hover {
     background: #ffffff;
@@ -512,4 +514,10 @@ html[data-design="modern"][data-theme="light"] .chat-bubble {
         background: rgba(255, 255, 255, 0.92);
         border-bottom-color: var(--lt-line-soft);
     }
+}
+
+/* 채팅 버튼: 강조색으로 눈에 띄게 (style.css #btn-open-chat) */
+html[data-design="modern"][data-theme="light"] #btn-open-chat {
+    color: #4338ca;
+    border-color: rgba(79, 70, 229, 0.4);
 }
