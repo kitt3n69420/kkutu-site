@@ -497,6 +497,7 @@ html[data-design="classic"] #cell-tooltip {
 
 html[data-design="classic"] .tt-name { color: var(--text-color); border-bottom-color: var(--border-color); }
 html[data-design="classic"] .tt-row .tt-label { color: var(--text-muted); }
+html[data-design="classic"] .tt-full { color: var(--text-muted); }
 html[data-design="classic"] .tt-row .tt-value { color: var(--text-color); }
 html[data-design="classic"] .tt-toll .tt-value { color: var(--sp-red); }
 html[data-design="classic"] .tt-price .tt-value { color: var(--sp-gold); }

@@ -133,35 +133,45 @@
 
             <div class="lobby-col">
                 <div class="setting-group">
+                    <label for="map-select">맵:</label>
+                    <select id="map-select">
+                        <option value="free" selected>프리서버 맵</option>
+                        <option value="long">장문 맵</option>
+                    </select>
+                    <span class="rule-hint" id="map-hint"></span>
+                </div>
+
+                <div class="setting-group">
                     <label>룰 설정: <span class="label-note" id="rule-host-label">(방장만 바꿀 수 있어요)</span></label>
-                    <div class="checkbox-group" id="rule-checkboxes">
-                        <label class="checkbox-label" data-rule="draft">
+                    <!-- 두 칸씩 촘촘하게: 이름 + 짧은 설명 (자세한 설명은 마우스를 올리면 보임) -->
+                    <div class="checkbox-group rule-grid" id="rule-checkboxes">
+                        <label class="checkbox-label" data-rule="draft" title="시작할 때 타일을 한 칸씩 번갈아 무료로 골라요. 라인 독점과는 같이 쓸 수 없어요.">
                             <input type="checkbox" id="rule-draft">
-                            <span><span class="rule-name">도메인 분배</span><span class="rule-hint">시작 시 땅을 무료로 한 칸씩 돌아가며 선택합니다.</span></span>
+                            <span><span class="rule-name">도메인 분배</span><span class="rule-hint">타일을 번갈아 무료로</span></span>
                         </label>
-                        <label class="checkbox-label" data-rule="landBuyout">
+                        <label class="checkbox-label" data-rule="landBuyout" title="남의 땅에 도착했을 때 통행료 대신 돈을 더 내고 그 땅을 빼앗을 수 있어요.">
                             <input type="checkbox" id="rule-land-buyout">
-                            <span><span class="rule-name">땅 인수</span><span class="rule-hint">다른 플레이어의 땅에 도착했을 때 통행료의 2배를 내고 그 땅을 빼앗을 수 있습니다.</span></span>
+                            <span><span class="rule-name">땅 인수</span><span class="rule-hint">돈 내고 남의 땅 뺏기</span></span>
                         </label>
-                        <label class="checkbox-label" data-rule="lineMonopoly">
+                        <label class="checkbox-label" data-rule="lineMonopoly" title="한 변의 땅을 전부 모으거나, 관광지와 이동수단을 모두 가지면 즉시 승리해요.">
                             <input type="checkbox" id="rule-line-monopoly">
-                            <span><span class="rule-name">라인/스페셜 독점</span><span class="rule-hint">한 라인의 모든 땅이나 모든 관광지/이동수단을 차지해도 즉시 승리.</span></span>
+                            <span><span class="rule-name">라인/스페셜 독점</span><span class="rule-hint">한 변 모으면 즉시 승리</span></span>
                         </label>
-                        <label class="checkbox-label" data-rule="publicGoods">
+                        <label class="checkbox-label" data-rule="publicGoods" title="와일드카드로 내는 돈이 은행으로 사라지지 않고 끄투 발전기금에 쌓여요.">
                             <input type="checkbox" id="rule-public-goods">
-                            <span><span class="rule-name">공공재</span><span class="rule-hint">와일드카드로 나오는 서버비·관리비 등이 끄투 발전기금으로 적립됩니다.</span></span>
+                            <span><span class="rule-name">공공재</span><span class="rule-hint">카드 낸 돈이 기금으로</span></span>
                         </label>
-                        <label class="checkbox-label" data-rule="beggarKing">
+                        <label class="checkbox-label" data-rule="beggarKing" title="기본 룰과 반대로, 파산하는 순간 그 플레이어가 승리해요.">
                             <input type="checkbox" id="rule-beggar-king">
-                            <span><span class="rule-name">거지왕 룰</span><span class="rule-hint">기본 룰과는 반대로 파산하는 순간 그 플레이어가 승리합니다.</span></span>
+                            <span><span class="rule-name">거지왕 룰</span><span class="rule-hint">파산하면 승리</span></span>
                         </label>
-                        <label class="checkbox-label" data-rule="serverShuffle">
+                        <label class="checkbox-label" data-rule="serverShuffle" title="같은 종류의 타일끼리 위치가 뒤바뀌고, 기금 수납처가 와일드카드 칸 두 곳으로 옮겨져요.">
                             <input type="checkbox" id="rule-server-shuffle">
-                            <span><span class="rule-name">서버 섞기</span><span class="rule-hint">같은 타입의 칸끼리 무작위로 섞입니다.</span></span>
+                            <span><span class="rule-name">타일 섞기</span><span class="rule-hint">같은 종류끼리 섞기</span></span>
                         </label>
-                        <label class="checkbox-label" data-rule="slightlyRandom">
+                        <label class="checkbox-label" data-rule="slightlyRandom" title="타일 배치가 조금씩 달라져요.">
                             <input type="checkbox" id="rule-slightly-random">
-                            <span><span class="rule-name">약간 랜덤</span><span class="rule-hint">보드 레이아웃이 약간 달라집니다.</span></span>
+                            <span><span class="rule-name">약간 랜덤</span><span class="rule-hint">배치가 조금 달라짐</span></span>
                         </label>
                     </div>
                 </div>
@@ -239,7 +249,7 @@
     </div>
 
 
-    <!-- 가이드 (theme.js가 열고 닫음). 와일드카드·서버별 정보는 스포일러라 일부러 뺌 -->
+    <!-- 가이드 (theme.js가 열고 닫음). 와일드카드·타일별 정보는 스포일러라 일부러 뺌 -->
     <div id="guide-overlay" class="dialog-overlay" style="display: none;">
         <div class="dialog guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title">
             <h3 class="dialog-title" id="guide-title">끄투마블 가이드</h3>
@@ -247,7 +257,8 @@
                 <h4>한눈에 보기</h4>
                 <ul>
                     <li>돈은 <b>핑</b>을 써요. 시작 자본은 방에서 고를 수 있어요.</li>
-                    <li>도시는 <b>서버(도메인)</b>, 건물은 <b>채널</b>, 통행료는 <b>도메인료</b>예요.</li>
+                    <li>도시는 <b>타일(도메인)</b>, 건물은 <b>채널</b>, 통행료는 <b>도메인료</b>예요.</li>
+                    <li>방에서 <b>맵</b>을 골라요. 프리서버 맵은 끄투 프리서버가, 장문 맵은 끄투 장문이 타일이 돼요.</li>
                     <li>기본 승리 조건은 <b>마지막까지 파산하지 않고 살아남기</b>예요. 룰을 켜면 승리 조건이 더 생겨요.</li>
                     <li>2~8명이 플레이하고, 방장이 룰을 정해 시작해요.</li>
                 </ul>
@@ -269,25 +280,35 @@
 
                 <h4>칸 종류 (40칸)</h4>
                 <table>
-                    <tr><th>서버</th><td>빈 땅이면 도메인을 살 수 있어요. 내 땅이면 채널을 지을 수 있고, 남의 땅이면 통행료를 내요</td></tr>
-                    <tr><th>관광지</th><td>서버처럼 사고팔지만 채널은 없어요</td></tr>
+                    <tr><th>타일</th><td>빈 땅이면 도메인을 살 수 있어요. 내 땅이면 채널을 지을 수 있고, 남의 땅이면 통행료를 내요</td></tr>
+                    <tr><th>관광지</th><td>타일처럼 사고팔지만 채널은 없어요</td></tr>
                     <tr><th>이동수단</th><td>주인이 자기 칸에 도착하면 다음 턴에 주사위 합 또는 차만큼 앞이나 뒤로 이동할 수 있어요</td></tr>
                     <tr><th>와일드카드</th><td>카드를 한 장 뽑아요</td></tr>
                     <tr><th>컴퓨터 금지</th><td>갇혀요. 내 차례에 더블이 나오면 바로 탈출하고, 3번 실패하면 다음 턴부터 정상적으로 움직여요</td></tr>
-                    <tr><th>끄투 서버 목록</th><td>다음 턴에 원하는 칸으로 이동해요. 이동수단 달달소(32번 칸, 고정) 주인에게 2,000핑을 내요</td></tr>
+                    <tr><th>끄투 서버 목록</th><td>다음 턴에 원하는 칸으로 이동해요. 32번 칸 이동수단(달달소 또는 끄투 헬퍼, 고정) 주인에게 2,000핑을 내요</td></tr>
                     <tr><th>발전기금 수납처</th><td>기금을 내요. 낼 때마다 금액이 2,000핑씩 올라요 (처음 2,000핑)</td></tr>
                     <tr><th>발전기금 수령</th><td>쌓인 기금을 전부 받아요</td></tr>
                 </table>
 
-                <h4>채널</h4>
+                <h4>맵</h4>
                 <table>
-                    <tr><th>감자 채널</th><td>가장 저렴. 한 서버에 최대 2개</td></tr>
-                    <tr><th>냉이 채널</th><td>중간. 한 서버에 최대 3개</td></tr>
-                    <tr><th>다래 채널</th><td>가장 비싸지만 통행료도 가장 커요. 한 서버에 최대 3개</td></tr>
+                    <tr><th>프리서버 맵</th><td>끄투 프리서버가 타일이에요. 이동수단은 끄투미·끄투닷사이트·끄투커넥트 중 두 곳과 달달소, 관광지는 끝말잇기·쿵쿵따 게임 두 곳과 마지막 칸 끄투 온라인이에요</td></tr>
+                    <tr><th>장문 맵</th><td>끄투 장문이 타일이에요. 보드에는 줄임말이 보이고, 칸에 마우스를 올리면(모바일은 누르면) 원래 글이 보여요. 이동수단은 끄투 단어사전·끄코유틸과 끄투 헬퍼, 관광지 세 곳(마지막 칸 포함)은 이리듐·기동돓·기쁨·다이디뮴 중에서 나와요</td></tr>
                 </table>
                 <ul>
-                    <li>한 서버에 채널은 합쳐서 <b>8개까지</b> 지을 수 있어요.</li>
-                    <li>내 서버에 도착했을 때, 또는 내 차례에 <b>채널 건설</b> 버튼으로 내 서버 어디든 지을 수 있어요.</li>
+                    <li>장문 맵에서는 첫 8글자가 같은 두 장문이 한 판에 같이 나오지 않아요.</li>
+                    <li>장문 맵에서는 와일드카드 일부의 제목과 설명이 끄투 플레이에 맞게 바뀌어요. 효과는 같아요.</li>
+                </ul>
+
+                <h4>채널</h4>
+                <table>
+                    <tr><th>감자 채널</th><td>가장 저렴. 한 타일에 최대 2개</td></tr>
+                    <tr><th>냉이 채널</th><td>중간. 한 타일에 최대 3개</td></tr>
+                    <tr><th>다래 채널</th><td>가장 비싸지만 통행료도 가장 커요. 한 타일에 최대 3개</td></tr>
+                </table>
+                <ul>
+                    <li>한 타일에 채널은 합쳐서 <b>8개까지</b> 지을 수 있어요.</li>
+                    <li>내 타일에 도착했을 때, 또는 내 차례에 <b>채널 건설</b> 버튼으로 내 타일 어디든 지을 수 있어요.</li>
                     <li>통행료 = 기본 도메인료 + 채널별 통행료의 합이에요.</li>
                 </ul>
 
@@ -302,13 +323,13 @@
 
                 <h4>룰 설정 (방장이 선택)</h4>
                 <table>
-                    <tr><th>도메인 분배</th><td>시작할 때 서버 땅을 한 칸씩 번갈아 무료로 골라요. 패스도 한 번으로 세요. 라인 독점과는 같이 쓸 수 없어요</td></tr>
+                    <tr><th>도메인 분배</th><td>시작할 때 타일을 한 칸씩 번갈아 무료로 골라요. 패스도 한 번으로 세요. 라인 독점과는 같이 쓸 수 없어요</td></tr>
                     <tr><th>땅 인수</th><td>남의 땅에 도착했을 때 통행료 대신 돈을 내고 그 땅을 빼앗을 수 있어요</td></tr>
                     <tr><th>라인/스페셜 독점</th><td>한 변(1~9, 11~19, 21~29, 31~39번 칸)의 땅을 전부 모으거나, 관광지와 이동수단을 모두 가지면 즉시 승리해요</td></tr>
                     <tr><th>공공재</th><td>와일드카드로 내는 돈이 끄투 발전 기금에 쌓여요</td></tr>
                     <tr><th>거지왕 룰</th><td>파산하는 사람이 승리해요</td></tr>
-                    <tr><th>서버 섞기</th><td>같은 종류의 칸끼리 위치가 뒤바뀌어요</td></tr>
-                    <tr><th>약간 랜덤</th><td>보드 배치가 조금씩 달라져요</td></tr>
+                    <tr><th>타일 섞기</th><td>같은 종류의 타일끼리 위치가 뒤바뀌어요</td></tr>
+                    <tr><th>약간 랜덤</th><td>타일 배치가 조금씩 달라져요</td></tr>
                 </table>
 
                 <h4>채팅</h4>
@@ -438,6 +459,7 @@
     <script src="../data/unknown.js"></script>
     <script src="nicknames.js"></script>
     <script src="theme.js"></script>
+    <script src="wildcards.js"></script>   <!-- 와일드카드 이름·설명 (gameLogic.js보다 먼저) -->
     <script src="gameLogic.js"></script>
     <script src="p2p/fair.js"></script>
     <script src="p2p/peerGame.js"></script>

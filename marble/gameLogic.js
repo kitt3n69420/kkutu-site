@@ -107,6 +107,158 @@ function createSeedRandomProvider(gameSeed) {
 // 표시용이라 게임 결과에는 영향 없음
 const GAME_COLORS = ['#FF4500', '#2979FF', '#8BC34A', '#EC4899', '#FACC15', '#A855F7', '#14B8A6', '#94A3B8'];
 
+/**
+ * 받침에 맞는 조사 붙이기: josa('장문', '이', '가') → '장문이', josa('서버', '을', '를') → '서버를'
+ * 받침이 ㄹ이면 '으로' 대신 '로'. 한글로 끝나지 않으면 '이(가)'처럼 둘 다 적는다.
+ */
+function josa(word, withBatchim, withoutBatchim) {
+    const s = String(word);
+    const code = s.charCodeAt(s.length - 1);
+    if (!(code >= 0xAC00 && code <= 0xD7A3)) return `${s}${withBatchim}(${withoutBatchim})`;
+    const jong = (code - 0xAC00) % 28;
+    if (withBatchim === '으로') return s + (jong === 0 || jong === 8 ? '로' : '으로');
+    return s + (jong === 0 ? withoutBatchim : withBatchim);
+}
+
+/** 작은따옴표로 감싼 이름 + 조사: josaQ('골든카드', '을', '를') → "'골든카드'를" */
+function josaQ(word, withBatchim, withoutBatchim) {
+    const s = String(word);
+    return `'${s}'${josa(s, withBatchim, withoutBatchim).slice(s.length)}`;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 맵: 칸 번호·가격·효과는 같고 칸 이름(과 카드 문구 일부)만 다르다.
+//   groups A~E: 서버 칸 그룹 (섞어서 필요한 만큼 씀), tourism: 관광지 5·25번, transport: 이동수단 15·28번
+//   fixedTransport: 32번 이동수단 (끄투 서버 목록 칸에서 이용료를 받음, 섞기에도 고정)
+//   lastTourism: 39번 관광지(가장 비싼 칸) 이름. 없으면 tourism 후보에서 하나 더 뽑음
+//   unit: 카드·안내 문구에서 땅을 부르는 말
+//   이름 항목: '이름' 또는 ['원래 글', '줄임말'] — 줄임말이 칸 이름이 되고, 원래 글은 칸 정보·구매 창에 보인다
+//     줄임말의 '|'는 모바일 보드에서 줄을 바꾸는 자리 (칸 이름에는 안 들어감)
+//   원래 글의 첫 8글자가 같은 두 항목은 한 판에 같이 나오지 않는다 (먼저 놓인 칸이 남음)
+// ─────────────────────────────────────────────────────────────
+const GAME_MAPS = {
+    free: {
+        label: '프리서버',
+        unit: '서버',
+        groups: {
+            A: ["DE LZB 끄투", "바로끄투", "티에프끄투", "라이트끄투", "스카이끄투", "개미끄투", "연끄투"],
+            B: ["쯔투온라인", "레전드끄투", "끄투엔", "이름 없는 끄투", "철팽끄투", "행성끄투", "음악끄투", "카투", "호박파이 끄투", "차누끄투", "휴산끄투", "끄투게임", "파얼끄투"],
+            C: ["마한끄투", "프로젝트 끄투", "플러스끄투", "트꾸", "끄투블루", "도토리끄투", "투데이끄투", "비트유끄투"],
+            D: ["BF끄투", "분홍끄투", "끄투닷넷", "끄투클럽", "끄투한국", "알파끄투", "끄투닷컴"],
+            E: ["끄투리오", "끄투코리아"]
+        },
+        tourism: ["말꼬리", "이끼", "파워 쿵쿵따", "토스 쿵쿵따", "마이워드", "캔디바 쿵쿵따", "한국 끝말잇기"],
+        lastTourism: "끄투 온라인",
+        // 15, 28번은 후보 3개 중 2개가 무작위로 배정됨
+        transport: ["끄투미", "끄투닷사이트", "끄투커넥트"],
+        fixedTransport: "free.kkutu.kr",
+        voice: true
+    },
+    long: {
+        label: '장문',
+        unit: '장문',
+        groups: {
+            A: [
+                ["국가보위에관한특별조치법제오조제사항에의한동원대상지역내의토지의수용사용에관한특별조치령에의하여수용사용된토지의정리에관한특별조치법", "국가보위"],
+                ["냠냠이와요추방당한아가씨의몬스터를먹을수록강해지는스킬은한끼에한레벨업하는전대미문의최강스킬이었습니다삼일만에인류최강이되었사와요", "냠냠이|와요"],
+                ["이세상은이미내가구해부와권력을손에넣었고여기사나여마왕과성에서즐겁게살고있으니나말고다른용사는이제더이상이세계에오지마시길바랍니다", "이세상"],
+                ["믿었던동료들에게던전오지에서살해당할뻔했지만기프트무한뽑기로레벨9999의동료들을손에넣어전파티멤버와세계에복수앤드참교육합니다", "믿었던"],
+                ["약혼파기를노리고기억상실인척했더니냉담하던약혼자가기억을잃기전의넌나에게완전히푹빠져있었다는말도안되는거짓말을하기시작했다", "약혼파기"]
+            ],
+            B: [
+                ["티타임을위하여착한사람문성현열린사회와그적들눈사람속의검은항아리씨앗불목마른계절술먹고담배피우는엄마목련꽃그늘아래서", "티타임"],
+                ["이제일하고싶지않습니다모험가따위그만두겠습니다이제와서잘해줄테니돌아오라고해도거절합니다저는절대일하지않습니다", "이제|일하고"],
+                ["악역영애로환생실패해서진짜히로인이되어버렸습니다악역영애오빠와의가족엔딩을포기하고연인엔딩을목표로합니다", "악역영애"],
+                ["현역프로미소녀라이트노벨작가가알려드립니다라이트노벨을읽는것도즐겁지만써보면더즐거울지도몰라요", "현역프로"],
+                ["너따위가마왕을이길수있다고생각하지마라며용사파티에서추방되었으니왕도에서멋대로살고싶다", "너따위가"],
+                ["사랑하긴했었나요스쳐가는인연이엇나요짧지않은우리함께했던시간들이자꾸내마음을가둬두네", "사랑하긴"],
+                ["인기라이트노벨작가인남고생이연하의클래스메이트이자성우인여자아이에게목을졸리고있다", "인기|라이트"],
+                ["이세계에서펜션을시작했습니다세계유일의흑마녀입니다만이힘은고객님을위해쓰겠습니다", "이세계|펜션"],
+                ["이하응초상일괄흑단령포본금관조복본와룡관학창의본흑건청포본복건심의본", "이하응"],
+                ["이나즈마타타라스나지역에존재했을가능성이있는중대한역사사건분석자료", "이나즈마"]
+            ],
+            C: [
+                ["이세계에서돌아온아저씨가부성스킬로파더콤아가씨들을헤롱헤롱", "이세계|아저씨"],
+                ["터무니없는스킬로이세계방랑밥01돼지고기생강구이전설의마수", "이세계|방랑밥"],
+                ["라이트노벨을읽는것도즐겁지만써보면더즐거울지도몰라요", "라이트|노벨"],
+                ["사랑이다연심이다를단속하는나에게봄이찾아왔기에무질서", "사랑이다"],
+                ["가끔씩툭하고러시아어로부끄러워하는옆자리의아랴양", "가끔씩|툭하고"],
+                ["가챠를돌려동료를늘리고최강의미소녀군단을만들자", "가챠를|돌려"],
+                ["다른모든눈송이와아주비슷하게생긴단하나의눈송이", "다른모든"],
+                ["이억빚을진내게우주님이가르쳐준운이풀리는말버릇", "이억빚을"],
+                ["널오타쿠로만들어줄테니까날리얼충으로만들어줘", "널|오타쿠로"],
+                ["다른사람과하는러브코미디는용서하지않을거니까", "다른|사람과"],
+                ["드레스차림의내가높으신분들의가정교사가된사건", "드레스|차림"],
+                ["로또400억에당첨되었지만이세계로이주한다", "로또|400억"],
+                ["야한이야기라는개념이존재하지않는지루한세계", "야한|이야기"],
+                ["기동전사건담엠에스브이알조니라이덴의귀환", "조니|라이덴"],
+                ["이것이리얼여자캐릭터가생각대로그려지는책", "이것이|리얼"],
+                ["이그지스트아카이브디아더사이드오브스카이", "이그|지스트"],
+                ["나와그녀와그녀와그녀의건전하지못한관계", "나와|그녀와"],
+                ["니코틴아마이드아데닌다이뉴클레오타이드", "NAD"],
+                ["기동전사건담역습의샤아벨토치카칠드런", "역습의|샤아"]
+            ],
+            D: [
+                ["트로피카나퓨어주스오렌지100퍼센트", "트로피|카나"],
+                ["건전가정의례의정착및지원에관한법률", "건전가정"],
+                ["국제연합팔레스타인난민구제사업기관", "국제연합"],
+                ["아시아아프리카라틴아메리카문화회의", "아시아|아프리카"],
+                ["이소익스플로시브보디웨이트점프스쾃", "이소익스"],
+                ["이멋진세계에축복을판타스틱데이즈", "판타스틱|데이즈"],
+                ["장곡사철조약사여래좌상부석조대좌", "장곡사|철조"],
+                ["지독하게끌어안고지독하게키스하고", "지독하게"],
+                ["권선징악은옛적의옳으신말씀이니", "권선징악"],
+                ["늠름하게뛰어다니는하이드로펌프", "늠름하게"],
+                ["역시내청춘러브코메디는잘못됐다", "역시내|청춘"],
+                ["리제로부터시작하는이세계생활", "리제로"],
+                ["트라이메틸렌트라이나이트라민", "트라이|메틸렌"],
+                ["다이오드트랜지스터논리회로", "다이오드"],
+                ["사이클로헥실설파민산나트륨", "사이클로|헥실"],
+                ["소비에트사회주의공화국연방", "소비에트"],
+                ["스리랑카민주사회주의공화국", "스리랑카"],
+                ["자라투스트라는이렇게말했다", "자라|투스트라"],
+                ["지금남편이무슨말을하는거지", "지금|남편이"],
+                ["아픈것아아픈것아날아가라", "아픈것아"],
+                ["이윤율의경향적저하의법칙", "이윤율의"],
+                ["인간적인너무나인간적인것", "인간적인"],
+                ["터미네이터미래전쟁의시작", "터미|네이터"],
+                ["값을매길수없는건희망뿐", "값을매길"],
+                ["관촉사석조미륵보살입상", "관촉사|석조"],
+                ["기교소녀는상처받지않아", "기교소녀"],
+                ["기체크로마토질량분석법", "질량|분석법"],
+                ["리액터그레이드지르코늄", "리액터"],
+                ["법천사지광국사현묘탑비", "법천사지"],
+                ["상자는마가붙는물밑바닥", "상자는"],
+                ["줘쟝화산암벽화문화경관", "줘쟝화산"],
+                ["키위맛쿠키의소중한열쇠", "키위맛|쿠키"],
+                ["타르타르산안티모닐칼륨", "타르|타르산"]
+            ],
+            E: [
+                ["나의히어로아카데미아", "나의|히어로"],
+                ["동대문역사문화공원역", "동대문|역사"],
+                ["마법소녀마도카마기카", "마법소녀"],
+                ["식샤를합시다3비긴즈", "식샤를|합시다"],
+                ["장난을잘치는타카기양", "장난을|잘치는"],
+                ["개와가위는쓰기나름", "개와가위"],
+                ["기체크로마토그래피", "기체|크로마토"],
+                ["까막바늘까치밥나무", "까막바늘"],
+                ["다이크로뮴산나트륨", "다이|크로뮴"],
+                ["댕기머리탐정김영서", "댕기머리"],
+                ["면사포를쓰고픈남자", "면사포를"],
+                ["을종배당이자소득세", "을종배당"],
+                ["이멋진세계에축복을", "이멋진|세계"],
+                ["이상한나라의앨리스", "이상한|나라"],
+                ["트라이앵글포메이션", "트라이|앵글"]
+            ]
+        },
+        tourism: ["이리듐", "기동돓", "기쁨", "다이디뮴"],   // 5, 25, 39번 (4개 중 3개)
+        lastTourism: null,
+        transport: ["끄투 단어사전", "끄코유틸"],
+        fixedTransport: "끄투 헬퍼",
+        voice: false   // 칸 이름 음성 파일이 없음
+    }
+};
+
 /** 땅이 주인 없는 상태(은행/공공재)로 돌아갈 때의 초기화 — 채널·할증·정전 모두 리셋 */
 function releaseCell(cell) {
     cell.owner = null;
@@ -151,11 +303,11 @@ class Player {
             }
 
             if (itemUse === 'freePass' && isToll && this.inventory.freePass > 0) {
-                await game.ui.log(`[아이템] ${this.name}님이 '무료이용권'을 사용하여 통행료 ${amount}핑을 면제받았습니다!`);
+                await game.ui.log(`[아이템] ${this.name}님이 ${josaQ(game.cardName('freePass'), '을', '를')} 사용하여 통행료 ${amount}핑을 면제받았습니다!`);
                 this.inventory.freePass--;
                 return 0;
             } else if (itemUse === 'goldenCard' && this.inventory.goldenCard > 0) {
-                await game.ui.log(`[아이템] ${this.name}님이 '골든카드'를 사용하여 ${amount}핑 지불을 방어했습니다!`);
+                await game.ui.log(`[아이템] ${this.name}님이 ${josaQ(game.cardName('goldenCard'), '을', '를')} 사용하여 ${amount}핑 지불을 방어했습니다!`);
                 this.inventory.goldenCard--;
                 return 0;
             }
@@ -262,12 +414,22 @@ class ServerCell extends PropertyCell {
     }
 }
 
+// 와일드카드 이름·설명은 wildcards.js에 모여 있음 (브라우저: 먼저 불러온 전역 WILDCARD_TEXT, Node: require)
+const CARD_TEXT = typeof WILDCARD_TEXT !== 'undefined' ? WILDCARD_TEXT : require('./wildcards.js');
+
+/** 카드 글자 하나 고르기: 장문 맵에서 long에 적힌 값이 있으면 그것, 없으면 기본값. 표에 없는 ID는 ID 그대로 */
+function wildcardText(id, map, field) {
+    const t = CARD_TEXT[id];
+    if (!t) return field === 'name' ? id : '';
+    return (map === 'long' && t.long && t.long[field]) || t[field] || (field === 'name' ? id : '');
+}
+
 class WildcardDeck {
     constructor() {
         this.cards = [
-            { name: "Lets Go Gambling!", desc: g => "인생은 도박이야! 랜덤한 여행지로 이동한다.", action: async (g, p) => { const rng = await g.nextRandom('gambling'); await g.movePlayerTo(p, rng.int(40)); } },
+            { id: 'gambling', action: async (g, p) => { const rng = await g.nextRandom('gambling'); await g.movePlayerTo(p, rng.int(40)); } },
             {
-                name: "랜덤 여행", desc: g => `주사위 2개를 굴려 합이 7이면 ${g.board[g.getBoardPos(39)].name} 칸으로, 6 이하면 ${g.board[g.getBoardPos(5)].name} 칸으로, 8 이상이면 ${g.board[g.getBoardPos(25)].name} 칸으로 간다.`, action: async (g, p) => {
+                id: 'randomTrip', action: async (g, p) => {
                     const rng = await g.nextRandom('dice');
                     const dice1 = rng.dice();
                     const dice2 = rng.dice();
@@ -275,14 +437,14 @@ class WildcardDeck {
 
                     await g.ui.showDiceAnimation(dice1, dice2);
 
-                    await g.ui.log(`[랜덤 여행] 주사위 합: ${diceSum}`);
+                    await g.ui.log(`[${g.cardName('randomTrip')}] 주사위 합: ${diceSum}`);
                     if (diceSum === 7) await g.movePlayerTo(p, g.getBoardPos(39), true);
                     else if (diceSum <= 6) await g.movePlayerTo(p, g.getBoardPos(5), true);
                     else await g.movePlayerTo(p, g.getBoardPos(25), true);
                 }
             },
             {
-                name: "순간이동", desc: g => "이전, 다음, 랜덤 1개의 와일드카드 칸 중 한 곳으로 갈 수 있다. 카드는 또 뽑지 않는다.", action: async (g, p) => {
+                id: 'teleport', action: async (g, p) => {
                     // c.index는 원래 인덱스라 보드 섞기 후 배열 위치와 다름 → indexOf로 보드 위치 수집
                     const wildcardBoardPositions = [];
                     g.board.forEach((c, i) => { if (c.type === 'WILDCARD') wildcardBoardPositions.push(i); });
@@ -313,11 +475,11 @@ class WildcardDeck {
                     }
 
                     g.ui.playVoice('selectwheretogo');
-                    const selection = await g.ui.promptSelect("순간이동", "이동할 와일드카드 칸을 선택하세요.", options, true);
+                    const selection = await g.ui.promptSelect(g.cardName('teleport'), "이동할 와일드카드 칸을 선택하세요.", options, true);
                     const dest = parseInt(selection);
 
                     if (isNaN(dest)) {
-                        await g.ui.log(`${p.name}님이 순간이동을 취소했습니다.`);
+                        await g.ui.log(`${p.name}님이 ${josaQ(g.cardName('teleport'), '을', '를')} 취소했습니다.`);
                         return;
                     }
 
@@ -327,66 +489,67 @@ class WildcardDeck {
                     await g.movePlayerTo(p, dest, true, true, false, isForward);
                 }
             },
-            { name: "묻고 더블로 가!", desc: g => "이 카드가 등장한 이후로 처음 상대 서버에 들어간 사람은 핑을 2배로 지불해야 한다(중첩 가능)", action: async (g, p) => { g.globalDoubleToll++; g.ui.updateStatus(); await g.ui.log(`[글로벌 효과] 다음 통행료는 ${Math.pow(2, g.globalDoubleToll)}배가 됩니다! (현재 중첩 ${g.globalDoubleToll}회)`); } },
+            { id: 'doubleDown', action: async (g, p) => { g.globalDoubleToll++; g.ui.updateStatus(); await g.ui.log(`[글로벌 효과] 다음 통행료는 ${Math.pow(2, g.globalDoubleToll)}배가 됩니다! (현재 중첩 ${g.globalDoubleToll}회)`); } },
             {
-                name: "해킹은 모든 것을 해결해 주지", desc: g => "다른 사람의 서버 하나를 해킹해서 파괴한다.", action: async (g, p) => {
+                id: 'hack', action: async (g, p) => {
+                    const tag = g.cardName('hack');
                     const opponentServers = g.board.filter(c =>
                         c instanceof ServerCell && c.owner && c.owner !== p && !c.owner.isBankrupt &&
                         !(g.gameMode === 'team' && c.owner.teamId !== null && c.owner.teamId === p.teamId)
                     );
                     if (opponentServers.length === 0) {
-                        await g.ui.log(`[해킹] 파괴할 서버가 없습니다.`);
+                        await g.ui.log(`[${tag}] 고를 수 있는 상대 ${josa(g.unit, '이', '가')} 없습니다.`);
                         return;
                     }
 
-                    await g.ui.log(`[해킹] 보드에서 파괴할 서버를 클릭하세요.`);
+                    await g.ui.log(`[${tag}] 보드에서 상대 ${josa(g.unit, '을', '를')} 클릭하세요.`);
                     const targetBoardIdx = await new Promise(resolve => {
                         g.ui.enableHackingSelection(opponentServers, resolve);
                     });
 
                     if (targetBoardIdx === 'skip' || targetBoardIdx === null) {
-                        await g.ui.log(`[해킹] 시간이 초과되었거나 취소되었습니다.`);
+                        await g.ui.log(`[${tag}] 시간이 초과되었거나 취소되었습니다.`);
                         return;
                     }
 
                     const server = g.board[targetBoardIdx];
                     if (!server || !server.owner || server.owner === p) {
-                        await g.ui.log(`[해킹] 유효하지 않은 대상입니다.`);
+                        await g.ui.log(`[${tag}] 유효하지 않은 대상입니다.`);
                         return;
                     }
                     const prevOwner = server.owner;
                     prevOwner.properties = prevOwner.properties.filter(prop => prop !== server);
                     releaseCell(server);
-                    await g.ui.log(`[해킹] ${prevOwner.name}님의 '${server.name}' 서버를 완전히 파괴했습니다!`);
+                    await g.ui.log(`[${tag}] ${prevOwner.name}님의 '${server.name}' ${josa(g.unit, '이', '가')} 주인 없는 땅이 되었습니다!`);
                     g.ui.updateBoard();
                     g.ui.updateStatus();
                 }
             },
             {
-                name: "서비스 종료", desc: g => "학업으로 인해 당신은 서버를 운영하기 힘들게 되었다. 가장 비싼 서버를 반값을 주고 팔아야 한다.", action: async (g, p) => {
+                id: 'shutdown', action: async (g, p) => {
                     const servers = p.properties.filter(prop => prop instanceof ServerCell).sort((a, b) => b.getTotalValue() - a.getTotalValue());
                     if (servers.length > 0) {
                         const server = servers[0];
                         const sellPrice = server.getTotalValue() / 2;
-                        await g.ui.log(`[서비스 종료] ${server.name} 서버를 반값(${sellPrice}핑)에 팝니다.`);
+                        await g.ui.log(`[${g.cardName('shutdown')}] ${server.name} ${josa(g.unit, '을', '를')} 반값(${sellPrice}핑)에 팝니다.`);
                         p.receive(sellPrice, g);
                         releaseCell(server);
                         p.properties = p.properties.filter(prop => prop !== server);
                         g.ui.updateBoard();
                     } else {
-                        await g.ui.log(`[서비스 종료] 팔 서버가 없습니다.`);
+                        await g.ui.log(`[${g.cardName('shutdown')}] 팔 ${josa(g.unit, '이', '가')} 없습니다.`);
                     }
                 }
             },
             {
-                name: "고장났어요..", desc: g => "서버 컴퓨터를 고쳐야 한다! 채널 하나당 다래는 2000핑, 냉이는 1500핑, 감자는 1000핑을 내야 한다.", action: async (g, p) => {
+                id: 'repair', action: async (g, p) => {
                     let cost = 0;
                     p.properties.forEach(prop => {
                         if (prop instanceof ServerCell) {
                             cost += prop.channels.darae * 2000 + prop.channels.naengi * 1500 + prop.channels.potato * 1000;
                         }
                     });
-                    await g.ui.log(`[수리비] 채널 수리비로 ${cost}핑을 청구합니다.`);
+                    await g.ui.log(`[${g.cardName('repair')}] 채널 비용으로 ${cost}핑을 청구합니다.`);
                     if (cost > 0) {
                         const paid = await p.pay(cost, g);
                         if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); }
@@ -394,14 +557,14 @@ class WildcardDeck {
                 }
             },
             {
-                name: "서버비 낼 시간", desc: g => "서버비가 만만치 않다. 채널 하나당 다래는 1500핑, 냉이는 1000핑, 감자는 600핑을 내야 한다.", action: async (g, p) => {
+                id: 'serverFee', action: async (g, p) => {
                     let cost = 0;
                     p.properties.forEach(prop => {
                         if (prop instanceof ServerCell) {
                             cost += prop.channels.darae * 1500 + prop.channels.naengi * 1000 + prop.channels.potato * 600;
                         }
                     });
-                    await g.ui.log(`[서버비] 서버비로 ${cost}핑을 청구합니다.`);
+                    await g.ui.log(`[${g.cardName('serverFee')}] 채널 비용으로 ${cost}핑을 청구합니다.`);
                     if (cost > 0) {
                         const paid = await p.pay(cost, g);
                         if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); }
@@ -409,23 +572,23 @@ class WildcardDeck {
                 }
             },
             {
-                name: "운영자 고용", desc: g => "핵을 잡기 위해 운영자를 뽑기로 했다. 채널당 다래는 1000핑, 냉이는 600핑, 감자는 300핑을 내야 한다.", action: async (g, p) => {
+                id: 'hireAdmin', action: async (g, p) => {
                     let cost = 0;
                     p.properties.forEach(prop => {
                         if (prop instanceof ServerCell) {
                             cost += prop.channels.darae * 1000 + prop.channels.naengi * 600 + prop.channels.potato * 300;
                         }
                     });
-                    await g.ui.log(`[운영자] 운영자 고용비로 ${cost}핑을 청구합니다.`);
+                    await g.ui.log(`[${g.cardName('hireAdmin')}] 채널 비용으로 ${cost}핑을 청구합니다.`);
                     if (cost > 0) {
                         const paid = await p.pay(cost, g);
                         if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); }
                     }
                 }
             },
-            { name: "몰컴의 달인", desc: g => "컴퓨터 금지 칸에 도착했을 때 1회에 한해 바로 빠져나올 수 있다.", action: async (g, p) => { p.inventory.molcomMaster++; await g.ui.log(`[획득] '몰컴의 달인' 획득!`); } },
+            { id: 'molcom', action: async (g, p) => { p.inventory.molcomMaster++; await g.ui.log(`[획득] '${g.cardName('molcom')}' 획득!`); } },
             {
-                name: "내가 1등이라니!", desc: g => "당신은 끄투 랭킹 1위를 달성했다. 축하의 의미로 다른 사람들로부터 2000핑씩 받는다.", action: async (g, p) => {
+                id: 'first', action: async (g, p) => {
                     for (let op of g.players) {
                         if (op !== p && !op.isBankrupt &&
                             !(g.gameMode === 'team' && op.teamId !== null && op.teamId === p.teamId)) {
@@ -437,7 +600,7 @@ class WildcardDeck {
                 }
             },
             {
-                name: "죽음의 이지선다", desc: g => "홀짝을 예측하고 주사위 2개를 굴린다. 맞추면 주사위 눈 수 X 500핑을 얻고, 틀리면 잃는다.", action: async (g, p) => {
+                id: 'oddEven', action: async (g, p) => {
                     const prediction = await g.ui.promptOddEvenPrediction();
                     // 예측을 받은 "뒤에" 난수를 요청해야 함 (P2P에서 미리 알 수 없게)
                     const rng = await g.nextRandom('dice');
@@ -458,18 +621,18 @@ class WildcardDeck {
                     }
                 }
             },
-            { name: "지름신 강림", desc: g => "상점에서 개쩌는 아이템을 2000핑에 샀다.", action: async (g, p) => { const paid = await p.pay(2000, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
-            { name: "이건 무효!", desc: g => "친구랑 끄투로 내기를 하다 졌다. 2000핑을 잃는다.", action: async (g, p) => { const paid = await p.pay(2000, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
-            { name: "게관위가 또...", desc: g => "게관위에 서버의 등급심사를 맡겼다. 5000핑을 잃는다.", action: async (g, p) => { const paid = await p.pay(5000, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
-            { name: "하늘의 뜻", desc: g => "하늘에서 10000핑이 떨어졌다! 이건 있을 수 없는 일이야!", action: async (g, p) => p.receive(10000, g) },
-            { name: "맛있는 겨울 광고", desc: g => "끄투에 광고를 달아놓았더니 짭짤한 광고수익이 들어온다. 1000핑을 얻는다.", action: async (g, p) => p.receive(1000, g) },
-            { name: "사랑의 후원", desc: g => "누가 당신의 끄투를 후원해줬다. 2000핑을 얻는다.", action: async (g, p) => p.receive(2000, g) },
-            { name: "이벤트 당첨", desc: g => "공식 카페 이벤트에 당첨되어 3000핑을 얻는다.", action: async (g, p) => p.receive(3000, g) },
-            { name: "내일은 끄투왕", desc: g => "당신은 끄투 대회에서 우승했다. 5000핑을 얻는다. 축하한다!", action: async (g, p) => p.receive(5000, g) },
-            { name: "점검 중!", desc: g => "오늘은 이쪽 서버가 점검중이다. 뒤로 2칸 가자.", action: async (g, p) => await g.movePlayer(p, -2) },
-            { name: "서버가 자고있어요", desc: g => "오늘은 이 끄투 서버가 안 켜졌다. 뒤로 3칸 가자", action: async (g, p) => await g.movePlayer(p, -3) },
+            { id: 'splurge', action: async (g, p) => { const paid = await p.pay(2000, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
+            { id: 'lostBet', action: async (g, p) => { const paid = await p.pay(2000, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
+            { id: 'rating', action: async (g, p) => { const paid = await p.pay(5000, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
+            { id: 'heaven', action: async (g, p) => p.receive(10000, g) },
+            { id: 'ad', action: async (g, p) => p.receive(1000, g) },
+            { id: 'donation', action: async (g, p) => p.receive(2000, g) },
+            { id: 'event', action: async (g, p) => p.receive(3000, g) },
+            { id: 'champion', action: async (g, p) => p.receive(5000, g) },
+            { id: 'maintenance', action: async (g, p) => await g.movePlayer(p, -2) },
+            { id: 'sleeping', action: async (g, p) => await g.movePlayer(p, -3) },
             {
-                name: "시험기간", desc: g => "시험기간이 찾아왔다. 의지력이 강한 당신은 끄투를 끊으려고 컴퓨터를 잠궈버렸다. 컴퓨터 금지 칸으로 간다. 출석 보상도 받지 못한다", action: async (g, p) => {
+                id: 'exam', action: async (g, p) => {
                     const jailPos = g.getBoardPos(10);
                     p.position = jailPos;
                     p.inJail = true;
@@ -481,13 +644,13 @@ class WildcardDeck {
                 }
             },
             {
-                name: "서버 한바퀴", desc: g => "현재 위치에서 1바퀴를 돌아 끄투 발전기금과 출석 보상을 얻는다", action: async (g, p) => {
+                id: 'lap', action: async (g, p) => {
                     const origPos = p.position;
                     const fundPos = g.getBoardPos(20);
                     const stepsToFund = (fundPos - origPos + 40) % 40;
                     const stepsBack = (origPos - fundPos + 40) % 40;
 
-                    await g.ui.log(`[서버 한바퀴] 한 바퀴를 돌아 기금을 회수합니다!`);
+                    await g.ui.log(`[${g.cardName('lap')}] 한 바퀴를 돌아 기금을 회수합니다!`);
                     await g.movePlayer(p, stepsToFund, 100);
 
                     if (!p.isBankrupt) {
@@ -497,21 +660,21 @@ class WildcardDeck {
                 }
             },
             {
-                name: "링크를 타고", desc: g => `${g.board[g.getBoardPos(15)].name}을(를) 거쳐 ${g.board[g.getBoardPos(3)].name} 칸으로 가자. ${g.board[g.getBoardPos(15)].name} 주인이 있으면 통행료를 지불해야 한다.`, action: async (g, p) => {
-                    await g.ui.log(`[링크] ${g.board[g.getBoardPos(15)].name}을(를) 거쳐 (${g.board[g.getBoardPos(3)].name})으로 갑니다.`);
+                id: 'linkA', action: async (g, p) => {
+                    await g.ui.log(`[${g.cardName('linkA')}] ${josa(g.board[g.getBoardPos(15)].name, '을', '를')} 거쳐 ${g.board[g.getBoardPos(3)].name} 칸으로 갑니다.`);
                     await g.movePlayerTo(p, g.getBoardPos(15), true, true, true);
                     if (!p.isBankrupt) await g.movePlayerTo(p, g.getBoardPos(3), true, true, false);
                 }
             },
             {
-                name: "여기는 어디오?", desc: g => `${g.board[g.getBoardPos(28)].name}을(를) 거쳐서 ${g.board[g.getBoardPos(1)].name} 칸으로 가자. ${g.board[g.getBoardPos(28)].name} 주인이 있으면 통행료는 지불해야 한다.`, action: async (g, p) => {
-                    await g.ui.log(`[링크] ${g.board[g.getBoardPos(28)].name}을(를) 거쳐 (${g.board[g.getBoardPos(1)].name})으로 갑니다.`);
+                id: 'linkB', action: async (g, p) => {
+                    await g.ui.log(`[${g.cardName('linkB')}] ${josa(g.board[g.getBoardPos(28)].name, '을', '를')} 거쳐 ${g.board[g.getBoardPos(1)].name} 칸으로 갑니다.`);
                     await g.movePlayerTo(p, g.getBoardPos(28), true, true, true);
                     if (!p.isBankrupt) await g.movePlayerTo(p, g.getBoardPos(1), true, true, false);
                 }
             },
             {
-                name: "음 맛있다~", desc: g => "끄투 발전 기금 칸에 이때까지 모인 기금을 얻는다. (이동은 하지 않는다)", action: async (g, p) => {
+                id: 'yummy', action: async (g, p) => {
                     await g.ui.log(`[기금 획득] 누적된 기금 ${g.fundAmount}핑 획득!`);
                     p.receive(g.fundAmount, g);
                     g.fundAmount = 0;
@@ -519,7 +682,7 @@ class WildcardDeck {
                 }
             },
             {
-                name: "업그레이드 타임", desc: g => "자신이 가진 서버 중 하나를 선택해 새 채널을 1개 설치한다. (설치 비용이 발생하며, 돈이 부족하면 자산을 매각해서라도 지어야 합니다.)", action: async (g, p) => {
+                id: 'upgrade', action: async (g, p) => {
                     const upgradeableServers = p.properties.filter(prop =>
                         prop instanceof ServerCell && !prop.isFull()
                     );
@@ -542,91 +705,91 @@ class WildcardDeck {
                             if (type) {
                                 const maxPerType = { darae: 3, naengi: 3, potato: 2 };
                                 if (s.channels[type] >= maxPerType[type] || s.isFull()) {
-                                    await g.ui.log(`[업그레이드] 채널 한계를 초과했습니다.`);
+                                    await g.ui.log(`[${g.cardName('upgrade')}] 채널 한계를 초과했습니다.`);
                                 } else {
                                     await p.pay(cost, g);
                                     if (!p.isBankrupt) {
                                         s.channels[type]++;
-                                        await g.ui.log(`[업그레이드] '${s.name}' 서버에 ${type} 채널 설치 완료!`);
+                                        await g.ui.log(`[${g.cardName('upgrade')}] '${s.name}' ${g.unit}에 ${type} 채널 설치 완료!`);
                                         g.ui.updateBoard();
                                         g.ui.updateStatus();
                                     }
                                 }
                             }
                         } else {
-                            await g.ui.log(`[업그레이드] 취소되었습니다.`);
+                            await g.ui.log(`[${g.cardName('upgrade')}] 취소되었습니다.`);
                         }
                     } else {
-                        await g.ui.log(`[업그레이드] 채널을 추가할 수 있는 서버가 없습니다.`);
+                        await g.ui.log(`[${g.cardName('upgrade')}] 채널을 추가할 수 있는 ${josa(g.unit, '이', '가')} 없습니다.`);
                     }
                 }
             },
-            { name: "전설의 부활", desc: g => "드디어 끄투 공식서버가 부활했다! 끄투 온라인 칸으로 가자.", action: async (g, p) => await g.movePlayerTo(p, g.getBoardPos(39), true) },
-            { name: "집에 가고 싶다", desc: g => "출발 칸으로 돌아간다. 출석 보상도 받는다", action: async (g, p) => { await g.movePlayerTo(p, 0, true, true); await g.ui.log("출발지로 돌아가 5000핑을 받았습니다."); } },
-            { name: "무료이용권", desc: g => "원하는 때에 1회에 한해서 통행료를 면제받을 수 있다.", action: async (g, p) => { p.inventory.freePass++; await g.ui.log(`[획득] '무료이용권' 획득!`); } },
-            { name: "무료이용귄", desc: g => "원하는 때에 1회에 한해서 통행료를 면제받을 수 없다.", action: async (g, p) => { await g.ui.log(`[획득] '무료이용귄' 획득!`); } },
-            { name: "골든카드", desc: g => "원하는 때에 1회에 한해서 나쁜 와일드카드 효과나 현금 지불을 면제받을 수 있다.", action: async (g, p) => { p.inventory.goldenCard++; await g.ui.log(`[획득] '골든카드' 획득!`); } },
-            { name: "엄청난 인기", desc: g => "서버에 사람이 너무 붐빈다! 앞으로 2칸 도망치자.", action: async (g, p) => await g.movePlayer(p, 2) },
-            { name: "디도스 공격", desc: g => "큰일이다! 서버가 DDoS 공격을 받고 있다! 앞으로 3칸 도망치자.", action: async (g, p) => await g.movePlayer(p, 3) },
+            { id: 'legend', action: async (g, p) => await g.movePlayerTo(p, g.getBoardPos(39), true) },
+            { id: 'home', action: async (g, p) => { await g.movePlayerTo(p, 0, true, true); await g.ui.log("출발지로 돌아가 5000핑을 받았습니다."); } },
+            { id: 'freePass', action: async (g, p) => { p.inventory.freePass++; await g.ui.log(`[획득] '${g.cardName('freePass')}' 획득!`); } },
+            { id: 'fakePass', action: async (g, p) => { await g.ui.log(`[획득] '${g.cardName('fakePass')}' 획득!`); } },
+            { id: 'goldenCard', action: async (g, p) => { p.inventory.goldenCard++; await g.ui.log(`[획득] '${g.cardName('goldenCard')}' 획득!`); } },
+            { id: 'popular', action: async (g, p) => await g.movePlayer(p, 2) },
+            { id: 'ddos', action: async (g, p) => await g.movePlayer(p, 3) },
             {
-                name: "더블 앤 하프", desc: g => "자기 땅 두 개를 골라 첫 번째는 통행료 2배, 두 번째는 통행료 절반으로 만든다.", action: async (g, p) => {
+                id: 'doubleHalf', action: async (g, p) => {
                     const owned = p.properties.filter(c => c instanceof PropertyCell);
                     if (owned.length < 2) {
-                        await g.ui.log(`[더블 앤 하프] 자신의 소유 땅이 2개 미만이라 효과 없음.`);
+                        await g.ui.log(`[${g.cardName('doubleHalf')}] 자신의 소유 땅이 2개 미만이라 효과 없음.`);
                         return;
                     }
                     const options1 = owned.map((c, i) => ({ value: i.toString(), label: c.name }));
-                    const selection1 = await g.ui.promptSelect("더블 앤 하프 ①", "통행료를 2배로 만들 땅을 선택하세요.", options1);
+                    const selection1 = await g.ui.promptSelect(`${g.cardName('doubleHalf')} ①`, "통행료를 2배로 만들 땅을 선택하세요.", options1);
                     const idx1 = parseInt(selection1);
                     if (isNaN(idx1)) return;
                     const cell1 = owned[idx1];
                     const remaining = owned.filter((_, i) => i !== idx1);
                     const options2 = remaining.map((c, i) => ({ value: i.toString(), label: c.name }));
-                    const selection2 = await g.ui.promptSelect("더블 앤 하프 ②", "통행료를 절반으로 만들 땅을 선택하세요.", options2);
+                    const selection2 = await g.ui.promptSelect(`${g.cardName('doubleHalf')} ②`, "통행료를 절반으로 만들 땅을 선택하세요.", options2);
                     const idx2 = parseInt(selection2);
                     if (isNaN(idx2)) return;
                     const cell2 = remaining[idx2];
                     cell1.tollMultiplier = Math.round(cell1.tollMultiplier * 2 * 100) / 100;
                     cell2.tollMultiplier = Math.round(cell2.tollMultiplier * 0.5 * 100) / 100;
-                    await g.ui.log(`[더블 앤 하프] '${cell1.name}' 통행료 ${cell1.tollMultiplier}배, '${cell2.name}' 통행료 ${cell2.tollMultiplier}배로 변경!`);
+                    await g.ui.log(`[${g.cardName('doubleHalf')}] '${cell1.name}' 통행료 ${cell1.tollMultiplier}배, '${cell2.name}' 통행료 ${cell2.tollMultiplier}배로 변경!`);
                     g.ui.updateBoard();
                 }
             },
             {
-                name: "핫타임", desc: g => "다음 플레이어부터 3바퀴 동안 모든 칸의 통행료가 2배가 됩니다. (2인 6턴, 8인 24턴)", action: async (g, p) => {
+                id: 'hotTime', action: async (g, p) => {
                     // hotTimeTurns = 남은 바퀴 수. 카드를 뽑은 사람의 차례를 떠날 때마다 1바퀴씩 줄어든다.
                     g.hotTimeTurns = 3;
                     g.hotTimeAnchor = p.id;
                     g.hotTimeFirstTransition = true;
                     g.ui.updateStatus();
-                    await g.ui.log(`[핫타임] 다음 플레이어부터 3바퀴간 모든 통행료가 2배가 됩니다!`);
+                    await g.ui.log(`[${g.cardName('hotTime')}] 다음 플레이어부터 3바퀴간 모든 통행료가 2배가 됩니다!`);
                 }
             },
             {
-                name: "정전", desc: g => "자신의 무작위 서버 하나의 통행료가 0원이 된다. 누군가가 방문하면 해제된다.", action: async (g, p) => {
+                id: 'outage', action: async (g, p) => {
                     const myServers = p.properties.filter(prop => prop instanceof ServerCell && !prop.powerOutage);
                     if (myServers.length === 0) {
-                        await g.ui.log(`[정전] 정전시킬 수 있는 서버가 없습니다.`);
+                        await g.ui.log(`[${g.cardName('outage')}] 고를 수 있는 ${josa(g.unit, '이', '가')} 없습니다.`);
                         return;
                     }
                     const server = (await g.nextRandom('outage')).pick(myServers);
                     server.powerOutage = true;
-                    await g.ui.log(`[정전] '${server.name}' 서버에 정전 발생! 누군가 방문할 때까지 통행료가 무료입니다.`);
+                    await g.ui.log(`[${g.cardName('outage')}] '${server.name}' ${g.unit}의 통행료가 누군가 방문할 때까지 무료입니다.`);
                     g.ui.updateBoard();
                 }
             },
             {
-                name: "투기꾼", desc: g => "무작위 빈 땅이 선택됩니다. 2배 가격으로 구입할 수 있습니다. (채널 건설은 나중에)", action: async (g, p) => {
+                id: 'speculator', action: async (g, p) => {
                     const emptyLands = g.board.filter(c => c instanceof PropertyCell && !c.owner);
                     if (emptyLands.length === 0) {
-                        await g.ui.log(`[투기꾼] 구입 가능한 빈 땅이 없습니다.`);
+                        await g.ui.log(`[${g.cardName('speculator')}] 구입 가능한 빈 땅이 없습니다.`);
                         return;
                     }
                     const land = (await g.nextRandom('speculator')).pick(emptyLands);
                     const buyPrice = land.price * 2;
-                    await g.ui.log(`[투기꾼] '${land.name}' 땅이 선택되었습니다! 2배 가격(${buyPrice}핑)에 구입 가능합니다.`);
+                    await g.ui.log(`[${g.cardName('speculator')}] '${land.name}' 땅이 선택되었습니다! 2배 가격(${buyPrice}핑)에 구입 가능합니다.`);
                     if (p.money < buyPrice) {
-                        await g.ui.log(`[투기꾼] 자금이 부족하여 구입할 수 없습니다.`);
+                        await g.ui.log(`[${g.cardName('speculator')}] 자금이 부족하여 구입할 수 없습니다.`);
                         return;
                     }
                     const confirmed = await g.ui.confirm(`'${land.name}'을(를) ${buyPrice}핑(2배 가격)에 구입하시겠습니까?`);
@@ -638,12 +801,12 @@ class WildcardDeck {
                         p.properties.push(land);
                         g.ui.playSFX('purchase');
                         g.ui.playVoice('purchasecomplete');
-                        await g.ui.log(`[투기꾼] '${land.name}' 구입 완료! (${buyPrice}핑 지불)`);
+                        await g.ui.log(`[${g.cardName('speculator')}] '${land.name}' 구입 완료! (${buyPrice}핑 지불)`);
                         g.ui.updateBoard();
                         g.ui.updateStatus();
                         g.checkAndDeclareMonopolyWin(p);
                     } else {
-                        await g.ui.log(`[투기꾼] 구입을 포기했습니다.`);
+                        await g.ui.log(`[${g.cardName('speculator')}] 구입을 포기했습니다.`);
                     }
                 }
             }
@@ -669,36 +832,36 @@ class WildcardDeck {
         const rng = await game.nextRandom('wildcard');
         const [card] = this.cards.splice(rng.int(this.undrawnCount), 1);
         this.undrawnCount--;
-        console.log(`[Wildcard] Player ${player.name} drew: ${card.name}`);
+        console.log(`[Wildcard] Player ${player.name} drew: ${card.id}`);
 
         try {
-            if (['무료이용권', '무료이용귄', '골든카드', '몰컴의 달인'].includes(card.name)) {
+            if (WildcardDeck.ITEM_CARDS.includes(card.id)) {
                 game.ui.playSFX('specialcard');
-            } else if (['서비스 종료', '고장났어요..', '서버비 낼 시간', '운영자 고용', '지름신 강림', '이건 무효!', '게관위가 또...', '점검 중!', '서버가 자고있어요', '시험기간', '정전'].includes(card.name)) {
+            } else if (WildcardDeck.BAD_CARDS.includes(card.id)) {
                 game.ui.playSFX('fail');
             } else {
                 game.ui.playSFX('normalcard');
             }
 
-            const descText = typeof card.desc === 'function' ? card.desc(game) : card.desc;
-            await game.ui.showWildcard(player.id, player.name, card.name, descText);
+            const title = game.cardName(card.id);
+            await game.ui.showWildcard(player.id, player.name, title, game.cardDesc(card.id));
 
             // 골든카드: 현금 지불 카드는 pay()에서 막고, 그 외 나쁜 카드(이동·매각·정전)는 여기서 막는다.
             // 거지왕 룰에서는 골든카드가 파산을 방해하므로 있으면 강제 사용.
-            if (WildcardDeck.BLOCKABLE.includes(card.name) && player.inventory.goldenCard > 0) {
+            if (WildcardDeck.BLOCKABLE.includes(card.id) && player.inventory.goldenCard > 0) {
                 const use = game.rules.beggarKing
                     ? true
-                    : await game.ui.confirm(`'${card.name}' 카드 효과를 골든카드로 막으시겠습니까?`);
+                    : await game.ui.confirm(`'${title}' 카드 효과를 ${josaQ(game.cardName('goldenCard'), '으로', '로')} 막으시겠습니까?`);
                 if (use) {
                     player.inventory.goldenCard--;
-                    await game.ui.log(`[아이템] ${player.name}님이 '골든카드'를 사용하여 '${card.name}' 효과를 막았습니다!`);
+                    await game.ui.log(`[아이템] ${player.name}님이 ${josaQ(game.cardName('goldenCard'), '을', '를')} 사용하여 '${title}' 효과를 막았습니다!`);
                     game.ui.updateStatus();
                     return;
                 }
             }
             await card.action(game, player);
         } catch (error) {
-            console.error(`Error executing wildcard '${card.name}':`, error);
+            console.error(`Error executing wildcard '${card.id}':`, error);
         } finally {
             this.cards.push(card);
         }
@@ -743,9 +906,11 @@ class KkutuMarbleGame {
         this.fundTax = 2000;
         this.globalDoubleToll = 0;
         this.deck = new WildcardDeck();
+        // 맵: 'free'(프리서버) | 'long'(장문) — 보드 이름을 만들기 전에 정해야 함
+        this.map = GAME_MAPS[rules && rules.map] ? rules.map : 'free';
         this.board = this.initBoard();
         this.rule = rule;
-        this.rules = { landBuyout: false, lineMonopoly: false, publicGoods: false, beggarKing: false, serverShuffle: false, slightlyRandom: false, ...rules };
+        this.rules = { landBuyout: false, lineMonopoly: false, publicGoods: false, beggarKing: false, serverShuffle: false, slightlyRandom: false, ...rules, map: this.map };
         // 도메인 분배와 라인 독점은 함께 쓸 수 없다 (분배가 우선)
         if (rule === 'draft') this.rules.lineMonopoly = false;
         this.gameEnded = false;
@@ -780,24 +945,44 @@ class KkutuMarbleGame {
 
     initBoard() {
         const rng = this.setupRandom;
-        const groups = {
-            A: rng.shuffle(["DE LZB 끄투", "바로끄투", "티에프끄투", "라이트끄투", "스카이끄투", "개미끄투", "연끄투"]),
-            B: rng.shuffle(["쯔투온라인", "레전드끄투", "끄투엔", "이름 없는 끄투", "철팽끄투", "행성끄투", "음악끄투", "카투", "호박파이 끄투", "차누끄투", "휴산끄투", "끄투게임", "파얼끄투"]),
-            C: rng.shuffle(["마한끄투", "프로젝트 끄투", "플러스끄투", "트꾸", "끄투블루", "도토리끄투", "투데이끄투", "비트유끄투"]),
-            D: rng.shuffle(["BF끄투", "분홍끄투", "끄투닷넷", "끄투클럽", "끄투한국", "알파끄투", "끄투닷컴"]),
-            E: rng.shuffle(["끄투리오", "끄투코리아"]),
-            X: rng.shuffle(["말꼬리", "이끼", "파워 쿵쿵따", "토스 쿵쿵따", "마이워드", "캔디바 쿵쿵따", "한국 끝말잇기"]),
-            // 이동수단 칸 15, 28은 후보 3개 중 2개가 무작위로 배정됨 (32번 칸은 항상 달달소 = free.kkutu.kr)
-            T: rng.shuffle(["끄투미", "끄투닷사이트", "끄투커넥트"])
+        const map = GAME_MAPS[this.map];
+        // 섞는 순서(A~E, 관광지, 이동수단)는 바꾸면 안 됨 — 같은 시드에서 프리서버 맵 배치가 예전과 같게
+        const groups = {};
+        ['A', 'B', 'C', 'D', 'E'].forEach(g => { groups[g] = rng.shuffle(map.groups[g].slice()); });
+        groups.X = rng.shuffle(map.tourism.slice());
+        groups.T = rng.shuffle(map.transport.slice());
+
+        // 섞인 후보 뒤에서부터 하나씩. 원래 글의 첫 8글자가 이미 나온 것과 같으면 건너뜀
+        const usedPrefixes = new Set();
+        const take = (groupName) => {
+            const pool = groups[groupName];
+            while (pool.length > 0) {
+                const item = pool.pop();
+                const [full, short] = Array.isArray(item) ? item : [item, item];
+                const prefix = full.replace(/\s+/g, '').slice(0, 8);
+                if (usedPrefixes.has(prefix)) continue;
+                usedPrefixes.add(prefix);
+                const name = short.replace(/\|/g, '');
+                return { name, fullName: full !== name ? full : null, mobileName: short !== name ? short : null };
+            }
+            throw new Error(`${map.label} 맵 ${groupName} 그룹의 이름이 모자랍니다.`);
+        };
+        const named = (cell, entry) => {
+            if (entry.fullName) cell.fullName = entry.fullName;        // 칸 정보에 보이는 원래 글
+            if (entry.mobileName) cell.mobileName = entry.mobileName;  // 모바일 보드 이름 ('|'에서 줄바꿈)
+            if (!map.voice) cell.noVoice = true;
+            return cell;
         };
 
         const createServer = (idx, groupName, pArr) => {
             const [dP, dT, dC, nC, pC, dTl, nTl, p1Tl, p2Tl] = pArr.map(x => x * 100);
-            return new ServerCell(idx, groupName, groups[groupName].pop(),
+            const entry = take(groupName);
+            return named(new ServerCell(idx, groupName, entry.name,
                 { domain: dP, darae: dC, naengi: nC, potato: pC },
-                { domain: dT, darae: dTl, naengi: nTl, potato1: p1Tl, potato2: p2Tl });
+                { domain: dT, darae: dTl, naengi: nTl, potato1: p1Tl, potato2: p2Tl }), entry);
         };
-        const createTourism = (idx, p, t) => new PropertyCell(idx, groups['X'].pop(), 'TOURISM', p * 100, t * 100);
+        const createTourism = (idx, p, t) => { const e = take('X'); return named(new PropertyCell(idx, e.name, 'TOURISM', p * 100, t * 100), e); };
+        const createTransport = (idx, p, t) => { const e = take('T'); return named(new PropertyCell(idx, e.name, 'TRANSPORT', p, t), e); };
 
         const board = new Array(40);
         board[0] = new Cell(0, "출발", 'START');
@@ -815,7 +1000,7 @@ class KkutuMarbleGame {
         board[12] = new Cell(12, "와일드카드", 'WILDCARD');
         board[13] = createServer(13, 'B', [16, 5, 50, 30, 10, 90, 50, 6, 18]);
         board[14] = createServer(14, 'B', [16, 5, 50, 30, 10, 90, 50, 6, 18]);
-        board[15] = new PropertyCell(15, groups['T'].pop(), 'TRANSPORT', 2000, 3000);
+        board[15] = createTransport(15, 2000, 3000);
         board[16] = createServer(16, 'B', [18, 6, 50, 30, 10, 95, 55, 7, 20]);
         board[17] = new Cell(17, "와일드카드", 'WILDCARD');
         board[18] = createServer(18, 'B', [18, 6, 50, 30, 10, 95, 55, 7, 20]);
@@ -828,19 +1013,43 @@ class KkutuMarbleGame {
         board[25] = createTourism(25, 50, 60);
         board[26] = createServer(26, 'C', [26, 8, 75, 45, 15, 115, 80, 11, 33]);
         board[27] = createServer(27, 'C', [26, 8, 75, 45, 15, 115, 80, 11, 33]);
-        board[28] = new PropertyCell(28, groups['T'].pop(), 'TRANSPORT', 3000, 2000);
+        board[28] = createTransport(28, 3000, 2000);
         board[29] = createServer(29, 'D', [28, 8, 75, 45, 15, 120, 85, 12, 36]);
         board[30] = new Cell(30, "끄투 서버 목록", 'SPACE_TRAVEL');
         board[31] = createServer(31, 'D', [30, 9, 100, 60, 20, 125, 90, 13, 39]);
-        board[32] = new PropertyCell(32, "free.kkutu.kr", 'TRANSPORT', 4500, 4000);
+        board[32] = named(new PropertyCell(32, map.fixedTransport, 'TRANSPORT', 4500, 4000), {});   // 끄투 서버 목록 칸과 짝 (섞기에도 고정)
         board[33] = createServer(33, 'D', [32, 9, 100, 60, 20, 140, 100, 15, 45]);
         board[34] = createServer(34, 'D', [32, 9, 100, 60, 20, 140, 100, 15, 45]);
         board[35] = new Cell(35, "와일드카드", 'WILDCARD');
         board[36] = createServer(36, 'E', [35, 10, 100, 60, 20, 150, 110, 17, 50]);
         board[37] = createServer(37, 'E', [35, 10, 100, 60, 20, 150, 110, 17, 50]);
         board[38] = new Cell(38, "끄투 발전 기금 수납처", 'FUND_PAY');
-        board[39] = new PropertyCell(39, "끄투 온라인", 'TOURISM', 15000, 30000);
+        board[39] = map.lastTourism
+            ? named(new PropertyCell(39, map.lastTourism, 'TOURISM', 15000, 30000), {})
+            : createTourism(39, 150, 300);
         return board;
+    }
+
+    /** 화면에 보이는 카드 이름 (wildcards.js). id는 맵과 관계없는 카드 ID ('hack', 'freePass' 등) */
+    cardName(id) {
+        return wildcardText(id, this.map, 'name');
+    }
+
+    /** 카드 설명 (wildcards.js) — {39}는 원래 39번 칸 이름, {15:을}은 이름 + 조사 */
+    cardDesc(id) {
+        return wildcardText(id, this.map, 'desc').replace(/\{(\d+)(?::([^}]+))?\}/g, (m, idx, particle) => {
+            const cell = this.board[this.getBoardPos(Number(idx))];
+            if (!cell) return m;
+            if (!particle) return cell.name;
+            const pair = { 을: '를', 를: '를', 이: '가', 가: '가', 은: '는', 는: '는', 과: '와', 와: '와', 으로: '로', 로: '로' }[particle];
+            const withBatchim = { 를: '을', 가: '이', 는: '은', 와: '과', 로: '으로' }[particle] || particle;
+            return pair ? josa(cell.name, withBatchim, pair) : cell.name + particle;
+        });
+    }
+
+    /** 카드·안내 문구에서 땅을 부르는 말 (프리서버 맵: 서버, 장문 맵: 장문) */
+    get unit() {
+        return GAME_MAPS[this.map].unit;
     }
 
     getBoardPos(originalIndex) {
@@ -979,7 +1188,7 @@ class KkutuMarbleGame {
             const serverCount = this.board.filter(c => c instanceof ServerCell).length;
             this.draftMaxTurns = Math.ceil(serverCount / this.players.length) + 2;
             this.draftTurnsUsed = this.players.map(() => 0);
-            await this.ui.log(`도메인 분배 룰 시작: 서버 칸을 하나씩 가져가세요. (특수 칸 제외, 각자 최대 ${this.draftMaxTurns}턴 / 패스도 1턴)`);
+            await this.ui.log(`도메인 분배 룰 시작: ${this.unit} 칸을 하나씩 가져가세요. (특수 칸 제외, 각자 최대 ${this.draftMaxTurns}턴 / 패스도 1턴)`);
             this.draftQueue = this.players.map((_, i) => i);
             this.draftIndex = 0;
             this.draftDirection = 1;
@@ -1005,8 +1214,8 @@ class KkutuMarbleGame {
         if (!hasFree || turnsLeft(this.draftQueue[this.draftIndex]) <= 0) {
             const leftover = this.board.filter(c => c instanceof ServerCell && !c.owner).length;
             await this.ui.log(leftover > 0
-                ? `분배가 끝났습니다. 남은 서버 ${leftover}곳은 공공재(주인 없는 땅)로 남습니다. 본 게임을 시작합니다.`
-                : "모든 서버가 분배되었습니다. 본 게임을 시작합니다.");
+                ? `분배가 끝났습니다. 남은 ${this.unit} ${leftover}곳은 공공재(주인 없는 땅)로 남습니다. 본 게임을 시작합니다.`
+                : `모든 ${josa(this.unit, '이', '가')} 분배되었습니다. 본 게임을 시작합니다.`);
             this.currentPlayerIndex = 0;
             this.ui.updateStatus();
             this.ui.playVoice('dice');
@@ -1017,7 +1226,7 @@ class KkutuMarbleGame {
         this.currentPlayerIndex = this.draftQueue[this.draftIndex];
         const p = this.players[this.currentPlayerIndex];
         this.ui.updateStatus();
-        await this.ui.log(`${p.name}의 분배 턴입니다. (남은 턴 ${turnsLeft(this.currentPlayerIndex)}) 가져갈 서버를 클릭하거나 패스하세요.`);
+        await this.ui.log(`${p.name}의 분배 턴입니다. (남은 턴 ${turnsLeft(this.currentPlayerIndex)}) 가져갈 ${josa(this.unit, '을', '를')} 클릭하거나 패스하세요.`);
 
         this.ui.enableDraftMode(async (cellIdx) => {
             this.draftTurnsUsed[this.currentPlayerIndex]++;   // 선택·패스 모두 1턴 소모
@@ -1087,9 +1296,9 @@ class KkutuMarbleGame {
 
         if (p.inJail) {
             if (p.inventory.molcomMaster > 0) {
-                const use = await this.ui.confirm("몰컴의 달인 아이템을 사용하여 탈출하시겠습니까?");
+                const use = await this.ui.confirm(`'${this.cardName('molcom')}' 아이템을 사용하여 탈출하시겠습니까?`);
                 if (use) {
-                    await this.ui.log(`[아이템] ${p.name}님이 '몰컴의 달인'으로 컴퓨터 금지에서 즉시 탈출합니다!`);
+                    await this.ui.log(`[아이템] ${p.name}님이 ${josaQ(this.cardName('molcom'), '으로', '로')} 컴퓨터 금지에서 즉시 탈출합니다!`);
                     p.inventory.molcomMaster--;
                     p.inJail = false;
                     p.jailTurns = 0;
@@ -1124,7 +1333,7 @@ class KkutuMarbleGame {
         }
 
         if (p.isSpaceTraveling) {
-            await this.ui.log(`가고 싶은 서버를 클릭하세요.`);
+            await this.ui.log(`가고 싶은 칸을 클릭하세요.`);
             const handleSpaceSelection = async (targetIdx) => {
                 p.isSpaceTraveling = false;
                 // null = 타임아웃: 이동 없이 턴 종료
@@ -1279,8 +1488,10 @@ class KkutuMarbleGame {
             return;
         }
         await this.ui.log(`${player.name}님이 '${cell.name}'에 도착했습니다.`);
-        const voiceKey = cell.name.replace(/[^가-힣a-zA-Z0-9]/g, '');
-        this.ui.playVoiceSequence([`servers/${voiceKey}`]);
+        if (!cell.noVoice) {   // 장문 맵 칸 이름은 음성 파일이 없음
+            const voiceKey = cell.name.replace(/[^가-힣a-zA-Z0-9]/g, '');
+            this.ui.playVoiceSequence([`servers/${voiceKey}`]);
+        }
         await this.handleLanding(player, cell, isPassing);
     }
 
@@ -1320,18 +1531,18 @@ class KkutuMarbleGame {
                 if (this.globalDoubleToll > 0) {
                     const multiplier = Math.pow(2, this.globalDoubleToll);
                     toll *= multiplier;
-                    await this.ui.log(`[묻고 더블로 가] 통행료가 ${multiplier}배로 부과됩니다!`);
+                    await this.ui.log(`[${this.cardName('doubleDown')}] 통행료가 ${multiplier}배로 부과됩니다!`);
                     this.globalDoubleToll = 0;
                     this.ui.updateStatus();
                 }
                 if (this.hotTimeTurns > 0) {
                     toll *= 2;
-                    await this.ui.log(`[핫타임] 통행료 2배 적용! (남은 ${this.hotTimeTurns}턴)`);
+                    await this.ui.log(`[${this.cardName('hotTime')}] 통행료 2배 적용! (남은 ${this.hotTimeTurns}턴)`);
                 }
 
                 this.ui.playVoice('payfee');
                 if (isPowerOutage) {
-                    await this.ui.log(`[정전] '${cell.name}' 서버가 정전 중! 통행료는 0핑입니다.`);
+                    await this.ui.log(`[${this.cardName('outage')}] '${cell.name}'의 통행료는 0핑입니다.`);
                 } else {
                     await this.ui.log(`${player.name}님이 ${cell.owner.name}님에게 통행료 ${toll}핑을 지불해야 합니다.${surchargeNote}`);
                 }
@@ -1373,7 +1584,7 @@ class KkutuMarbleGame {
                     if (paid > 0) tollOwner.receive(paid, this);
                     // 통행료 지불(0원 포함) 시 정전 해제
                     if (isPowerOutage) {
-                        await this.ui.log(`[정전 해제] '${cell.name}'의 정전이 복구되었습니다.`);
+                        await this.ui.log(`[해제] '${cell.name}'의 '${this.cardName('outage')}' 효과가 풀렸습니다.`);
                         cell.powerOutage = false;
                         this.ui.updateBoard();
                     }
@@ -1382,7 +1593,7 @@ class KkutuMarbleGame {
             } else if (!cell.owner || cell.owner === player) {
                 // 정전 효과 해제: 주인이 자기 서버에 도착해도 해제
                 if (cell instanceof ServerCell && cell.powerOutage) {
-                    await this.ui.log(`[정전 해제] '${cell.name}'의 정전이 복구되었습니다!`);
+                    await this.ui.log(`[해제] '${cell.name}'의 '${this.cardName('outage')}' 효과가 풀렸습니다!`);
                     cell.powerOutage = false;
                     this.ui.updateBoard();
                 }
@@ -1402,7 +1613,7 @@ class KkutuMarbleGame {
                 }
 
                 if (isOwned && cell instanceof ServerCell && cell.isFull()) {
-                    await this.ui.log(`이 서버는 이미 모든 채널이 설치되어 있습니다.`);
+                    await this.ui.log(`이 ${josa(this.unit, '은', '는')} 이미 모든 채널이 설치되어 있습니다.`);
                     return;
                 }
 
@@ -1539,7 +1750,7 @@ class KkutuMarbleGame {
             prop instanceof ServerCell && !prop.isFull()
         );
         if (servers.length === 0) {
-            await this.ui.alert("건설할 수 있는 서버(도메인)가 없습니다.");
+            await this.ui.alert(`건설할 수 있는 ${josa(this.unit, '이', '가')} 없습니다.`);
             return;
         }
 
@@ -1925,10 +2136,14 @@ class KkutuMarbleGame {
     }
 }
 
+// 카드 ID 묶음 (이름·설명은 wildcards.js)
 // 골든카드로 막을 수 있는 나쁜 카드 (현금 지불 카드는 Player.pay에서 처리)
-WildcardDeck.BLOCKABLE = ['서비스 종료', '점검 중!', '서버가 자고있어요', '시험기간', '정전'];
+WildcardDeck.BLOCKABLE = ['shutdown', 'maintenance', 'sleeping', 'exam', 'outage'];
+// 뽑을 때 효과음: 아이템 카드 / 나쁜 카드 / 나머지
+WildcardDeck.ITEM_CARDS = ['freePass', 'fakePass', 'goldenCard', 'molcom'];
+WildcardDeck.BAD_CARDS = ['shutdown', 'repair', 'serverFee', 'hireAdmin', 'splurge', 'lostBet', 'rating', 'maintenance', 'sleeping', 'exam', 'outage'];
 
-const GAME_LOGIC_EXPORTS = { KkutuMarbleGame, Player, Cell, ServerCell, PropertyCell, WildcardDeck, SeededRandom, createSeedRandomProvider, GAME_COLORS };
+const GAME_LOGIC_EXPORTS = { GAME_MAPS, josa, wildcardText, KkutuMarbleGame, Player, Cell, ServerCell, PropertyCell, WildcardDeck, SeededRandom, createSeedRandomProvider, GAME_COLORS };
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = GAME_LOGIC_EXPORTS;
 } else if (typeof window !== 'undefined') {

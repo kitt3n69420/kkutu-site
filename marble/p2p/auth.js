@@ -136,7 +136,7 @@
                         action: TURNSTILE_ACTION,
                         appearance: 'interaction-only',
                         callback: (t) => settle('resolve', t),
-                        'error-callback': () => { settle('reject', new AdmitError('사람 확인에 실패했습니다. 잠시 뒤 다시 시도합니다.', true)); return true; },
+                        'error-callback': () => { settle('reject', new AdmitError('네트워크 연결이 불안정합니다. 잠시 뒤 다시 시도합니다.', true)); return true; },
                         'timeout-callback': () => settle('reject', new AdmitError('사람 확인 시간이 지났습니다. 다시 시도합니다.', true)),
                         'expired-callback': () => {}
                     });
@@ -174,10 +174,10 @@
         async function fetchOnce() {
             let token = null;
             if (challenge) {
-                status('사람인지 확인하는 중...');
+                status('네트워크에 연결 중...');
                 token = await challenge.token();
             }
-            status('입장권을 받는 중...');
+            status('끄투마블 들어가는 중...');
             let res, data = null;
             try {
                 // text/plain: 사전 요청(preflight) 없이 바로 보냄

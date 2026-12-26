@@ -17,7 +17,9 @@ const SHORT_CELL_NAMES = {
     '티에프끄투': '티에프', '프로젝트 끄투': '플젝', '프로젝트끄투': '플젝', '말꼬리': '말꼬리', '마이워드': '마이', '끄투엔': '끄엔', '호박파이 끄투': '호박',
     // 칸 종류 (끄투 이름이 아님)
     '와일드카드': '와일드', '끄투발전기금 수령': '기금|수령', '끄투 발전 기금 수납처': '기금|수납',
-    '끄투 서버 목록': '서버|목록', 'free.kkutu.kr': '달달소', 'DE LZB 끄투': 'DELZB', '컴퓨터 금지': '금지'
+    '끄투 서버 목록': '서버|목록', 'free.kkutu.kr': '달달소', 'DE LZB 끄투': 'DELZB', '컴퓨터 금지': '금지',
+    // 장문 맵 이동수단 (장문 칸은 gameLogic.js의 mobileName을 씀)
+    '끄투 단어사전': '단어|사전', '끄코유틸': '끄코|유틸', '끄투 헬퍼': '헬퍼'
 };
 
 function shortCellName(name) {
@@ -440,7 +442,7 @@ class KkutuUI {
             // 이름: PC는 원래 이름, 모바일은 짧은 이름(크게 확대하면 원래 이름) — style.css가 골라 보여 줌
             // --nl/--nlf: 가장 긴 줄의 글자 폭, --nl1: 짧은 이름을 한 줄로 이었을 때(가로 폰) → 칸 폭에 맞는 글씨 크기
             // 줄바꿈: 띄어쓰기 → " <br>"(가로 폰에서 <br>을 숨기면 띄어쓰기만 남음), '|' → "<br>"(숨기면 붙음)
-            const short = shortCellName(cell.name);
+            const short = cell.mobileName || shortCellName(cell.name);
             const nl = cellLineWidth(short.split(/[ |]/));
             const nl1 = cellLineWidth([short.replace(/\|/g, '')]);
             const nlf = cellLineWidth(cell.name.split(/\s+/));
@@ -663,10 +665,10 @@ class KkutuUI {
             let html = '';
             if (this.game.globalDoubleToll > 0) {
                 const mult = Math.pow(2, this.game.globalDoubleToll);
-                html += `<div class="effect-badge effect-double">묻고 더블로 가! 다음 통행료 ×${mult}${this.game.globalDoubleToll > 1 ? ` (${this.game.globalDoubleToll}회 중첩)` : ''}</div>`;
+                html += `<div class="effect-badge effect-double">${this.game.cardName('doubleDown')} 다음 통행료 ×${mult}${this.game.globalDoubleToll > 1 ? ` (${this.game.globalDoubleToll}회 중첩)` : ''}</div>`;
             }
             if (this.game.hotTimeTurns > 0) {
-                html += `<div class="effect-badge effect-hot">핫타임 진행 중! 통행료 2배 (남은 ${this.game.hotTimeTurns}바퀴)</div>`;
+                html += `<div class="effect-badge effect-hot">${this.game.cardName('hotTime')} 진행 중! 통행료 2배 (남은 ${this.game.hotTimeTurns}바퀴)</div>`;
             }
             effectsEl.innerHTML = html;
         }
@@ -676,8 +678,8 @@ class KkutuUI {
             const mine = typeof window.isMyPlayer === 'function' && window.isMyPlayer(p);
             // 특수 아이템은 카드 테두리로 표시 (골든카드 금색, 무료 이용권 초록, 둘 다면 두 줄 — style.css .item-golden/.item-free)
             const items = [];
-            if (p.inventory.goldenCard > 0) items.push(['item-golden', '골든카드']);
-            if (p.inventory.freePass > 0) items.push(['item-free', '무료 이용권']);
+            if (p.inventory.goldenCard > 0) items.push(['item-golden', this.game.cardName('goldenCard')]);
+            if (p.inventory.freePass > 0) items.push(['item-free', this.game.cardName('freePass')]);
             el.className = `player-info ${p === cp ? 'active' : ''} ${p.isBankrupt ? 'bankrupt' : ''} ${mine ? 'me' : ''} ${items.map(i => i[0]).join(' ')}`;
             el.dataset.playerId = p.id;
             el.style.setProperty('--pc', getPlayerColor(p));
@@ -711,14 +713,14 @@ class KkutuUI {
         if (!el || !this.game) return;
         const rules = this.game.rules || {};
         const modeNames = { solo: '솔로', double: '더블', team: '팀전' };
-        const parts = [`모드: ${modeNames[rules.gameMode] || '솔로'}`];
+        const parts = [`모드: ${modeNames[rules.gameMode] || '솔로'}`, `맵: ${rules.map === 'long' ? '장문' : '프리서버'}`];
         const active = [];
         if (rules.draft) active.push('도메인 분배');
         if (rules.landBuyout) active.push('땅 인수');
         if (rules.lineMonopoly) active.push('라인 독점');
         if (rules.publicGoods) active.push('공공재');
         if (rules.beggarKing) active.push('거지왕');
-        if (rules.serverShuffle) active.push('서버 섞기');
+        if (rules.serverShuffle) active.push('타일 섞기');
         if (rules.slightlyRandom) active.push('약간 랜덤');
         parts.push(active.length > 0 ? `룰: ${active.join(', ')}` : '룰: 기본 설정');
         el.innerText = parts.join(' | ');
@@ -1061,10 +1063,10 @@ class KkutuUI {
     async promptItemUse(player, amount, isToll) {
         let options = [];
         if (isToll && player.inventory.freePass > 0) {
-            options.push({ text: "무료이용권 사용", value: 'freePass', primary: true });
+            options.push({ text: `${this.game.cardName('freePass')} 사용`, value: 'freePass', primary: true });
         }
         if (player.inventory.goldenCard > 0) {
-            options.push({ text: "골든카드 사용", value: 'goldenCard', primary: true });
+            options.push({ text: `${this.game.cardName('goldenCard')} 사용`, value: 'goldenCard', primary: true });
         }
         
         if (options.length === 0) return 'none';
@@ -1112,8 +1114,9 @@ class KkutuUI {
             return { buy, darae: 0, naengi: 0, potato: 0 };
         }
 
-        const desc = this.getServerDescription(cell.name);
-        const descHtml = desc ? `<div style="font-size:12px; color:#cbd5e1; margin-bottom:10px; padding:10px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.05); border-radius:8px;">${desc.replace(/\n/g, '<br>')}</div>` : '';
+        // 장문 맵은 원래 글을, 프리서버 맵은 서버 소개를 보여 줌
+        const desc = cell.fullName || this.getServerDescription(cell.name);
+        const descHtml = desc ? `<div style="font-size:12px; color:#cbd5e1; margin-bottom:10px; padding:10px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.05); border-radius:8px; overflow-wrap:anywhere;">${desc.replace(/\n/g, '<br>')}</div>` : '';
 
         const showModalLoop = async () => {
             const maxDarae = 3 - cell.channels.darae;
@@ -1123,7 +1126,7 @@ class KkutuUI {
             let html = `
                 <div style="background: linear-gradient(135deg, #6366f1, #a855f7); color: white; padding: 15px; border-radius: 16px 16px 0 0; margin: -25px -25px 15px -25px;">
                     <div style="font-size: 20px; font-weight: bold;">${cell.name}</div>
-                    <div style="font-size: 13px; opacity: 0.9; margin-top: 4px;">서버 상세 정보 및 채널 건설</div>
+                    <div style="font-size: 13px; opacity: 0.9; margin-top: 4px;">${this.game ? this.game.unit : '서버'} 상세 정보 및 채널 건설</div>
                 </div>
             `;
             html += `<div>${descHtml}</div>`;
@@ -1189,7 +1192,8 @@ class KkutuUI {
     }
 
     async promptSelectServerToBuild(player, servers) {
-        let html = `<div style="margin-bottom: 15px; color:#cbd5e1;">채널을 건설할 서버를 선택하세요.</div>`;
+        const unit = this.game ? this.game.unit : '서버';
+        let html = `<div style="margin-bottom: 15px; color:#cbd5e1;">채널을 건설할 ${josa(unit, '을', '를')} 선택하세요.</div>`;
         html += `<div style="max-height: 300px; overflow-y: auto; padding-right: 5px;">`;
         
         servers.forEach((s, idx) => {
@@ -1209,7 +1213,7 @@ class KkutuUI {
         });
         html += `</div>`;
 
-        const res = await this.showModal("채널 건설 서버 선택", html, [
+        const res = await this.showModal(`채널 건설 ${unit} 선택`, html, [
             { text: "선택", primary: true, value: 'select' },
             { text: "취소", primary: false, value: 'cancel' }
         ]);
@@ -1324,6 +1328,7 @@ class KkutuUI {
         if (!tooltip) return;
 
         let content = `<div class="tt-name">${cell.name}</div>`;
+        if (cell.fullName) content += `<div class="tt-full">${cell.fullName}</div>`;   // 장문 맵: 원래 글
         content += `<div class="tt-row tt-price"><span class="tt-label">구매가</span><span class="tt-value">${cell.price.toLocaleString()}핑</span></div>`;
 
         // 글로벌 배율 계산
@@ -1361,10 +1366,10 @@ class KkutuUI {
         if (this.game) {
             if (this.game.globalDoubleToll > 0) {
                 const multiplier = Math.pow(2, this.game.globalDoubleToll);
-                content += `<div class="tt-double">묻고 더블로 가! 통행료 ×${multiplier}</div>`;
+                content += `<div class="tt-double">${this.game.cardName('doubleDown')} 통행료 ×${multiplier}</div>`;
             }
             if (this.game.hotTimeTurns > 0) {
-                content += `<div class="tt-hot">핫타임 진행 중! 통행료 ×2</div>`;
+                content += `<div class="tt-hot">${this.game.cardName('hotTime')} 진행 중! 통행료 ×2</div>`;
             }
         }
 

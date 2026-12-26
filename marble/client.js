@@ -457,6 +457,7 @@ function renderRoom() {
     document.querySelectorAll('#rule-checkboxes input[type="checkbox"]').forEach(input => input.disabled = !isHost);
     $('game-mode').disabled = !isHost;
     $('start-money').disabled = !isHost;
+    $('map-select').disabled = !isHost;
     $('rule-checkboxes').classList.toggle('locked', !isHost);
 
     // 더블/팀전 인원 경고 (최소 4명, 짝수)
@@ -491,8 +492,15 @@ const MODE_HINT = {
     team: '2인 1팀, 각자 말 보유. 짝수 인원 필요. 팀은 시작할 때 무작위로 정해집니다.'
 };
 
+// 맵 설명 (맵 선택 아래)
+const MAP_HINT = {
+    free: '끄투 프리서버를 사고파는 기본 맵.',
+    long: '끄투 장문이 땅이 되는 맵. 이동수단·관광지도 바뀝니다.'
+};
+
 function renderRoomSummary(rules) {
     $('game-mode-hint').textContent = MODE_HINT[rules.gameMode || 'solo'] || '';
+    $('map-hint').textContent = MAP_HINT[rules.map || 'free'] || '';
 }
 
 function emitRulesUpdate() {
@@ -512,6 +520,7 @@ document.addEventListener('change', (e) => {
 function applyRulesToUI(rules) {
     if (rules.startMoney) $('start-money').value = rules.startMoney;
     $('game-mode').value = rules.gameMode || 'solo';
+    $('map-select').value = rules.map || 'free';
     const setChecked = (id, val) => { const el = $(id); if (el) el.checked = !!val; };
     setChecked('rule-draft', rules.draft);
     setChecked('rule-land-buyout', rules.landBuyout);
@@ -526,6 +535,7 @@ function gatherRulesFromUI() {
     return PeerGameLib.sanitizeRules({
         startMoney: parseInt($('start-money').value, 10) || 100000,
         gameMode: $('game-mode').value || 'solo',
+        map: $('map-select').value || 'free',
         draft: $('rule-draft').checked,
         landBuyout: $('rule-land-buyout').checked,
         lineMonopoly: $('rule-line-monopoly').checked,
@@ -1051,7 +1061,7 @@ function botStep() {
 }
 let botStarted = Date.now();
 
-// 봇 방장의 규칙: ?mode=team&money=50000&rules=draft,landBuyout
+// 봇 방장의 규칙: ?mode=team&money=50000&map=long&rules=draft,landBuyout
 function applyBotRules() {
     if (!BOT) return;
     const r = {};
@@ -1059,6 +1069,8 @@ function applyBotRules() {
     if (mode) r.gameMode = mode;
     const money = parseInt(QUERY.get('money'), 10);
     if (money) r.startMoney = money;
+    const map = QUERY.get('map');
+    if (map) r.map = map;
     (QUERY.get('rules') || '').split(',').filter(Boolean).forEach(k => { r[k] = true; });
     applyRulesToUI(PeerGameLib.sanitizeRules(r));
 }
@@ -1093,6 +1105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     $('game-mode').addEventListener('change', () => { if (amHost()) emitRulesUpdate(); });
     $('start-money').addEventListener('change', () => { if (amHost()) emitRulesUpdate(); });
+    $('map-select').addEventListener('change', () => { if (amHost()) emitRulesUpdate(); });
 
     $('btn-start-game').addEventListener('click', hostStart);
     $('btn-ready').addEventListener('click', () => setReady(true));

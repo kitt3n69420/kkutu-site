@@ -47,6 +47,7 @@
     const TIMEOUT = Symbol('timeout');
 
     const START_MONEYS = [50000, 75000, 100000, 150000, 200000];
+    const MAPS = ['free', 'long'];   // 프리서버 맵, 장문 맵 (gameLogic.js의 GAME_MAPS)
     const RULE_FLAGS = ['draft', 'landBuyout', 'lineMonopoly', 'publicGoods', 'beggarKing', 'serverShuffle', 'slightlyRandom'];
     const MAX_PLAYERS = 8;
 
@@ -79,7 +80,8 @@
         r = (r && typeof r === 'object') ? r : {};
         const out = {
             gameMode: ['solo', 'double', 'team'].includes(r.gameMode) ? r.gameMode : 'solo',
-            startMoney: START_MONEYS.includes(Number(r.startMoney)) ? Number(r.startMoney) : 100000
+            startMoney: START_MONEYS.includes(Number(r.startMoney)) ? Number(r.startMoney) : 100000,
+            map: MAPS.includes(r.map) ? r.map : 'free'
         };
         RULE_FLAGS.forEach(k => { out[k] = r[k] === true; });
         // 도메인 분배와 라인 독점은 동시에 켤 수 없다 (분배가 우선)
@@ -145,7 +147,7 @@
                 c.channels ? [c.channels.potato, c.channels.naengi, c.channels.darae] : null, c.powerOutage ? 1 : 0]),
             g: [game.fundAmount, game.fundTax, game.globalDoubleToll, game.hotTimeTurns, game.hotTimeAnchor, game.hotTimeFirstTransition,
                 game.currentPlayerIndex, game.randomEventCount, game.gameEnded, game.awaitingEndTurn, game.draftIndex, game.draftDirection, game.draftTurnsUsed],
-            d: [game.deck.undrawnCount, game.deck.cards.map(c => c.name)]
+            d: [game.deck.undrawnCount, game.deck.cards.map(c => c.id)]
         });
     }
 
@@ -283,7 +285,10 @@
             const valid = servers.map(c => this.game.board.indexOf(c));
             this._decide(this._current(), 'hack', {
                 ask: v => new Promise(r => {
-                    if (v.showSelectionGuide) v.showSelectionGuide('해킹', '파괴할 상대 서버를 클릭하세요.');
+                    if (v.showSelectionGuide) {
+                        if (this.game.map === 'long') v.showSelectionGuide(this.game.cardName('hack'), '주인 없는 땅으로 되돌릴 상대 장문을 클릭하세요.');
+                        else v.showSelectionGuide(this.game.cardName('hack'), '파괴할 상대 서버를 클릭하세요.');
+                    }
                     v.enableHackingSelection(servers, r);
                 }),
                 bot: r => pick(r, valid),
@@ -1756,5 +1761,5 @@
         };
     }
 
-    return { PeerGame, FlowUI, sanitizeRules, checkStart, setupGame, stateSnapshot, makePrep, GONE, MAX_PLAYERS, START_MONEYS };
+    return { PeerGame, FlowUI, sanitizeRules, checkStart, setupGame, stateSnapshot, makePrep, GONE, MAX_PLAYERS, START_MONEYS, MAPS };
 });

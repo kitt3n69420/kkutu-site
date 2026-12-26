@@ -138,6 +138,7 @@
     <script src="recommended.js"></script>
     <script src="../data/unknown.js"></script>
     <script src="theme.js"></script>
+    <script src="wildcards.js"></script>   <!-- 와일드카드 이름·설명 (gameLogic.js보다 먼저) -->
     <script src="gameLogic.js"></script>
     <script src="ui.js"></script>
     <script>
@@ -178,7 +179,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             const ui = new KkutuUI();
             window.ui = ui;
-            const game = new KkutuMarbleGame(ui, count, 100000, 'instant', names, {}, 'solo', null, { seed: 'iso-test' });
+            const game = new KkutuMarbleGame(ui, count, 100000, 'instant', names, { map: q.get('map') === 'long' ? 'long' : 'free' }, 'solo', null, { seed: q.get('seed') || 'iso-test' });   // ?map=long: 장문 맵
             window.game = game;
             ui.game = game;
             const at = parseInt(q.get('at'), 10);
