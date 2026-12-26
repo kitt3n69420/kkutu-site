@@ -1,5 +1,5 @@
 // 끄투마블: 메뉴의 "끄투마블"을 누르면 로딩 화면에서 소리·코드·자료(marble/assets.json 목록)를 먼저 받아 둔 뒤
-// marble/ 안의 게임(P2P, 서버 없음)을 iframe으로 보여 줌. 같은 주소라서 테마·디자인·소리 설정은 사이트와 그대로 공유됨.
+// marble/ 안의 게임(P2P, 게임 서버 없음 — 입장 확인만 Worker)을 iframe으로 보여 줌. 같은 주소라서 테마·디자인·소리 설정은 사이트와 그대로 공유됨.
 (function () {
     const BASE = 'marble/';
     const CONCURRENCY = 6;

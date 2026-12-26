@@ -82,7 +82,7 @@ const EXPIRE_MS = 15000;        // 이만큼 소식이 없으면 목록에서 �
 const LATE_SYNC_RETRY_MS = 6000;
 
 // 주소 옵션
-//  ?channel=이름  같은 채널끼리만 만남 (다른 사이트에 붙일 때·테스트할 때 분리용)
+//  ?channel=이름  같은 채널끼리만 만남 (테스트할 때 분리용 — 어느 채널이든 입장권이 있어야 들어옴)
 //  ?bot=1&room=1&start=3  자동 플레이 (테스트용: 1번 방에 들어가 준비, 방장이면 3명 모이면 시작)
 const QUERY = new URLSearchParams(location.search);
 const CHANNEL = (QUERY.get('channel') || '').replace(/[^\w-]/g, '').slice(0, 40);
@@ -153,6 +153,9 @@ const me = {
 
 let net = null;
 let selfId = null;
+let admission = null;             // 입장권 (p2p/auth.js)
+let netPhase = 'auth';            // 'auth' 입장권 받는 중 | 'failed' 들어갈 수 없음 | 'ok'
+let netMessage = '';              // 입장 중 안내 / 실패 이유
 const peers = new Map();          // peerId → { name, tag, room, role, ready, jt, gid, ended, rules, seen }
 let ui = null;                    // KkutuUI
 let pg = null;                    // 지금 게임 (PeerGame)
@@ -361,7 +364,8 @@ function renderNetStatus() {
     const el = $('net-status');
     if (!el) return;
     const ch = CHANNEL ? ` · 채널 ${CHANNEL}` : '';
-    if (!net) { el.textContent = '연결 모듈을 불러오지 못했습니다. 새로고침해 주세요.'; el.className = 'net-status bad'; return; }
+    if (netPhase === 'failed') { el.textContent = netMessage || '연결 모듈을 불러오지 못했습니다. 새로고침해 주세요.'; el.className = 'net-status bad'; return; }
+    if (!net) { el.textContent = (netMessage || '입장하는 중...') + ch; el.className = 'net-status'; return; }
     if (!selfId) { el.textContent = '접속하는 중...' + ch; el.className = 'net-status'; return; }
     const n = net.connected.size;
     el.textContent = n ? `${n}명과 직접 연결됨${ch}` : `다른 접속자를 찾는 중...${ch}`;
@@ -701,6 +705,8 @@ function startGame(prep, late) {
         logic: window.GameLogic,
         fair: Fair,
         net: { send: (type, data, targets) => net.sendGame(type, data, targets) },
+        // 게임 키를 입장권 신원에 묶음 (입장권 없는 사람을 중계로 자리에 끼워 넣지 못하게)
+        auth: { prove: (text) => net.prove(text), verify: (peer, text, proof) => net.verifyProof(peer, text, proof) },
         self: selfId,
         prep,
         members: list,
@@ -974,6 +980,53 @@ function heartbeat() {
 }
 
 // =============================================
+// 접속: 입장권(Worker) → P2P 연결
+// =============================================
+function failNetwork(msg) {
+    netPhase = 'failed';
+    netMessage = msg;
+    renderNetStatus();
+}
+
+async function startNetwork() {
+    renderNetStatus();
+    try {
+        admission = await KkutuAuth.admit({
+            container: $('turnstile-box'),
+            onStatus: (msg) => { netMessage = msg; renderNetStatus(); },
+            onProblem: (msg) => toast(msg)
+        });
+    } catch (e) {
+        console.error(e);
+        return failNetwork((e && e.message) || '입장권을 받지 못했습니다. 새로고침해 주세요.');
+    }
+    netMessage = '';
+    try {
+        net = KkutuNet.connect({
+            admission,
+            channel: CHANNEL,
+            onPeerJoin, onPeerLeave,
+            onPresence,
+            onGame: onGameMessage,
+            onChat,
+            onError: (e) => console.warn('[net]', e)
+        });
+    } catch (e) {
+        console.error(e);
+        net = null;
+        return failNetwork('연결 모듈을 불러오지 못했습니다. 새로고침해 주세요.');
+    }
+    netPhase = 'ok';
+    renderNetStatus();
+    net.ready.then(id => {
+        selfId = id;
+        botStarted = Date.now();
+        schedulePresence();
+        onLobbyChanged();
+    }).catch(e => { console.error(e); failNetwork('연결하지 못했습니다. 새로고침해 주세요.'); });
+}
+
+// =============================================
 // 자동 플레이 (?bot=1 — 테스트용)
 // =============================================
 let botLastStart = 0;
@@ -1050,28 +1103,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setScreen('main_lobby');
     renderMainLobby();
-
-    try {
-        net = KkutuNet.connect({
-            channel: CHANNEL,
-            onPeerJoin, onPeerLeave,
-            onPresence,
-            onGame: onGameMessage,
-            onChat,
-            onError: (e) => console.warn('[net]', e)
-        });
-    } catch (e) {
-        console.error(e);
-        net = null;
-        renderNetStatus();
-        return;
-    }
-    net.ready.then(id => {
-        selfId = id;
-        botStarted = Date.now();
-        schedulePresence();
-        onLobbyChanged();
-    }).catch(e => { console.error(e); renderNetStatus(); });
+    startNetwork();
 
     setInterval(heartbeat, HEARTBEAT_MS);
     setInterval(() => { if (pg && waitInfo) renderWait(); }, 500);

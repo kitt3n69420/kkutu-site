@@ -5,6 +5,7 @@
 //   2시간 캐시하고, 받아온 내용을 KV(BULLETINS)에 저장해 둬서 서버가 꺼져도 마지막 내용을 보여줌
 //   &auto=1: 업데이트 로그가 있는지 모르는 서버를 확인할 때. 아무 주소에나 200으로
 //   같은 페이지를 내주는 서버는 그 페이지를 업데이트 로그로 치지 않음
+// 끄투마블 입장권: POST https://<워커 주소>/marble/ticket  (아래 "끄투마블 입장권" 참고)
 
 // 인원수 API 경로만 허용 (아무 URL이나 대신 요청해주는 열린 프록시가 되지 않도록)
 const ALLOWED_PATHS = new Set(['/servers', '/o/servers', '/api/online']);
@@ -243,8 +244,150 @@ async function handleBulletin(target, auto, env, ctx) {
     }, 200, BULLETIN_CACHE_SECONDS, 24 * 60 * 60);
 }
 
+// ─────────────────────────────────────────────────────────────
+// 끄투마블 입장권
+// 공식 사이트(kkutu.site)에서 연 페이지만 끄투마블 P2P 네트워크에 들어올 수 있게 함
+//   POST /marble/ticket   본문(text/plain, JSON): { token: Turnstile 토큰, x, y: 브라우저 신원 공개키(P-256) }
+//   응답: { net, roomKey, ticket: { p, s }, exp }
+//     ticket.p = JSON 문자열 { v, net, x, y, iat, exp, n },  ticket.s = 그 문자열의 서명 (ECDSA P-256, base64)
+//     roomKey  = Trystero 방 비밀번호 (모르면 연결 신호를 풀 수 없어 서로 연결 자체가 안 됨)
+//   - Origin 헤더가 https://kkutu.site 이고 Turnstile 확인 결과의 hostname도 kkutu.site여야 함
+//   - localhost / 127.0.0.1은 개발용(net: 'dev'): Turnstile 없이 주지만, 방 비밀번호와 입장권 종류가 달라
+//     공식 네트워크에는 들어갈 수 없음
+// secret (wrangler secret put):
+//   MARBLE_TICKET_KEY  입장권 서명 개인키 JWK (tools/marble-keygen.js로 만듦, 공개키는 marble/p2p/auth.js에)
+//   TURNSTILE_SECRET   Cloudflare Turnstile 위젯의 비밀 키
+// ─────────────────────────────────────────────────────────────
+const MARBLE_ORIGINS = new Set(['https://kkutu.site']);
+const MARBLE_HOSTNAME = 'kkutu.site';
+const MARBLE_DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+const MARBLE_TICKET_SECONDS = 12 * 60 * 60;
+// 올리면 방 비밀번호가 바뀌어 그 전 클라이언트와 네트워크가 갈림 (비밀번호가 새어 나갔을 때 등)
+const MARBLE_ROOM_VERSION = 1;
+const MARBLE_TURNSTILE_ACTION = 'marble';
+const B64URL_COORD = /^[A-Za-z0-9_-]{43}$/;
+const ECDSA_P256 = { name: 'ECDSA', namedCurve: 'P-256' };
+
+function marbleNetOf(origin) {
+    if (MARBLE_ORIGINS.has(origin)) return 'prod';
+    if (MARBLE_DEV_ORIGIN.test(origin)) return 'dev';
+    return null;
+}
+
+function toBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let s = '';
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s);
+}
+
+function toHex(buf) {
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+let marbleKeyPromise = null;
+function marbleTicketKey(env) {
+    if (!marbleKeyPromise) {
+        marbleKeyPromise = (async () => {
+            const jwk = JSON.parse(env.MARBLE_TICKET_KEY);
+            const key = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y, d: jwk.d }, ECDSA_P256, false, ['sign']);
+            return { key, d: jwk.d };
+        })();
+        marbleKeyPromise.catch(() => { marbleKeyPromise = null; });
+    }
+    return marbleKeyPromise;
+}
+
+async function marbleRoomKey(d, net) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`kkutu-marble-room|${net}|v${MARBLE_ROOM_VERSION}|${d}`));
+    return toHex(digest);
+}
+
+async function verifyTurnstile(env, token, ip) {
+    const form = new FormData();
+    form.append('secret', env.TURNSTILE_SECRET);
+    form.append('response', token);
+    if (ip) form.append('remoteip', ip);
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(5000),
+    });
+    return res.json();
+}
+
+async function handleMarbleTicket(request, env) {
+    const origin = request.headers.get('Origin') || '';
+    const net = marbleNetOf(origin);
+    const headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Vary': 'Origin',
+    };
+    if (net) {
+        headers['Access-Control-Allow-Origin'] = origin;
+        headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
+        headers['Access-Control-Allow-Headers'] = 'Content-Type';
+        headers['Access-Control-Max-Age'] = '86400';
+    }
+    const reply = (body, status) => new Response(JSON.stringify(body), { status, headers });
+    if (!net) return reply({ error: 'origin not allowed' }, 403);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    if (request.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
+    if (!env.MARBLE_TICKET_KEY || (net === 'prod' && !env.TURNSTILE_SECRET)) return reply({ error: 'not configured' }, 503);
+
+    const ip = request.headers.get('CF-Connecting-IP') || '';
+    if (env.MARBLE_RATE) {
+        const { success } = await env.MARBLE_RATE.limit({ key: ip || 'unknown' });
+        if (!success) return reply({ error: 'too many requests' }, 429);
+    }
+
+    let body;
+    try {
+        const text = await request.text();
+        if (text.length > 8192) throw new Error('too large');
+        body = JSON.parse(text);
+    } catch {
+        return reply({ error: 'bad request' }, 400);
+    }
+    if (!body || !B64URL_COORD.test(body.x) || !B64URL_COORD.test(body.y)) return reply({ error: 'bad key' }, 400);
+    try {
+        // 곡선 위의 올바른 점인지 (가져오기가 실패하면 아님)
+        await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: body.x, y: body.y }, ECDSA_P256, true, ['verify']);
+    } catch {
+        return reply({ error: 'bad key' }, 400);
+    }
+
+    if (net === 'prod') {
+        if (typeof body.token !== 'string' || !body.token || body.token.length > 4096) return reply({ error: 'missing token' }, 400);
+        let out;
+        try {
+            out = await verifyTurnstile(env, body.token, ip);
+        } catch {
+            return reply({ error: 'challenge check failed' }, 502);
+        }
+        if (!out || !out.success || out.hostname !== MARBLE_HOSTNAME || out.action !== MARBLE_TURNSTILE_ACTION) {
+            return reply({ error: 'challenge failed' }, 403);
+        }
+    }
+
+    let signer;
+    try {
+        signer = await marbleTicketKey(env);
+    } catch {
+        return reply({ error: 'not configured' }, 503);
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const exp = now + MARBLE_TICKET_SECONDS;
+    const nonce = toHex(crypto.getRandomValues(new Uint8Array(8)));
+    const payload = JSON.stringify({ v: 1, net, x: body.x, y: body.y, iat: now, exp, n: nonce });
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signer.key, new TextEncoder().encode(payload));
+    return reply({ net, roomKey: await marbleRoomKey(signer.d, net), ticket: { p: payload, s: toBase64(sig) }, exp }, 200);
+}
+
 export default {
     async fetch(request, env, ctx) {
+        if (new URL(request.url).pathname === '/marble/ticket') return handleMarbleTicket(request, env);
         if (request.method === 'OPTIONS') {
             return new Response(null, { status: 204, headers: CORS_HEADERS });
         }

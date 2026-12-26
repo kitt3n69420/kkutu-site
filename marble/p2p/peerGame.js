@@ -13,9 +13,13 @@
 //   → reveal 0번으로 시드 결정 → 순서 섞기/보드 생성 → 게임 진행
 //
 // 연결 끊김
-//   조정자(로스터 순서상 첫 번째로 살아있는 플레이어)가 dq로 그 사람의 기록을
-//   모으고 drop으로 "여기까지만 유효"를 확정해서 알린다. 게임 흐름이 그 지점을
-//   넘어서 그 사람의 선택/공개값이 필요해지는 순간(모두에게 같은 지점) 기권 처리.
+//   조정자(로스터 순서상 첫 번째로 살아있는 플레이어)가 dq로 "x가 끊겼나요?"를 묻고
+//   각자의 기록을 모은다. 각 플레이어는 자기도 x와 연결이 안 될 때(또는 x를 오래
+//   기다리고 있을 때)만 "x는 끊김, 나는 x의 기록을 여기까지 가짐"에 서명해서 답한다.
+//   drop은 남은 플레이어 과반의 서명이 있어야 유효하다 — 조작된 클라이언트 혼자서는
+//   멀쩡한 사람을 끊긴 것으로 만들 수 없다. 확정 지점은 서명들 중 가장 뒤의 기록.
+//   게임 흐름이 그 지점을 넘어서 그 사람의 선택/공개값이 필요해지는 순간(모두에게
+//   같은 지점) 기권 처리.
 // =====================================================================
 (function (root, factory) {
     const api = factory();
@@ -31,10 +35,14 @@
         stallGrace: 45000,    // 선택 제한시간 + 이만큼 지나도 안 오면 연결 끊김으로 처리
         revealStall: 20000,   // 난수 공개값은 자동이라 이만큼이면 끊김으로 처리
         lostGrace: 4000,      // 연결이 끊긴 뒤 다시 붙을 때까지 기다리는 시간
+        minorityGrace: 20000, // 내가 절반 이하와만 연결돼 있을 때 남을 끊기 전에 더 기다리는 시간
         dqWait: 2500,         // 끊긴 사람의 기록을 모을 때 답을 기다리는 시간
         commitWait: 20000     // 시작할 때 모두의 커밋을 기다리는 시간
     };
     const MAX_VS = 2000;
+    // 내가 끊긴 것으로 확정될 때, 남들이 못 받은 내 기록이 이보다 많으면 오래된 서명을
+    // 다시 쓴 것으로 보고 거절한다 (끊긴 동안 만들 수 있는 기록은 몇 개뿐)
+    const SELF_DROP_SLACK = 3;
     const GONE = Symbol('gone');
     const TIMEOUT = Symbol('timeout');
 
@@ -49,6 +57,15 @@
     const isB64url = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{43}$/.test(s);
     const validJwk = (j) => j && j.kty === 'EC' && j.crv === 'P-256' && isB64url(j.x) && isB64url(j.y);
     const decText = (gid, p, d, kind, vs) => `${gid}|${p}|${d}|${kind}|${vs}`;
+    // 끊김 투표: "라운드 r에서 xs는 끊겼고, 나는 각자의 기록을 c(선택 수:공개값 번호)까지 가짐"
+    const voteText = (gid, r, xs, c) => `vote|${gid}|${r}|${xs.join(',')}|${c.map(a => `${a[0]}:${a[1]}`).join(',')}`;
+    // 게임 커밋을 입장권 신원 키로 묶는 문구 (auth가 있을 때)
+    const commitText = (gid, p, c) => `commit|${gid}|${p}|${c.pub.x}|${c.pub.y}|${c.head}`;
+    const isRoundId = (s) => typeof s === 'string' && /^[0-9a-f]{16}$/.test(s);
+    const validCut = (a) => Array.isArray(a) && a.length === 2 && Number.isInteger(a[0]) && a[0] >= 0 && a[0] <= 1e6
+        && Number.isInteger(a[1]) && a[1] >= -1 && a[1] < 1e6;
+    const validProof = (tk, s) => tk && typeof tk === 'object' && typeof tk.p === 'string' && tk.p.length <= 1000
+        && typeof tk.s === 'string' && tk.s.length <= 200 && typeof s === 'string' && s.length <= 200;
 
     function clampInt(v, lo, hi, def) {
         const n = Number(v);
@@ -450,6 +467,9 @@
          * @param {object} [o.view]  KkutuUI (없으면 화면 없이 계산만)
          * @param {object} [o.audio] audioManager
          * @param {boolean} [o.bot]  자동 플레이 (테스트용)
+         * @param {object} [o.auth]  입장권 (net.js): 커밋을 입장권 신원에 묶는다
+         *   prove(text) → Promise<{tk, s}>  내 입장권 + 신원 키 서명
+         *   verify(peer, text, {tk, s}) → Promise<string|null>  신원 ID (올바르지 않으면 null)
          * @param {(type:string, data:any)=>void} [o.onEvent]
          */
         constructor(o) {
@@ -467,6 +487,7 @@
             this.tune = { ...DEFAULT_TUNE, ...(o.tune || {}) };
             this.onEvent = o.onEvent || (() => {});
             this.onHashHook = o.onHashHook || null;   // 테스트용: (단계 번호, 상태 해시)
+            this.auth = o.auth || null;
 
             const prep = o.prep;
             this.prep = { gid: prep.gid, host: prep.host, roster: prep.roster.map(r => ({ peer: r.peer, name: r.name })), rules: sanitizeRules(prep.rules) };
@@ -493,10 +514,15 @@
 
             // 네트워크로 받은 기록 (판을 다시 계산해도 유지)
             this.decs = new Map(this.roster.map(r => [r.peer, new Map()]));
-            this.drops = new Map();
-            this.frozen = new Set();
-            this.dropping = new Set();
-            this.dqCollect = new Map();
+            this.drops = new Map();          // x → { dropD, dropK }
+            this.dropMsgs = [];              // 확정된 drop (서명 포함) — 다시 연결된 사람·sync에 그대로 넘긴다
+            this.pendingDrops = [];          // 아직 서명이 모자라 보이는 drop (앞선 drop을 받으면 다시 확인)
+            this.frozen = new Set();         // 이 사람의 새 기록은 받지 않음 (끊김 확정 또는 투표 중)
+            this.voteFreeze = new Map();     // x → { by, r, until }  투표하면서 잠시 멈춘 것
+            this.dropRound = null;           // 내가 조정 중인 끊김 라운드
+            this.dropRetryAt = 0;
+            this.byes = new Set();           // 스스로 나간다고 알린 플레이어
+            this.minoritySince = 0;
             this.lostAt = new Map();
             this.myRevealed = new Set();
             this.waiters = new Map();
@@ -538,8 +564,18 @@
                 this.keys = await this.fair.generateSigningKeys();
                 this.chain = new this.fair.HashChain();
                 const c = { pub: this.keys.publicJwk, head: this.chain.head() };
+                if (this.auth) {
+                    // 이 게임 키가 입장권을 가진 내 것임을 신원 키로 서명 (중계된 커밋도 위조할 수 없게)
+                    try {
+                        const pr = await this.auth.prove(commitText(this.gid, this.self, c));
+                        c.tk = pr.tk; c.is = pr.s;
+                        c.kid = await this.auth.verify(this.self, commitText(this.gid, this.self, c), { tk: c.tk, s: c.is });
+                    } catch (e) { c.kid = null; }
+                    if (this.destroyed) return;
+                    if (!c.kid) { this._abort('입장권을 확인할 수 없어 게임에 참가할 수 없습니다. 새로고침해 주세요.'); return; }
+                }
                 this.commits.set(this.self, c);
-                this._send('commit', { gid: this.gid, p: this.self, pub: c.pub, head: c.head });
+                this._send('commit', { gid: this.gid, p: this.self, pub: c.pub, head: c.head, tk: c.tk, is: c.is });
             }
             if (this.self === this.host) {
                 this._maybeGo();
@@ -580,10 +616,17 @@
             if (this.goSent || this.destroyed) return;
             if (!this.roster.every(r => this.commits.has(r.peer))) return;
             this.goSent = true;
+            this._send('go', { gid: this.gid, commits: this._commitsWire() });
+            this._applyGo(this._commitsWire()).then(ok => { if (ok) this._rebuild(); });
+        }
+
+        _commitsWire() {
             const commits = {};
-            this.roster.forEach(r => { commits[r.peer] = this.commits.get(r.peer); });
-            this._send('go', { gid: this.gid, commits });
-            this._applyGo(commits).then(ok => { if (ok) this._rebuild(); });
+            this.roster.forEach(r => {
+                const c = this.commits.get(r.peer);
+                commits[r.peer] = c ? { pub: c.pub, head: c.head, tk: c.tk, is: c.is } : null;
+            });
+            return commits;
         }
 
         async _applyGo(commits) {
@@ -597,6 +640,19 @@
                     return false;
                 }
             }
+            const kids = new Map();
+            if (this.auth) {
+                // 모든 자리가 입장권을 가진 서로 다른 사람인지 (입장권 없는 클라이언트를 중계로 끼워 넣지 못하게)
+                for (const r of this.roster) {
+                    const c = commits[r.peer];
+                    const kid = validProof(c.tk, c.is) ? await this.auth.verify(r.peer, commitText(this.gid, r.peer, c), { tk: c.tk, s: c.is }) : null;
+                    if (this.goDone) return true;
+                    if (this.destroyed) return false;
+                    if (!kid) { this._abort('입장권이 확인되지 않은 플레이어가 있어 게임을 시작할 수 없습니다.'); return false; }
+                    if ([...kids.values()].includes(kid)) { this._abort('한 사람이 여러 자리에 들어와 있어 게임을 시작할 수 없습니다.'); return false; }
+                    kids.set(r.peer, kid);
+                }
+            }
             for (const r of this.roster) {
                 const c = commits[r.peer];
                 try {
@@ -605,7 +661,8 @@
                     this._abort('공개키를 읽을 수 없습니다.');
                     return false;
                 }
-                this.commits.set(r.peer, { pub: c.pub, head: c.head });
+                if (this.goDone) return true;
+                this.commits.set(r.peer, { pub: c.pub, head: c.head, tk: c.tk, is: c.is, kid: kids.get(r.peer) || null });
                 this.verifiers.set(r.peer, new this.fair.RevealVerifier(c.head));
             }
             this.goDone = true;
@@ -644,13 +701,22 @@
             if (peer === this.self) return;
             this.members.add(peer);
             this.connected.add(peer);
+            this._sendDropsTo(peer);
         }
         removeMember(peer) {
             this.members.delete(peer);
             this.connected.delete(peer);
         }
         setConnected(peer, on) {
+            const was = this.connected.has(peer);
             if (on) this.connected.add(peer); else this.connected.delete(peer);
+            if (on && !was) this._sendDropsTo(peer);
+        }
+
+        /** 다시 연결된 사람에게 그동안 확정된 끊김을 알려 준다 (본인이 끊긴 것으로 확정됐을 수도 있음) */
+        _sendDropsTo(peer) {
+            if (!this.goDone || !this.dropMsgs.length || !this.members.has(peer)) return;
+            for (const m of this.dropMsgs) this._send('drop', m, [peer]);
         }
 
         // ─────────────────────────────────────────────────────────
@@ -1127,6 +1193,7 @@
                 if (now - w.since > w.info.stall) this._suspect(w.info.item.p);
             }
             if (needs.length) this._send('need', { gid: this.gid, items: needs.slice(0, 20) });
+            for (const [x, f] of this.voteFreeze) if (now > f.until) this._unfreeze(x);
             this._checkDrops(now);
         }
 
@@ -1144,7 +1211,11 @@
         }
 
         // ─────────────────────────────────────────────────────────
-        // 연결 끊김 처리
+        // 연결 끊김 처리 (과반 서명 투표)
+        //   dq   {r, xs, force}      조정자 → 모두: xs가 끊겼나요?
+        //   dqr  {r, yes, c, s, recs | alive}   답: 나도 끊김으로 보면 기록 수에 서명
+        //   undq {r}                 라운드 취소 (투표하며 멈춘 것을 풂)
+        //   drop {r, xs, votes, recs}  남은 플레이어(xs 제외) 과반의 서명 → 확정
         // ─────────────────────────────────────────────────────────
         _amCoordinator() {
             for (const r of this.roster) {
@@ -1156,120 +1227,304 @@
             return false;
         }
 
-        _checkDrops(now) {
-            if (!this.goDone || this.ended) return;
+        /** lostGrace 넘게 연결이 없는 플레이어 */
+        _lostPlayers(now) {
+            const out = [];
             for (const r of this.roster) {
                 const x = r.peer;
-                if (x === this.self || this.drops.has(x) || this.dropping.has(x)) continue;
+                if (x === this.self || this.drops.has(x)) continue;
                 if (this.connected.has(x)) { this.lostAt.delete(x); continue; }
                 if (!this.lostAt.has(x)) this.lostAt.set(x, now);
-                if (now - this.lostAt.get(x) >= this.tune.lostGrace && this._amCoordinator()) this._startDrop(x, false);
+                if (now - this.lostAt.get(x) >= this.tune.lostGrace) out.push(x);
             }
+            return out;
         }
 
+        _canCoordinate(now) {
+            return this.goDone && !this.ended && !this.destroyed && this.isPlayer && !!this.keys
+                && !this.drops.has(this.self) && !this.dropRound && now >= this.dropRetryAt && this._amCoordinator()
+                && !this._minorityHold(now);
+        }
+
+        /**
+         * 내가 남은 플레이어의 절반 이하와만 연결돼 있으면(내 쪽 인터넷이 끊겼을 가능성) 조금 더 기다린다.
+         * 그동안 다시 연결되면 다수 쪽이 확정한 drop을 받아 따르게 된다.
+         * 스스로 나간다고 알린(bye) 사람은 세지 않는다.
+         */
+        _minorityHold(now) {
+            const live = this.roster.map(r => r.peer).filter(p => !this.drops.has(p) && !this.byes.has(p));
+            const reach = live.filter(p => p !== this.self && this.connected.has(p)).length;
+            if ((reach + 1) * 2 > live.length) { this.minoritySince = 0; return false; }
+            if (!this.minoritySince) this.minoritySince = now;
+            return now - this.minoritySince < this.tune.minorityGrace;
+        }
+
+        _checkDrops(now) {
+            if (!this.goDone || this.ended) return;
+            const lost = this._lostPlayers(now);
+            if (lost.length && this._canCoordinate(now)) this._startDrop(lost, false);
+        }
+
+        /** x를 너무 오래 기다림 (연결은 있어도 응답이 없음) */
         _suspect(x) {
-            if (x === this.self || this.ended || this.drops.has(x) || this.dropping.has(x)) return;
-            if (this._amCoordinator()) this._startDrop(x, true);
+            const now = Date.now();
+            if (x === this.self || this.drops.has(x) || !this._canCoordinate(now)) return;
+            const xs = new Set(this._lostPlayers(now));
+            xs.add(x);
+            this._startDrop(this.roster.map(r => r.peer).filter(p => xs.has(p)), true);
         }
 
-        async _startDrop(x, force) {
-            if (this.dropping.has(x) || this.drops.has(x) || this.destroyed) return;
-            this.dropping.add(x);
-            const targets = [...this.members].filter(p => p !== x && this.connected.has(p));
-            const replies = new Map();
-            this.dqCollect.set(x, replies);
-            const wasFrozen = this.frozen.has(x);
-            this.frozen.add(x);
-            this._send('dq', { gid: this.gid, x, force: !!force }, targets);
-            const until = Date.now() + this.tune.dqWait;
-            while (Date.now() < until && replies.size < targets.length && !this.destroyed) await sleep(100);
-            this.dqCollect.delete(x);
-            if (this.destroyed || this.drops.has(x)) { this.dropping.delete(x); return; }
-
-            if (!force && [...replies.values()].some(r => r.alive === true)) {
-                // 다른 사람과는 연결돼 있음 → 끊지 않고 중계로 계속
-                if (!wasFrozen) this.frozen.delete(x);
-                this.dropping.delete(x);
-                this.lostAt.set(x, Date.now() + 30000);
-                this._send('undq', { gid: this.gid, x }, targets);
-                this._poke();
-                return;
+        /** 나에게도 x가 끊긴 것으로 보이는지. force: 연결은 있어도 x를 오래 기다리는 중이면 끊김으로 봄 */
+        _looksGone(x, force, now) {
+            if (!this.connected.has(x)) return true;
+            if (!force) return false;
+            for (const w of this.waiters.values()) {
+                if (w.epoch === this.epoch && w.info.item.p === x && now - w.since >= w.info.stall / 2) return true;
             }
+            return false;
+        }
 
-            // 기록 모으기
-            for (const rep of replies.values()) {
-                if (Array.isArray(rep.decs)) {
-                    for (const it of rep.decs.slice(0, 20000)) await this._storeDec(x, it, false);
-                }
-                if (Array.isArray(rep.rv) && rep.rv.length === 2) {
-                    const ver = this.verifiers.get(x);
-                    if (ver) ver.accept(rep.rv[0], rep.rv[1]);
-                }
-            }
+        /** 빈틈 없이 가진 선택 수 */
+        _decCount(x) {
             const st = this.decs.get(x);
-            let dropD = 0;
-            while (st.has(dropD)) dropD++;
-            const dropK = this._maxRevealKey(x);
-            const decs = [];
-            for (let d = 0; d < dropD; d++) { const m = st.get(d); decs.push([m.d, m.kind, m.vs, m.sig]); }
-            const msg = { gid: this.gid, x, dropD, dropK, rv: dropK >= 0 ? this.verifiers.get(x).get(dropK) : null, decs };
-            this._send('drop', msg);
-            await this._applyDrop(msg, this.self);
+            let n = 0;
+            while (st.has(n)) n++;
+            return n;
         }
 
-        _onDq(data, from) {
-            const x = data.x;
-            if (!this.rosterSet.has(x) || !this.rosterSet.has(from) || from === x || this.drops.has(x)) return;
-            if (x === this.self) return;
-            if (this.connected.has(x) && !data.force) {
-                this._send('dqr', { gid: this.gid, x, alive: true }, [from]);
-                return;
-            }
-            this.frozen.add(x);
+        _cutOf(xs) { return xs.map(x => [this._decCount(x), this._maxRevealKey(x)]); }
+
+        _recordsOf(x) {
             const st = this.decs.get(x);
             const decs = [...st.values()].map(m => [m.d, m.kind, m.vs, m.sig]);
             const mk = this._maxRevealKey(x);
-            this._send('dqr', { gid: this.gid, x, alive: false, decs, rv: mk >= 0 ? [mk, this.verifiers.get(x).get(mk)] : null }, [from]);
+            return { decs, rv: mk >= 0 ? [mk, this.verifiers.get(x).get(mk)] : null };
+        }
+
+        /** 투표하는 동안 x의 새 기록을 받지 않음 (내가 서명한 기록 수가 그대로 유지되게) */
+        _freeze(x, by, r) {
+            if (this.drops.has(x)) return;
+            this.voteFreeze.set(x, { by, r, until: Date.now() + this.tune.dqWait * 4 + 5000 });
+            this.frozen.add(x);
+        }
+
+        _unfreeze(x) {
+            this.voteFreeze.delete(x);
+            if (this.drops.has(x)) return;
+            this.frozen.delete(x);
+            this._poke();
+        }
+
+        /** 내가 조정자: xs가 끊겼는지 묻고, 남은 플레이어 과반이 서명하면 drop으로 확정 */
+        async _startDrop(xs, force) {
+            if (this.dropRound || this.destroyed || !xs.length) return;
+            const r = this.fair.randomId(8);
+            const targets = [...this.members].filter(p => !xs.includes(p) && this.connected.has(p));
+            const round = { r, xs, force: !!force, replies: new Map() };
+            this.dropRound = round;
+            xs.forEach(x => this._freeze(x, this.self, r));
+            this._send('dq', { gid: this.gid, r, xs, force: !!force }, targets);
+            const until = Date.now() + this.tune.dqWait;
+            while (Date.now() < until && round.replies.size < targets.length && !this.destroyed) await sleep(50);
+
+            const fail = (retryMs, alive) => {
+                this.dropRound = null;
+                xs.forEach(x => { const f = this.voteFreeze.get(x); if (f && f.r === r) this._unfreeze(x); });
+                this._send('undq', { gid: this.gid, r }, targets);
+                const now = Date.now();
+                this.dropRetryAt = now + retryMs;
+                for (const x of alive || []) this.lostAt.set(x, now + 30000);
+            };
+            if (this.destroyed) { this.dropRound = null; return; }
+            if (xs.some(x => this.drops.has(x))) return fail(0);   // 그 사이 다른 drop이 확정됨
+
+            const replies = [...round.replies.entries()];
+            const alive = new Set();
+            for (const [, rep] of replies) {
+                if (!rep.yes && Array.isArray(rep.alive)) rep.alive.forEach(x => { if (xs.includes(x)) alive.add(x); });
+            }
+            // 그냥 연결이 끊긴 경우: 다른 사람과는 아직 연결돼 있으면 끊지 않고 중계로 계속
+            // (응답이 없어 기다리다 생긴 force 라운드는 반대 의견이 있어도 과반 서명으로 정한다)
+            if (!force && alive.size) return fail(0, [...alive]);
+
+            // 기록 모으기
+            for (const [, rep] of replies) {
+                if (!rep.yes || !Array.isArray(rep.recs)) continue;
+                for (let i = 0; i < xs.length; i++) {
+                    const rec = rep.recs[i];
+                    if (!rec || typeof rec !== 'object') continue;
+                    if (Array.isArray(rec.decs)) for (const it of rec.decs.slice(0, 20000)) await this._storeDec(xs[i], it, false);
+                    if (Array.isArray(rec.rv) && rec.rv.length === 2) {
+                        const ver = this.verifiers.get(xs[i]);
+                        if (ver) ver.accept(rec.rv[0], rec.rv[1]);
+                    }
+                }
+            }
+            if (this.destroyed) { this.dropRound = null; return; }
+            if (xs.some(x => this.drops.has(x))) return fail(0);
+
+            // 내 서명 + 확인된 서명만 (내가 모은 기록보다 많다고 한 서명은 거짓이라 뺀다)
+            const c = this._cutOf(xs);
+            const votes = [{ p: this.self, c, s: await this.fair.sign(this.keys.privateKey, voteText(this.gid, r, xs, c)) }];
+            for (const [p, rep] of replies) {
+                if (!rep.yes || !this.rosterSet.has(p) || this.drops.has(p) || typeof rep.s !== 'string') continue;
+                if (!rep.c.every((a, i) => a[0] <= c[i][0] && a[1] <= c[i][1])) continue;
+                const key = this.pubKeys.get(p);
+                if (key && await this.fair.verify(key, voteText(this.gid, r, xs, rep.c), rep.s)) votes.push({ p, c: rep.c, s: rep.s });
+            }
+            if (this.destroyed) { this.dropRound = null; return; }
+            const msg = { gid: this.gid, r, xs, votes, recs: xs.map(x => this._recordsOf(x)) };
+            const ok = await this._applyDrop(msg, this.self, false);
+            if (ok) this.dropRound = null;
+            else fail(3000);   // 서명이 모자람 (다른 사람도 끊겼을 수 있음 — 다음에 함께 묻는다)
+        }
+
+        async _onDq(data, from) {
+            const xs = data.xs;
+            if (!isRoundId(data.r) || !Array.isArray(xs) || !xs.length || xs.length >= this.roster.length) return;
+            if (!this.rosterSet.has(from) || xs.includes(from)) return;
+            if (new Set(xs).size !== xs.length || !xs.every(x => this.rosterSet.has(x)) || xs.some(x => this.drops.has(x))) return;
+            const now = Date.now();
+            // 나는 살아 있고, 내가 연결된(또는 기다리지 않는) 사람은 끊긴 게 아니다
+            const alive = xs.filter(x => x === this.self || !this._looksGone(x, !!data.force, now));
+            if (alive.length) {
+                this._send('dqr', { gid: this.gid, r: data.r, yes: false, alive }, [from]);
+                return;
+            }
+            xs.forEach(x => this._freeze(x, from, data.r));
+            const c = this._cutOf(xs);
+            const recs = xs.map(x => this._recordsOf(x));
+            let s = null;
+            if (this.isPlayer && this.keys && !this.drops.has(this.self)) {
+                s = await this.fair.sign(this.keys.privateKey, voteText(this.gid, data.r, xs, c));
+            }
+            if (this.destroyed) return;
+            this._send('dqr', { gid: this.gid, r: data.r, yes: true, c, s, recs }, [from]);
         }
 
         _onDqr(data, from) {
-            const replies = this.dqCollect.get(data.x);
-            if (replies && !replies.has(from)) replies.set(from, data);
+            const round = this.dropRound;
+            if (!round || data.r !== round.r || round.replies.has(from) || !this.members.has(from)) return;
+            if (data.yes && (!Array.isArray(data.c) || data.c.length !== round.xs.length || !data.c.every(validCut))) return;
+            round.replies.set(from, data);
         }
 
         _onUndq(data, from) {
-            if (!this.rosterSet.has(from) || this.drops.has(data.x)) return;
-            this.frozen.delete(data.x);
+            if (!isRoundId(data.r)) return;
+            for (const [x, f] of [...this.voteFreeze]) if (f.by === from && f.r === data.r) this._unfreeze(x);
         }
 
-        async _applyDrop(msg, from) {
-            const x = msg.x;
-            if (this.drops.has(x) || !this.rosterSet.has(x)) return;
-            if (from !== this.self && (!this.rosterSet.has(from) || from === x)) return;
-            if (!Number.isInteger(msg.dropD) || msg.dropD < 0 || !Number.isInteger(msg.dropK) || msg.dropK < -1) return;
-            const ver = this.verifiers.get(x);
-            if (!ver) return;
-            if (msg.dropK >= 0 && !ver.accept(msg.dropK, msg.rv)) return;
-            if (Array.isArray(msg.decs)) {
-                for (const it of msg.decs.slice(0, msg.dropD)) {
-                    if (Array.isArray(it) && it[0] < msg.dropD) await this._storeDec(x, it, false);
+        /**
+         * drop 확인 후 적용. 남은 플레이어(xs 제외) 과반의 서명이 있어야 한다.
+         * 확정 지점은 서명들 중 가장 뒤의 기록이고, 그 기록이 모두 들어 있어야 한다.
+         * 내가 그보다 뒤의 기록을 갖고 있으면 오래된 서명을 다시 쓴 것일 수 있으니 거절한다.
+         *   (내가 끊긴 본인이면 끊긴 동안 만든 몇 개는 버리고 따른다)
+         * viaSync: 다수 쪽 기록으로 다시 맞추는 중 — 뒤의 기록이 있어도 버리고 따른다 (호출한 쪽이 다시 계산)
+         * @returns 적용했으면(이미 적용돼 있었으면) true
+         */
+        async _applyDrop(msg, from, viaSync) {
+            if (!msg || typeof msg !== 'object' || !isRoundId(msg.r) || !Array.isArray(msg.xs) || !Array.isArray(msg.votes) || !Array.isArray(msg.recs)) return false;
+            const xs = msg.xs;
+            if (!xs.length || xs.length >= this.roster.length || msg.recs.length !== xs.length) return false;
+            if (new Set(xs).size !== xs.length || !xs.every(x => this.rosterSet.has(x))) return false;
+            const settled = () => xs.every(x => this.drops.has(x)) ? true : (xs.some(x => this.drops.has(x)) ? false : null);
+            if (settled() !== null) return settled();
+
+            const live = this.roster.map(r => r.peer).filter(p => !this.drops.has(p));
+            const others = live.filter(p => !xs.includes(p));
+            const voters = new Set();
+            const good = [];
+            const cut = xs.map(() => [0, -1]);
+            for (const v of msg.votes.slice(0, this.roster.length * 2)) {
+                if (!v || typeof v !== 'object' || !others.includes(v.p) || voters.has(v.p)) continue;
+                if (!Array.isArray(v.c) || v.c.length !== xs.length || !v.c.every(validCut) || typeof v.s !== 'string' || v.s.length > 200) continue;
+                const key = this.pubKeys.get(v.p);
+                if (!key || !(await this.fair.verify(key, voteText(this.gid, msg.r, xs, v.c), v.s))) continue;
+                if (voters.has(v.p)) continue;
+                voters.add(v.p);
+                good.push({ p: v.p, c: v.c, s: v.s });
+                v.c.forEach((a, i) => { cut[i][0] = Math.max(cut[i][0], a[0]); cut[i][1] = Math.max(cut[i][1], a[1]); });
+            }
+            if (this.destroyed) return false;
+            if (settled() !== null) return settled();
+            // 나를 끊는 drop은 나를 뺀 나머지 전체의 과반이 서명해야 한다
+            // ("자기만 빼고 모두 끊김"을 혼자 서명해 보내는 것을 막음)
+            if (!viaSync && xs.includes(this.self) && voters.size * 2 <= live.length - 1) return false;
+            if (voters.size * 2 <= others.length) {
+                // 앞선 drop을 아직 못 받아서 모자라 보일 수 있다 — 보관했다가 다른 drop이 확정되면 다시 확인
+                if (from !== this.self && !viaSync && !this.pendingDrops.some(e => e.msg.r === msg.r)) {
+                    this.pendingDrops.push({ msg, from });
+                    if (this.pendingDrops.length > 8) this.pendingDrops.shift();
                 }
+                return false;
             }
-            if (this.drops.has(x)) return;
-            // 확정된 지점 뒤의 기록은 버린다 (모두 같은 기록을 쓰도록)
-            for (const key of [...ver.known.keys()]) if (key > msg.dropK) ver.known.delete(key);
-            const st = this.decs.get(x);
-            for (const d of [...st.keys()]) if (d >= msg.dropD) st.delete(d);
-            this.drops.set(x, { dropD: msg.dropD, dropK: msg.dropK });
-            this.frozen.add(x);
-            this.dropping.delete(x);
-            if (from !== this.self) {
-                // 일부만 연결된 경우를 위해 한 번 더 퍼뜨림
-                this._send('drop', msg, [...this.members].filter(p => p !== from));
+
+            // 확정 지점까지의 기록이 모두 있는지
+            for (let i = 0; i < xs.length; i++) {
+                const x = xs[i], dropD = cut[i][0], dropK = cut[i][1];
+                const ver = this.verifiers.get(x);
+                if (!ver) return false;
+                const rec = (msg.recs[i] && typeof msg.recs[i] === 'object') ? msg.recs[i] : {};
+                if (dropK >= 0 && !ver.has(dropK)) {
+                    const rv = Array.isArray(rec.rv) && rec.rv[0] === dropK ? rec.rv[1] : null;
+                    if (!(rv && ver.accept(dropK, rv)) && this._revealValue(x, dropK) === undefined) return false;
+                }
+                if (Array.isArray(rec.decs)) {
+                    for (const it of rec.decs.slice(0, 20000)) {
+                        if (Array.isArray(it) && Number.isInteger(it[0]) && it[0] < dropD) await this._storeDec(x, it, !!viaSync);
+                    }
+                }
+                if (this.destroyed) return false;
+                const st = this.decs.get(x);
+                for (let d = 0; d < dropD; d++) if (!st.has(d)) return false;
             }
-            if (x === this.self) this.onEvent('dropped', null);
-            else if (!this.ended) this._notice(`${this.nameOf.get(x)}님의 연결이 끊겼습니다.`);
-            this._poke();
+            if (settled() !== null) return settled();
+
+            // 내가 더 뒤의 기록을 갖고 있는지
+            let rollback = false;
+            for (let i = 0; i < xs.length; i++) {
+                const x = xs[i];
+                const moreD = this._decCount(x) - cut[i][0], moreK = this._maxRevealKey(x) - cut[i][1];
+                if (moreD <= 0 && moreK <= 0) continue;
+                if (viaSync || (x === this.self && moreD <= SELF_DROP_SLACK && moreK <= SELF_DROP_SLACK)) { rollback = true; continue; }
+                return false;
+            }
+
+            // 적용: 확정된 지점 뒤의 기록은 버린다 (모두 같은 기록을 쓰도록)
+            for (let i = 0; i < xs.length; i++) {
+                const x = xs[i], dropD = cut[i][0], dropK = cut[i][1];
+                const ver = this.verifiers.get(x);
+                for (const key of [...ver.known.keys()]) if (key > dropK) ver.known.delete(key);
+                const st = this.decs.get(x);
+                for (const d of [...st.keys()]) if (d >= dropD) st.delete(d);
+                this.drops.set(x, { dropD, dropK });
+                this.frozen.add(x);
+                this.voteFreeze.delete(x);
+            }
+            const keep = { gid: this.gid, r: msg.r, xs: xs.slice(), votes: good, recs: xs.map(x => this._recordsOf(x)) };
+            this.dropMsgs.push(keep);
+            this.pendingDrops = this.pendingDrops.filter(e => e.msg.r !== msg.r);
+            // 일부만 연결된 경우를 위해 한 번 더 퍼뜨림 (끊긴 본인에게도 — 다시 붙으면 알 수 있게)
+            if (!viaSync) this._send('drop', keep, [...this.members].filter(p => p !== from));
+            for (const x of xs) {
+                if (x === this.self) this.onEvent('dropped', null);
+                else if (!this.ended && !viaSync) this._notice(`${this.nameOf.get(x)}님의 연결이 끊겼습니다.`);
+            }
+            if (!viaSync) {
+                if (rollback) this._rebuild(); else this._poke();
+                this._retryPendingDrops();
+            }
+            return true;
+        }
+
+        async _retryPendingDrops() {
+            if (!this.pendingDrops.length) return;
+            const list = this.pendingDrops.splice(0);
+            for (const { msg, from } of list) {
+                if (this.destroyed) return;
+                if (msg.xs.every(x => this.drops.has(x))) continue;
+                await this._applyDrop(msg, from, false);
+            }
         }
 
         // ─────────────────────────────────────────────────────────
@@ -1331,16 +1586,14 @@
         }
 
         _syncPayload() {
-            const commits = {};
-            this.roster.forEach(r => { commits[r.peer] = this.commits.get(r.peer); });
-            const decs = {}, revs = {}, drops = {};
+            const decs = {}, revs = {};
             for (const r of this.roster) {
                 decs[r.peer] = [...this.decs.get(r.peer).values()].map(m => [m.d, m.kind, m.vs, m.sig]);
                 const mk = this._maxRevealKey(r.peer);
                 revs[r.peer] = mk >= 0 ? [mk, this.verifiers.get(r.peer).get(mk)] : null;
             }
-            for (const [x, dr] of this.drops) drops[x] = dr;
-            return { gid: this.gid, prep: this.prep, commits, decs, revs, drops };
+            // 끊김은 서명이 담긴 drop 그대로 넘긴다 (받는 쪽이 다시 확인)
+            return { gid: this.gid, prep: this.prep, commits: this._commitsWire(), decs, revs, drops: this.dropMsgs };
         }
 
         _onSync(data, from) {
@@ -1363,18 +1616,18 @@
                     if (ver && Number.isInteger(rv[0])) ver.accept(rv[0], rv[1]);
                 }
             }
-            if (data.drops && typeof data.drops === 'object') {
-                for (const r of this.roster) {
-                    const dr = data.drops[r.peer];
-                    if (!dr || this.drops.has(r.peer) || !Number.isInteger(dr.dropD) || !Number.isInteger(dr.dropK)) continue;
-                    const ver = this.verifiers.get(r.peer);
-                    for (const key of [...ver.known.keys()]) if (key > dr.dropK) ver.known.delete(key);
-                    const st = this.decs.get(r.peer);
-                    for (const d of [...st.keys()]) if (d >= dr.dropD) st.delete(d);
-                    this.drops.set(r.peer, { dropD: dr.dropD, dropK: dr.dropK });
-                    this.frozen.add(r.peer);
+            if (Array.isArray(data.drops)) {
+                // 앞선 drop이 있어야 서명 수가 맞는 drop도 있으니, 더 적용할 게 없을 때까지 반복
+                const list = data.drops.slice(0, this.roster.length);
+                for (let progress = true; progress && !this.destroyed;) {
+                    progress = false;
+                    for (const m of list) {
+                        if (!m || !Array.isArray(m.xs) || m.xs.every(x => this.drops.has(x))) continue;
+                        if (await this._applyDrop(m, from, true)) progress = true;
+                    }
                 }
             }
+            if (this.destroyed) return;
             this.hashWarned = false;
             this._rebuild();
         }
@@ -1398,25 +1651,32 @@
                 case 'dq': return this._onDq(data, from);
                 case 'dqr': return this._onDqr(data, from);
                 case 'undq': return this._onUndq(data, from);
-                case 'drop': return this._applyDrop(data, from);
+                case 'drop': return this._applyDrop(data, from, false);
                 case 'hash': return this._onHash(data, from);
                 case 'sync': return this._onSync(data, from);
                 case 'syncr': return this._onSyncr(data, from);
                 case 'bye':
-                    if (this.rosterSet.has(from)) { this.connected.delete(from); this.lostAt.set(from, Date.now() - this.tune.lostGrace); }
+                    if (this.rosterSet.has(from)) { this.connected.delete(from); this.byes.add(from); this.lostAt.set(from, Date.now() - this.tune.lostGrace); }
                     this.members.delete(from);
                     return;
             }
         }
 
-        _onCommit(data, from) {
+        async _onCommit(data, from) {
             // 일부만 연결된 경우를 위해 처음 받은 커밋은 한 번씩 퍼뜨린다
             // (중간에서 위조하면 본인이 go에서 불일치를 발견해 시작이 취소될 뿐 속일 수는 없다)
             const p = data.p;
             if (!this.rosterSet.has(p) || !this.rosterSet.has(from) || this.goDone || this.commits.has(p) || p === this.self) return;
             if (!isHex64(data.head) || !validJwk(data.pub)) return;
-            this.commits.set(p, { pub: { kty: 'EC', crv: 'P-256', x: data.pub.x, y: data.pub.y }, head: data.head });
-            this._send('commit', { gid: this.gid, p, pub: data.pub, head: data.head }, [...this.members].filter(q => q !== from && q !== p));
+            const c = { pub: { kty: 'EC', crv: 'P-256', x: data.pub.x, y: data.pub.y }, head: data.head, tk: data.tk, is: data.is };
+            if (this.auth) {
+                // 서명이 맞는 첫 커밋을 쓴다 (확인하는 동안 온 다른 사본도 따로 확인)
+                if (!validProof(c.tk, c.is)) return;
+                c.kid = await this.auth.verify(p, commitText(this.gid, p, c), { tk: c.tk, s: c.is });
+                if (!c.kid || this.goDone || this.commits.has(p) || this.destroyed) return;
+            }
+            this.commits.set(p, c);
+            this._send('commit', { gid: this.gid, p, pub: c.pub, head: c.head, tk: c.tk, is: c.is }, [...this.members].filter(q => q !== from && q !== p));
             if (this.self === this.host) this._maybeGo();
         }
 

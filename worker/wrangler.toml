@@ -8,6 +8,18 @@ compatibility_date = "2026-11-01"
 [cache]
 enabled = true
 
+# 끄투마블 입장권(/marble/ticket): 같은 IP가 1분에 이 횟수보다 많이 받아 가지 못하게 함
+# (한 사람이 입장권을 잔뜩 받아 한 게임에 여러 자리로 들어오는 것을 어렵게)
+# namespace_id는 계정 안에서 겹치지 않는 아무 정수
+[[ratelimits]]
+name = "MARBLE_RATE"
+namespace_id = "7301"
+simple = { limit = 6, period = 60 }
+
+# 끄투마블 입장권에 필요한 secret (값은 이 파일에 쓰지 않음):
+#   npx wrangler secret put MARBLE_TICKET_KEY   ← tools/marble-keygen.js가 만든 worker/.dev.vars의 값
+#   npx wrangler secret put TURNSTILE_SECRET    ← Cloudflare 대시보드 > Turnstile 위젯의 비밀 키
+
 # 업데이트 로그(kkutu_bulletin.html) 저장본. 서버가 꺼져도 마지막으로 받아온 내용을 보여주기 위함
 # id를 비워 두면 첫 `wrangler deploy` 때 KV 네임스페이스를 자동으로 만들어 연결함
 [[kv_namespaces]]
