@@ -60,7 +60,8 @@ html[data-theme="light"] .marble-exit:hover { background: rgba(0, 0, 0, 0.06); }
 
 /* 끄투마블을 연 동안에는 사이트의 떠 있는 버튼(설정·메뉴)을 숨김 — 게임 안의 가이드·설정·로고를 가림 */
 body.marble-active .floating-header-controls,
-body.marble-active .nav-toggle {
+body.marble-active .nav-toggle,
+body.marble-active .settings-modal {
     display: none !important;
 }
 

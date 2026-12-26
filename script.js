@@ -327,6 +327,7 @@ function isSettingsOpen() {
 
 function setSettingsOpen(open) {
     if (open === isSettingsOpen()) return;
+    if (open && document.body.classList.contains('marble-active')) return;   // 끄투마블에서는 게임 안 설정만 씀
     settingsModal.hidden = !open;
     settingsBtn.classList.toggle('open', open);
     if (open) {
