@@ -14,7 +14,7 @@ window.unknownKkutus = [
         url: '#',
         startYear: 2017,
         endYear: null,
-        description: '2017년 상반기(5월 22일)에 등록된 것으로 확인돼요. "유노윤호 끄투"와 동일한 서버일 가능성이 있어요.',
+        description: '2017년 상반기(5월 22일)에 등록된 것으로 확인돼요.',
         tags: []
     },
     {
@@ -592,14 +592,6 @@ window.unknownKkutus = [
         startYear: null,
         endYear: null,
         description: '옛 자료에 이름만 남아있는 끄투 서버예요. "윈투(Wintu)"와 동일한 서버를 가리키는 것일 수도 있어요.',
-        tags: []
-    },
-    {
-        name: '유노윤호 끄투',
-        url: '#',
-        startYear: null,
-        endYear: null,
-        description: '옛 자료에 이름만 남아있는 끄투 서버예요. "Helloyunho"와 동일한 서버일 가능성이 있어요.',
         tags: []
     },
     {
