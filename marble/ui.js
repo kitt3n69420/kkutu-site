@@ -23,7 +23,16 @@ const SHORT_CELL_NAMES = {
     // 끄투 게임모드 맵 — "한국어 끝말잇기 → 한끝"처럼 단어마다 첫 글자는 기본 규칙으로 되고, 아래는 예외
     '스피드퀴즈': '스피드|퀴즈', '워드스택': '워드|스택', '모음퀴즈': '모음|퀴즈', '자음퀴즈': '자음|퀴즈', '그림퀴즈': '그림|퀴즈',
     '수학 대결': '수학|대결', '훈민정음': '훈민|정음', '한국어 단어 대결': '한단',
-    'PostgreSQL': 'PG|SQL', 'Node.js': 'Node|.js', 'WebSocket': 'Web|Socket', 'Express': 'Ex|press', 'Passport': 'Pass|port', 'Cloudflare': 'Cloud|flare'
+    'PostgreSQL': 'PG|SQL', 'Node.js': 'Node|.js', 'WebSocket': 'Web|Socket', 'Express': 'Ex|press', 'Passport': 'Pass|port', 'Cloudflare': 'Cloud|flare',
+    // 끄투 프리서버 키우기 맵 — 첫 글자만 모으면 뜻이 안 보여서(단어 추가 → 단추) 앞 두 단어를 줄을 바꿔 보여 줌
+    '단어 추가': '단어|추가', '공지 작성': '공지|작성', '버그 수정': '버그|수정', '출석 이벤트': '출석|이벤트', '친구 초대': '친구|초대',
+    '서버 목록 등록': '목록|등록', '튜토리얼 제작': '튜토|리얼', '단어팀 고용': '단어팀', '디자이너 고용': '디자|이너', '상점 오픈': '상점|오픈',
+    '칭호 추가': '칭호|추가', '랭킹 도입': '랭킹|도입', '신고 기능': '신고|기능', '매크로 차단': '매크로|차단', '게임모드 추가': '게임|모드',
+    '개발자 고용': '개발자', '운영자 고용': '운영자', '유튜브 홍보': '유튜브|홍보', '백업 시스템': '백업', '모바일 지원': '모바일',
+    '시즌 이벤트': '시즌|이벤트', 'UI 개편': 'UI|개편', '서버 확장': '서버|확장', '24시간 운영': '24|시간', '끄투 대회 개최': '끄투|대회',
+    '방송인 섭외': '방송인|섭외', '전용 앱 출시': '전용|앱', '데이터센터 구축': '데이터|센터', 'TV 광고': 'TV|광고', '끄투 리그 출범': '끄투|리그',
+    '디스코드 서버': '디스|코드', '공식 카페': '공식|카페', '오픈채팅방': '오픈|채팅', '명예의 전당': '명예|전당',
+    '검색 광고': '검색|광고', '배너 광고': '배너|광고', '추천인 링크': '추천인|링크', '서버 이전': '서버|이전', '호스팅 업체': '호스팅'
 };
 
 function shortCellName(name) {
@@ -860,7 +869,8 @@ class KkutuUI {
         return this.game ? this.game.roundMoney(amount) : amount;
     }
 
-    // 구매·분배에서 땅을 부르는 말 (프리서버 맵: 도메인, 장문 맵: 단어)
+    // 구매·분배에서 땅을 부르는 말 (프리서버 맵: 도메인, 장문 맵: 단어, 끄투 게임모드 맵: 모드)
+    // 관광지·이동수단은 맵마다 따로 정할 수 있어서 game.domainOf(cell)로 (끄투 게임모드 맵: 기술)
     get domainWord() {
         return this.game ? this.game.domain : '도메인';
     }
@@ -1139,15 +1149,15 @@ class KkutuUI {
     }
 
     /**
-     * 끄투 게임모드 맵 칸의 설명: 끄투 백과(../data/encyclopedia.js의 kkutuEncyclopedia.modes)에서.
+     * 게임모드 칸의 설명 (맵의 cellInfo가 'encyclopedia'일 때): 끄투 백과(../data/encyclopedia.js의 kkutuEncyclopedia.modes)에서.
      * 띄어쓰기를 빼고 백과 항목 제목 → 다른 이름 순으로 찾음 (예: "영어 단어대결" → 영어 단어 대결, "스피드퀴즈" → 한국어 스피드퀴즈).
-     * 백과에 그 이름이 없으면 gameLogic.js 끄투 게임모드 맵의 encyclopedia에 적은 항목 제목으로
+     * 백과에 그 이름이 없으면 gameLogic.js 그 맵의 encyclopedia에 적은 항목 제목으로
      */
     getModeDescription(modeName) {
         const modes = window.kkutuEncyclopedia && window.kkutuEncyclopedia.modes;
         if (!modes) return '';
         const normalize = s => String(s || '').replace(/\s+/g, '');
-        const titles = (GAME_MAPS.mode && GAME_MAPS.mode.encyclopedia) || {};
+        const titles = this._mapDef().encyclopedia || {};
         const target = normalize(titles[modeName] || modeName);
         const entry = modes.find(m => normalize(m.title) === target)
             || modes.find(m => (m.aliases || []).some(a => normalize(a.name) === target));
@@ -1156,7 +1166,8 @@ class KkutuUI {
 
     async promptPurchase(player, cell, isOwned) {
         if (!(cell instanceof ServerCell)) {
-            const buy = await this.confirm(`'${cell.name}' ${josa(this.domainWord, '을', '를')} 구매하시겠습니까?\n가격: ${this.money(cell.price)}\n(내 잔액: ${this.money(player.money)})`);
+            const word = this.game ? this.game.domainOf(cell) : this.domainWord;   // 관광지·이동수단을 부르는 말 (맵마다)
+            const buy = await this.confirm(`'${cell.name}' ${josa(word, '을', '를')} 구매하시겠습니까?\n가격: ${this.money(cell.price)}\n(내 잔액: ${this.money(player.money)})`);
             if (buy === false) {
                 const reallyCancel = await this.confirm("구매를 취소하시겠습니까?");
                 if (!reallyCancel) return await this.promptPurchase(player, cell, isOwned);
@@ -1164,10 +1175,10 @@ class KkutuUI {
             return { buy, darae: 0, naengi: 0, potato: 0 };
         }
 
-        // 장문 맵은 제목이 장문 전체(긴 글이라 작게, 아무 글자에서나 줄바꿈), 프리서버 맵은 제목 아래에 서버 소개,
-        // 끄투 게임모드 맵은 끄투 백과의 게임 모드 설명
+        // 장문 맵(longNames)은 제목이 장문 전체(긴 글이라 작게, 아무 글자에서나 줄바꿈). 제목 아래 설명은 맵의 cellInfo
+        // (프리서버 맵: 서버 소개, 끄투 게임모드 맵: 끄투 백과의 게임 모드 설명)
         const longMap = this._isLongMap();
-        const desc = longMap ? '' : this._isModeMap() ? this.getModeDescription(cell.name) : this.getServerDescription(cell.name);
+        const desc = this._cellDescription(cell.name);
         const titleStyle = longMap ? 'font-size: 15px; line-height: 1.4; overflow-wrap: anywhere;' : 'font-size: 20px;';
         const descHtml = desc ? `<div style="font-size:12px; color:#cbd5e1; margin-bottom:10px; padding:10px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.05); border-radius:8px; overflow-wrap:anywhere;">${desc.replace(/\n/g, '<br>')}</div>` : '';
 
@@ -1287,14 +1298,24 @@ class KkutuUI {
         return await this.selectFromBoard(indices, this.game ? this.game.spaceTravelName : '끄투 서버 목록', "이동할 칸을 선택하세요.");
     }
 
-    /** 장문 맵인지 (칸 이름이 긴 장문 전체라 창을 그에 맞게 꾸밈) */
-    _isLongMap() {
-        return !!this.game && this.game.map === 'long';
+    /** 지금 맵의 정의 (gameLogic.js GAME_MAPS). 게임 전에는 프리서버 맵 */
+    _mapDef() {
+        return (this.game && GAME_MAPS[this.game.map]) || GAME_MAPS.free;
     }
 
-    /** 끄투 게임모드 맵인지 (게임모드 칸에 끄투 백과의 설명을 붙임) */
-    _isModeMap() {
-        return !!this.game && this.game.map === 'mode';
+    /** 칸 이름이 아주 긴 맵인지 (장문 맵 — 칸 이름이 긴 장문 전체라 창을 그에 맞게 꾸밈) */
+    _isLongMap() {
+        return !!this._mapDef().longNames;
+    }
+
+    /** 서버 칸 설명 — 맵의 cellInfo에 따라 kkutu.site 서버 소개('servers'), 끄투 백과('encyclopedia'),
+     *  그 맵에 적은 설명('map': GAME_MAPS의 cellDesc), 없으면 '' */
+    _cellDescription(name) {
+        const def = this._mapDef();
+        if (def.cellInfo === 'encyclopedia') return this.getModeDescription(name);
+        if (def.cellInfo === 'servers') return this.getServerDescription(name);
+        if (def.cellInfo === 'map') return (def.cellDesc && def.cellDesc[name]) || '';
+        return '';
     }
 
     /**
@@ -1402,8 +1423,8 @@ class KkutuUI {
 
         // 장문 맵: 제목은 보드의 줄임말 대신 장문 전체
         let content = `<div class="tt-name${this._isLongMap() && cell instanceof ServerCell ? ' tt-long' : ''}">${cell.name}</div>`;
-        // 끄투 게임모드 맵: 이름 아래에 끄투 백과의 게임 모드 설명
-        const modeDesc = this._isModeMap() && cell instanceof ServerCell ? this.getModeDescription(cell.name) : '';
+        // 끄투 백과 설명을 쓰는 맵(끄투 게임모드 맵)·맵에 설명을 적은 맵(키우기 맵): 이름 아래에 그 설명. 서버 소개는 길어서 구매 창에만
+        const modeDesc = ['encyclopedia', 'map'].includes(this._mapDef().cellInfo) && cell instanceof ServerCell ? this._cellDescription(cell.name) : '';
         if (modeDesc) content += `<div class="tt-desc">${modeDesc}</div>`;
         content += `<div class="tt-row tt-price"><span class="tt-label">구매가</span><span class="tt-value">${this.money(cell.price, true)}</span></div>`;
 

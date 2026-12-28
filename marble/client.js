@@ -492,19 +492,21 @@ const MODE_HINT = {
     team: '2인 1팀으로 각자 말을 가지고 플레이합니다. 인원이 짝수여야 합니다.'
 };
 
-// 맵 설명 (맵 선택 아래)
-const MAP_HINT = {
-    free: '인터넷을 누비며 끄투 프리서버를 사고파는, 기본 맵입니다.',
-    long: '끄투에서 사용하는 아주아주 긴 단어들로 진행하는 맵입니다.',
-    mode: '끄투 프리서버를 개발하며 게임모드를 하나씩 추가해 나가는 맵입니다.'
-};
+// 맵 선택 목록: gameLogic.js의 GAME_MAPS 순서대로 '이름 맵' (새 맵은 GAME_MAPS에만 넣으면 여기에 나옴)
+function fillMapOptions() {
+    const GL = window.GameLogic;
+    const select = $('map-select');
+    if (!GL || !select) return;
+    select.replaceChildren(...Object.entries(GL.GAME_MAPS).map(([key, def]) => new Option(`${def.label} 맵`, key, key === 'free', key === 'free')));
+}
+fillMapOptions();   // 규칙을 받기 전에 목록이 있어야 해서 바로 (스크립트는 body 끝에 있음)
 
 function renderRoomSummary(rules) {
     $('game-mode-hint').textContent = MODE_HINT[rules.gameMode || 'solo'] || '';
-    $('map-hint').textContent = MAP_HINT[rules.map || 'free'] || '';
-    // 맵마다 용어·돈 단위가 다름 (장문 맵: 도메인 → 단어, 핑 → 점, 10핑 = 1점 / 끄투 게임모드 맵: 도메인 → 모드)
+    // 맵 설명(hint)·용어·돈 단위는 맵마다 다름 (장문 맵: 도메인 → 단어, 핑 → 점, 10핑 = 1점 / 끄투 게임모드 맵: 도메인 → 모드)
     const GL = window.GameLogic;
     const mapDef = GL && GL.GAME_MAPS[rules.map] || GL && GL.GAME_MAPS.free;
+    $('map-hint').textContent = (mapDef && mapDef.hint) || '';
     if (!mapDef) return;
     $('rule-draft-name').textContent = `${mapDef.domain} 분배`;
     $('start-money-unit').textContent = mapDef.money.name;

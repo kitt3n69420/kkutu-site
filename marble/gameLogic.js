@@ -136,22 +136,40 @@ function josaQ(word, withBatchim, withoutBatchim) {
 
 // ─────────────────────────────────────────────────────────────
 // 맵: 칸 번호·가격·효과는 같고 칸 이름(과 카드 문구 일부)만 다르다.
+//   label: 맵 이름 (맵 선택 목록에는 '이름 맵'), hint: 맵 선택 아래 설명
 //   groups A~E: 서버 칸 그룹 (섞어서 필요한 만큼 씀), tourism: 관광지 5·25번, transport: 이동수단 15·28번
 //   spaceTravel: 30번 칸(우주여행) 이름 — 도착하면 다음 턴에 원하는 칸으로 감
 //   fixedTransport: 32번 이동수단 (30번 칸에서 이용료를 받음, 섞기에도 고정)
 //   lastTourism: 39번 관광지(가장 비싼 칸) 이름. 없으면 tourism 후보에서 하나 더 뽑음
 //   unit: 카드·안내 문구에서 땅을 부르는 말, domain: 구매·도메인 분배에서 땅을 부르는 말
+//   tourismDomain, transportDomain: 관광지·이동수단 칸을 살 때 부르는 말 ("'Redis' 기술을 구매하시겠습니까?"). 없으면 domain
 //   money: 돈 단위. 금액은 게임 안에서 늘 핑으로 계산하고, 보여 줄 때만 rate핑 = 1(name)로 바꾼다
+//   cellInfo: 서버 칸 설명을 어디서 가져올지 — 'servers'(kkutu.site 서버 소개, 구매 창에만) / 'encyclopedia'(끄투 백과의
+//     게임 모드 설명, 구매 창과 칸 정보) / 'map'(그 맵의 cellDesc에 적은 설명, 구매 창과 칸 정보), 없으면 설명 없음.
+//     encyclopedia: 백과에서 이름으로 못 찾는 칸의 백과 항목 제목, cellDesc: { 칸 이름: 설명 }
+//   longNames: 칸 이름이 아주 긴 맵 (창·목록·칸 정보를 긴 이름에 맞게 꾸밈)
+//   voice: 칸 이름 음성 파일이 있는지
 //   이름 항목: '이름' 또는 ['장문 전체', '줄임말'] — 칸 이름(cell.name)은 늘 전체라 기록·칸 정보·모든 창에 그대로 보이고,
 //     줄임말은 보드 칸에만 쓴다 (cell.boardName). 줄임말의 '|'는 모바일 보드에서 줄을 바꾸는 자리
 //   원래 글의 첫 8글자가 같은 두 항목은 한 판에 같이 나오지 않는다 (먼저 놓인 칸이 남음)
+//
+// 새 맵 추가하기 — 여기에 항목 하나를 넣으면 맵 선택 목록·방 규칙·P2P 규칙 검사·board-test.html에 바로 나온다.
+//   그 밖에 맵에 맞게 고칠 곳 (모두 없어도 동작함):
+//   - wildcards.js: 카드 이름·설명을 맵 키(예: mode: { ... })로 바꿈
+//   - maps.css: html[data-map="맵키"] 블록으로 게임 화면 모양 (없으면 공통 기본 모양)
+//   - ui.js SHORT_CELL_NAMES: 모바일 보드에서 칸에 안 들어가는 이름의 줄임말
+//   - 위의 JOSA_READINGS: 한글로 끝나지 않는 칸 이름의 읽는 소리 (조사를 맞게 붙임)
+//   - index.html의 게임 설명(맵 표)과 GUIDE.md
+//   칸 0·10·20·38번(출발, 컴퓨터 금지, 끄투발전기금)과 와일드카드 칸 이름은 모든 맵이 같다.
 // ─────────────────────────────────────────────────────────────
 const GAME_MAPS = {
     free: {
         label: '프리서버',
+        hint: '인터넷을 누비며 끄투 프리서버를 사고파는, 기본 맵입니다.',
         unit: '서버',
         domain: '도메인',
         money: { name: '핑', noun: '핑', rate: 1 },
+        cellInfo: 'servers',
         groups: {
             A: ["DE LZB 끄투", "바로끄투", "티에프끄투", "라이트끄투", "스카이끄투", "개미끄투", "연끄투"],
             B: ["쯔투온라인", "레전드끄투", "끄투엔", "이름 없는 끄투", "철팽끄투", "행성끄투", "음악끄투", "카투", "호박파이 끄투", "차누끄투", "휴산끄투", "끄투게임", "파얼끄투"],
@@ -169,9 +187,11 @@ const GAME_MAPS = {
     },
     long: {
         label: '장문',
+        hint: '끄투에서 사용하는 아주아주 긴 단어들로 진행하는 맵입니다.',
         unit: '장문',
         domain: '단어',
         money: { name: '점', noun: '점수', rate: 10 },   // 1점 = 10핑
+        longNames: true,
         // 짧은 장문일수록 앞쪽(싼) 그룹, 긴 장문일수록 뒤쪽(비싼) 그룹
         groups: {
             A: [   // 가장 짧은 장문 (1~8번, 가장 싼 칸)
@@ -278,9 +298,13 @@ const GAME_MAPS = {
     // 칸 설명은 끄투 백과(../data/encyclopedia.js)의 게임 모드 설명 — 제목이나 다른 이름으로 찾고, 못 찾는 이름은 encyclopedia에 적음
     mode: {
         label: '끄투 게임모드',
+        hint: '끄투 프리서버를 개발하며 게임모드를 하나씩 추가해 나가는 맵입니다.',
         unit: '게임모드',
         domain: '모드',
+        tourismDomain: '기술',     // 관광지·이동수단은 끄투가 쓰는 기술 (아래)
+        transportDomain: '기술',
         money: { name: '핑', noun: '핑', rate: 1 },
+        cellInfo: 'encyclopedia',
         groups: {
             A: ["스피드퀴즈", "대화", "일본어 끝말잇기", "영어 앞말잇기", "영어 그림퀴즈", "한국어 가온뎃말잇기", "워드스택", "모음퀴즈"],
             B: ["수학 대결", "영어 단어대결", "한국어 끄투", "훈민정음", "전체", "영어 솎솎", "영어 타자대결"],
@@ -298,6 +322,71 @@ const GAME_MAPS = {
         transport: ["WebSocket", "Express", "Passport", "Docker"],   // 15, 28번 (4개 중 2개)
         spaceTravel: "DNS",
         fixedTransport: "Cloudflare",   // DNS 칸을 쓰면 이 칸 주인에게 이용료
+        voice: false
+    },
+    // 끄투 프리서버를 운영하며 온갖 일을 겪고 서버를 키우는 맵 ('키우기' 게임 테마). 타일은 서버를 키우는 일(업그레이드),
+    // 돈은 명성 (100핑 = 1명성). 쉬운 일일수록 앞쪽(싼) 그룹, 어려운 일일수록 뒤쪽(비싼) 그룹
+    grow: {
+        label: '끄투 프리서버 키우기',
+        hint: '끄투 프리서버를 운영하며 온갖 일을 겪고 서버를 키워 나가는 맵입니다.',
+        unit: '업그레이드',
+        domain: '업그레이드',
+        money: { name: '명성', noun: '명성', rate: 100 },   // 1명성 = 100핑
+        cellInfo: 'map',
+        // 그룹은 그 일을 하기가 얼마나 어려운지(구현 난도, 드는 돈·사람)로 나눔 — 쉬울수록 앞쪽(싼) 그룹. 그룹 안은 쉬운 순
+        groups: {
+            // 글이나 데이터만 넣으면 되는 일
+            A: ["공지 작성", "서버 목록 등록", "단어 추가", "친구 초대", "칭호 추가", "출석 이벤트", "버그 수정"],
+            // 사람을 모으거나, 끄투에 이미 있는 기능(랭킹·상점)을 손보거나, 작은 기능을 붙이는 일
+            B: ["운영자 고용", "단어팀 고용", "튜토리얼 제작", "랭킹 도입", "백업 시스템", "상점 오픈", "신고 기능"],
+            // 꾸준히 시간·돈이 들거나 화면 전체를 손보는 일
+            C: ["유튜브 홍보", "디자이너 고용", "시즌 이벤트", "개발자 고용", "24시간 운영", "UI 개편", "매크로 차단"],
+            // 게임 서버 코드를 크게 고치거나 바깥 사람·플랫폼과 함께 해야 하는 일
+            D: ["게임모드 추가", "모바일 지원", "끄투 대회 개최", "방송인 섭외", "서버 확장", "전용 앱 출시"],
+            // 큰돈과 조직이 있어야 하는 일
+            E: ["끄투 리그 출범", "TV 광고", "데이터센터 구축"]
+        },
+        // 칸 정보와 구매 창에 나오는 한 줄 설명 (cellInfo: 'map')
+        cellDesc: {
+            "단어 추가": "사전에 없는 단어를 넣어 달라는 요청을 하나씩 들어준다. 끄투 서버의 기본 중의 기본.",
+            "공지 작성": "업데이트 소식과 규칙을 공지로 정리해 둔다. 끝까지 읽는 사람은 별로 없다.",
+            "버그 수정": "유저가 제보한 버그를 고친다. 하나를 고치면 두 개가 생긴다.",
+            "출석 이벤트": "매일 들어오면 보상을 준다. 출석만 찍고 나가는 사람도 함께 늘어난다.",
+            "친구 초대": "친구를 데려오면 둘 다 보상을 받는다. 첫 유저는 대부분 운영자의 친구다.",
+            "서버 목록 등록": "끄투 프리서버 목록에 내 서버를 올린다. 이제 모르는 사람도 들어온다.",
+            "튜토리얼 제작": "처음 온 사람에게 게임 방법을 알려 준다. 건너뛰기 버튼이 제일 많이 눌린다.",
+            "단어팀 고용": "단어 추가 요청을 맡아 줄 단어팀을 꾸린다. 이제 운영자가 혼자 사전을 뒤지지 않아도 된다.",
+            "디자이너 고용": "로고와 화면을 다듬어 줄 디자이너를 데려온다. 서버가 갑자기 있어 보인다.",
+            "상점 오픈": "스킨과 아이템을 파는 상점을 연다. 상점 가격으로 매일 논쟁이 벌어진다.",
+            "칭호 추가": "업적을 달성하면 칭호를 준다. 칭호를 모으려고 밤새는 사람이 생긴다.",
+            "랭킹 도입": "점수 순위를 보여 준다. 1등 자리를 두고 신경전이 시작된다.",
+            "신고 기능": "비매너 유저를 신고할 수 있게 한다. 신고함이 매일 꽉 찬다.",
+            "매크로 차단": "단어를 대신 쳐 주는 프로그램을 막는다. 매크로 제작자와의 숨바꼭질이 시작된다.",
+            "게임모드 추가": "끝말잇기 말고도 즐길 거리를 늘린다. 새 모드가 나올 때마다 사람이 몰린다.",
+            "개발자 고용": "같이 코드를 짤 개발자를 구한다. 업데이트가 두 배로 빨라진다(고 믿는다).",
+            "운영자 고용": "채팅과 방을 관리할 운영자를 뽑는다. 모집 공지 하나에 지원서가 수십 장 온다.",
+            "유튜브 홍보": "서버 플레이 영상을 유튜브에 올린다. 조회수에 따라 그날 접속자가 달라진다.",
+            "백업 시스템": "데이터를 날마다 백업해 둔다. 보통은 한 번 날려 본 뒤에야 만든다.",
+            "모바일 지원": "폰에서도 편하게 할 수 있게 화면을 고친다. 쉬는 시간마다 접속자가 늘어난다.",
+            "시즌 이벤트": "방학과 명절마다 특별 이벤트를 연다. 이벤트가 끝나면 다음 이벤트는 언제냐고 묻는다.",
+            "UI 개편": "화면을 새로 갈아엎는다. 첫 주에는 원래대로 돌려 달라는 글이 쏟아진다.",
+            "서버 확장": "서버를 늘려 더 많은 사람을 받는다. '서버 터졌다'는 말이 줄어든다.",
+            "24시간 운영": "밤에도 서버를 끄지 않는다. 새벽 3시에도 끝말잇기는 계속된다.",
+            "끄투 대회 개최": "서버 이름을 건 대회를 연다. 우승자는 서버의 얼굴이 된다.",
+            "방송인 섭외": "방송인이 내 서버에서 방송을 한다. 방송하는 동안 방이 꽉 찬다.",
+            "전용 앱 출시": "앱 장터에 내 서버 앱을 올린다. 별점 리뷰 확인이 하루 일과가 된다.",
+            "데이터센터 구축": "서버를 빌려 쓰지 않고 직접 데이터센터를 짓는다. 전기 요금 고지서가 무섭다.",
+            "TV 광고": "내 끄투 서버가 TV에 나온다. 부모님도 끄투를 알게 된다.",
+            "끄투 리그 출범": "시즌마다 순위를 다투는 정식 리그를 연다. 끄투가 스포츠가 된다."
+        },
+        // 관광지 = 유저가 모이는 커뮤니티 (출발을 지날수록 커지는 통행료가 커뮤니티가 커지는 것과 맞음), 39번은 명예의 전당
+        tourism: ["디스코드 서버", "공식 카페", "오픈채팅방"],   // 5, 25번 (3개 중 2개)
+        lastTourism: "명예의 전당",
+        // 이동수단 = 사람을 서버로 실어 오는 유입 경로
+        transport: ["유튜브 라이브", "검색 광고", "배너 광고", "서버 제휴"],   // 15, 28번 (4개 중 2개)
+        // 30번 서버 이전(원하는 칸으로 옮겨 감), 그 이용료를 받는 32번은 호스팅 업체
+        spaceTravel: "서버 이전",
+        fixedTransport: "호스팅 업체",
         voice: false
     }
 };
@@ -480,17 +569,44 @@ function formatMoney(amount, map, sep) {
     return (sep ? v.toLocaleString() : String(v)) + (GAME_MAPS[map] || GAME_MAPS.free).money.name;
 }
 
-/** 카드 설명 속 "2000핑"·"0원"을 맵 단위로, 숫자 없는 "핑"은 그 맵의 돈 이름으로 (프리서버 맵은 그대로) */
-function convertMoneyText(text, map) {
-    const m = (GAME_MAPS[map] || GAME_MAPS.free).money;
-    if (m.rate === 1) return text;
-    return text
-        .replace(/(\d[\d,]*)\s*(?:핑|원)/g, (_, n) => formatMoney(Number(n.replace(/,/g, '')), map, n.includes(',')))
-        .replace(/핑(으로|로|을|를|이|가|은|는|과|와)?/g, (_, particle) => {
-            if (!particle) return m.noun;
-            const pairs = { 을: ['을', '를'], 를: ['을', '를'], 이: ['이', '가'], 가: ['이', '가'], 은: ['은', '는'], 는: ['은', '는'], 과: ['과', '와'], 와: ['과', '와'], 으로: ['으로', '로'], 로: ['으로', '로'] };
-            return josa(m.noun, pairs[particle][0], pairs[particle][1]);
-        });
+/** 단어 + 조사 한 개 ('을'·'이'·'은'·'과'·'으로' 등, 받침 있는 쪽·없는 쪽 어느 것으로 적어도 됨). 모르는 조사는 그대로 붙임 */
+function withParticle(word, particle) {
+    const pair = { 을: '를', 를: '를', 이: '가', 가: '가', 은: '는', 는: '는', 과: '와', 와: '와', 으로: '로', 로: '로' }[particle];
+    const withBatchim = { 를: '을', 가: '이', 는: '은', 와: '과', 로: '으로' }[particle] || particle;
+    return pair ? josa(word, withBatchim, pair) : word + particle;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 와일드카드 금액 (핑) — 카드 효과와 카드 설명이 이 값을 같이 쓴다. 금액을 바꾸려면 여기만 고치면 된다.
+//   설명(wildcards.js)에는 {darae}·{amount:을}처럼 적으면 그 맵 단위로 바뀌어 나온다
+//   (1000핑 → 프리서버 맵 "1000핑", 장문 맵 "100점", 끄투 프리서버 키우기 맵 "10명성")
+//   darae·naengi·potato: 채널 하나당 (내 서버 칸의 채널 수만큼 냄), amount: 한 번에 주고받는 돈, perPip: 주사위 합 1당
+// ─────────────────────────────────────────────────────────────
+const CARD_AMOUNTS = {
+    repair: { darae: 2000, naengi: 1500, potato: 1000 },
+    serverFee: { darae: 1500, naengi: 1000, potato: 600 },
+    hireAdmin: { darae: 1000, naengi: 600, potato: 300 },
+    first: { amount: 2000 },      // 다른 사람마다 받음
+    oddEven: { perPip: 500 },     // 맞히면 주사위 합 × 이 값을 받고, 틀리면 냄
+    splurge: { amount: 2000 },
+    lostBet: { amount: 2000 },
+    rating: { amount: 5000 },
+    heaven: { amount: 10000 },
+    ad: { amount: 1000 },
+    donation: { amount: 2000 },
+    event: { amount: 3000 },
+    champion: { amount: 5000 }
+};
+
+/** 채널 비용 카드: 내 서버 칸의 채널 수 × 채널 하나당 금액 (CARD_AMOUNTS의 darae·naengi·potato) */
+function channelFee(player, fee) {
+    let cost = 0;
+    player.properties.forEach(prop => {
+        if (prop instanceof ServerCell) {
+            cost += prop.channels.darae * fee.darae + prop.channels.naengi * fee.naengi + prop.channels.potato * fee.potato;
+        }
+    });
+    return cost;
 }
 
 class WildcardDeck {
@@ -612,12 +728,7 @@ class WildcardDeck {
             },
             {
                 id: 'repair', action: async (g, p) => {
-                    let cost = 0;
-                    p.properties.forEach(prop => {
-                        if (prop instanceof ServerCell) {
-                            cost += prop.channels.darae * 2000 + prop.channels.naengi * 1500 + prop.channels.potato * 1000;
-                        }
-                    });
+                    const cost = channelFee(p, CARD_AMOUNTS.repair);
                     await g.ui.log(`[${g.cardName('repair')}] 채널 비용으로 ${g.money(cost)}을 청구합니다.`);
                     if (cost > 0) {
                         const paid = await p.pay(cost, g);
@@ -627,12 +738,7 @@ class WildcardDeck {
             },
             {
                 id: 'serverFee', action: async (g, p) => {
-                    let cost = 0;
-                    p.properties.forEach(prop => {
-                        if (prop instanceof ServerCell) {
-                            cost += prop.channels.darae * 1500 + prop.channels.naengi * 1000 + prop.channels.potato * 600;
-                        }
-                    });
+                    const cost = channelFee(p, CARD_AMOUNTS.serverFee);
                     await g.ui.log(`[${g.cardName('serverFee')}] 채널 비용으로 ${g.money(cost)}을 청구합니다.`);
                     if (cost > 0) {
                         const paid = await p.pay(cost, g);
@@ -642,12 +748,7 @@ class WildcardDeck {
             },
             {
                 id: 'hireAdmin', action: async (g, p) => {
-                    let cost = 0;
-                    p.properties.forEach(prop => {
-                        if (prop instanceof ServerCell) {
-                            cost += prop.channels.darae * 1000 + prop.channels.naengi * 600 + prop.channels.potato * 300;
-                        }
-                    });
+                    const cost = channelFee(p, CARD_AMOUNTS.hireAdmin);
                     await g.ui.log(`[${g.cardName('hireAdmin')}] 채널 비용으로 ${g.money(cost)}을 청구합니다.`);
                     if (cost > 0) {
                         const paid = await p.pay(cost, g);
@@ -661,7 +762,7 @@ class WildcardDeck {
                     for (let op of g.players) {
                         if (op !== p && !op.isBankrupt &&
                             !(g.gameMode === 'team' && op.teamId !== null && op.teamId === p.teamId)) {
-                            const paid = await op.pay(2000, g);
+                            const paid = await op.pay(CARD_AMOUNTS.first.amount, g);
                             // 파산해서 남은 잔액이 있어도 받는 사람에게 전달
                             if (paid > 0) p.receive(paid, g);
                         }
@@ -681,23 +782,24 @@ class WildcardDeck {
 
                     const isEven = (diceSum % 2 === 0);
                     const betEven = (prediction === 'even');
+                    const stake = diceSum * CARD_AMOUNTS.oddEven.perPip;
 
                     if (isEven === betEven) {
-                        await g.ui.log(`주사위 합: ${diceSum}. 예측 성공! ${g.money(diceSum * 500)} 획득.`); p.receive(diceSum * 500, g);
+                        await g.ui.log(`주사위 합: ${diceSum}. 예측 성공! ${g.money(stake)} 획득.`); p.receive(stake, g);
                     }
                     else {
-                        await g.ui.log(`주사위 합: ${diceSum}. 예측 실패! ${g.money(diceSum * 500)} 잃음.`); await p.pay(diceSum * 500, g);
+                        await g.ui.log(`주사위 합: ${diceSum}. 예측 실패! ${g.money(stake)} 잃음.`); await p.pay(stake, g);
                     }
                 }
             },
-            { id: 'splurge', action: async (g, p) => { const paid = await p.pay(2000, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
-            { id: 'lostBet', action: async (g, p) => { const paid = await p.pay(2000, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
-            { id: 'rating', action: async (g, p) => { const paid = await p.pay(5000, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
-            { id: 'heaven', action: async (g, p) => p.receive(10000, g) },
-            { id: 'ad', action: async (g, p) => p.receive(1000, g) },
-            { id: 'donation', action: async (g, p) => p.receive(2000, g) },
-            { id: 'event', action: async (g, p) => p.receive(3000, g) },
-            { id: 'champion', action: async (g, p) => p.receive(5000, g) },
+            { id: 'splurge', action: async (g, p) => { const paid = await p.pay(CARD_AMOUNTS.splurge.amount, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
+            { id: 'lostBet', action: async (g, p) => { const paid = await p.pay(CARD_AMOUNTS.lostBet.amount, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
+            { id: 'rating', action: async (g, p) => { const paid = await p.pay(CARD_AMOUNTS.rating.amount, g); if (g.rules.publicGoods) { g.fundAmount += paid; g.ui.updateBoard(); } } },
+            { id: 'heaven', action: async (g, p) => p.receive(CARD_AMOUNTS.heaven.amount, g) },
+            { id: 'ad', action: async (g, p) => p.receive(CARD_AMOUNTS.ad.amount, g) },
+            { id: 'donation', action: async (g, p) => p.receive(CARD_AMOUNTS.donation.amount, g) },
+            { id: 'event', action: async (g, p) => p.receive(CARD_AMOUNTS.event.amount, g) },
+            { id: 'champion', action: async (g, p) => p.receive(CARD_AMOUNTS.champion.amount, g) },
             { id: 'maintenance', action: async (g, p) => await g.movePlayer(p, -2) },
             { id: 'sleeping', action: async (g, p) => await g.movePlayer(p, -3) },
             {
@@ -975,7 +1077,7 @@ class KkutuMarbleGame {
         this.fundTax = 2000;
         this.globalDoubleToll = 0;
         this.deck = new WildcardDeck();
-        // 맵: 'free'(프리서버) | 'long'(장문) | 'mode'(끄투 게임모드) — 보드 이름을 만들기 전에 정해야 함
+        // 맵: 'free'(프리서버) | 'long'(장문) | 'mode'(끄투 게임모드) | 'grow'(끄투 프리서버 키우기) — 보드 이름을 만들기 전에 정해야 함
         this.map = GAME_MAPS[rules && rules.map] ? rules.map : 'free';
         this.board = this.initBoard();
         this.rule = rule;
@@ -1102,15 +1204,30 @@ class KkutuMarbleGame {
         return wildcardText(id, this.map, 'name');
     }
 
-    /** 카드 설명 (wildcards.js) — {39}는 원래 39번 칸 이름, {15:을}은 이름 + 조사 */
+    /** 카드의 다른 글자 (wildcards.js) — 예: cardText('hack', 'guide')는 해킹 카드로 칸을 고를 때의 안내 */
+    cardText(id, field) {
+        return wildcardText(id, this.map, field);
+    }
+
+    /**
+     * 카드 설명 (wildcards.js)의 {자리}를 채운다. 뒤에 ':조사'를 붙이면 받침에 맞는 조사도 붙임 ({15:을}, {amount:이})
+     *   {39}: 원래 39번 칸 이름, {darae}·{amount} 등: 그 카드의 CARD_AMOUNTS 금액을 맵 단위로 ("2000핑" / "200점" / "20명성"),
+     *   {money}: 돈 이름 (핑 / 점수 / 명성), {unit}: 숫자 뒤에 붙는 돈 단위 (핑 / 점 / 명성)
+     */
     cardDesc(id) {
-        return convertMoneyText(wildcardText(id, this.map, 'desc'), this.map).replace(/\{(\d+)(?::([^}]+))?\}/g, (m, idx, particle) => {
-            const cell = this.board[this.getBoardPos(Number(idx))];
-            if (!cell) return m;
-            if (!particle) return cell.name;
-            const pair = { 을: '를', 를: '를', 이: '가', 가: '가', 은: '는', 는: '는', 과: '와', 와: '와', 으로: '로', 로: '로' }[particle];
-            const withBatchim = { 를: '을', 가: '이', 는: '은', 와: '과', 로: '으로' }[particle] || particle;
-            return pair ? josa(cell.name, withBatchim, pair) : cell.name + particle;
+        const amounts = CARD_AMOUNTS[id] || {};
+        const money = GAME_MAPS[this.map].money;
+        return wildcardText(id, this.map, 'desc').replace(/\{(\w+)(?::([^}]+))?\}/g, (whole, key, particle) => {
+            let word;
+            if (/^\d+$/.test(key)) {
+                const cell = this.board[this.getBoardPos(Number(key))];
+                if (!cell) return whole;
+                word = cell.name;
+            } else if (Object.prototype.hasOwnProperty.call(amounts, key)) word = this.money(amounts[key]);
+            else if (key === 'money') word = money.noun;
+            else if (key === 'unit') word = money.name;
+            else return whole;
+            return particle ? withParticle(word, particle) : word;
         });
     }
 
@@ -1124,12 +1241,20 @@ class KkutuMarbleGame {
         return GAME_MAPS[this.map].domain;
     }
 
-    /** 30번 칸(우주여행) 이름 (프리서버 맵: 끄투 서버 목록, 장문 맵: 끄투 헬퍼, 끄투 게임모드 맵: DNS) */
+    /** 그 칸을 살 때 부르는 말: 관광지·이동수단은 맵의 tourismDomain·transportDomain (끄투 게임모드 맵: 기술), 없거나 서버 칸이면 domain */
+    domainOf(cell) {
+        const map = GAME_MAPS[this.map];
+        if (cell && cell.type === 'TOURISM' && map.tourismDomain) return map.tourismDomain;
+        if (cell && cell.type === 'TRANSPORT' && map.transportDomain) return map.transportDomain;
+        return map.domain;
+    }
+
+    /** 30번 칸(우주여행) 이름 (프리서버 맵: 끄투 서버 목록, 장문 맵: 끄투 헬퍼, 끄투 게임모드 맵: DNS, 키우기 맵: 서버 이전) */
     get spaceTravelName() {
         return GAME_MAPS[this.map].spaceTravel;
     }
 
-    /** 돈 단위 이름 (프리서버 맵: 핑, 장문 맵: 점) */
+    /** 돈 단위 이름 (프리서버 맵: 핑, 장문 맵: 점, 키우기 맵: 명성) */
     get moneyName() {
         return GAME_MAPS[this.map].money.name;
     }
@@ -1716,7 +1841,7 @@ class KkutuMarbleGame {
                 const canBuyChannels = cell instanceof ServerCell;
 
                 if (!isOwned && player.money < cell.price) {
-                    await this.ui.log(`자본이 부족하여 ${this.domain} 구매를 건너뜁니다.`);
+                    await this.ui.log(`자본이 부족하여 ${this.domainOf(cell)} 구매를 건너뜁니다.`);
                     return;
                 }
 
@@ -1736,7 +1861,7 @@ class KkutuMarbleGame {
                             cell.owner = player;
                             cell.tollMultiplier = 1.0;
                             player.properties.push(cell);
-                            await this.ui.log(`'${cell.name}' ${this.domain} 구매 완료.`);
+                            await this.ui.log(`'${cell.name}' ${this.domainOf(cell)} 구매 완료.`);
                             this.ui.updateBoard();
                             this.ui.updateStatus();
                             // 독점은 도메인을 사는 순간 완성되므로 채널 설치 결과와 상관없이 바로 판정
@@ -2251,7 +2376,7 @@ WildcardDeck.BLOCKABLE = ['shutdown', 'maintenance', 'sleeping', 'exam', 'outage
 WildcardDeck.ITEM_CARDS = ['freePass', 'fakePass', 'goldenCard', 'molcom'];
 WildcardDeck.BAD_CARDS = ['shutdown', 'repair', 'serverFee', 'hireAdmin', 'splurge', 'lostBet', 'rating', 'maintenance', 'sleeping', 'exam', 'outage'];
 
-const GAME_LOGIC_EXPORTS = { GAME_MAPS, josa, wildcardText, formatMoney, convertMoneyText, KkutuMarbleGame, Player, Cell, ServerCell, PropertyCell, WildcardDeck, SeededRandom, createSeedRandomProvider, GAME_COLORS };
+const GAME_LOGIC_EXPORTS = { GAME_MAPS, CARD_AMOUNTS, josa, wildcardText, formatMoney, KkutuMarbleGame, Player, Cell, ServerCell, PropertyCell, WildcardDeck, SeededRandom, createSeedRandomProvider, GAME_COLORS };
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = GAME_LOGIC_EXPORTS;
 } else if (typeof window !== 'undefined') {

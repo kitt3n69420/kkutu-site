@@ -47,7 +47,12 @@
     const TIMEOUT = Symbol('timeout');
 
     const START_MONEYS = [50000, 75000, 100000, 150000, 200000];
-    const MAPS = ['free', 'long', 'mode'];   // 프리서버 맵, 장문 맵, 끄투 게임모드 맵 (gameLogic.js의 GAME_MAPS)
+    // 고를 수 있는 맵: gameLogic.js의 GAME_MAPS 키 (프리서버 맵, 장문 맵, 끄투 게임모드 맵 …). 브라우저에서는 gameLogic.js를 먼저 불러옴
+    const MAPS = (() => {
+        let GL = typeof self !== 'undefined' && self.GameLogic;
+        if (!GL && typeof require === 'function') { try { GL = require('../gameLogic.js'); } catch (e) { GL = null; } }
+        return GL && GL.GAME_MAPS ? Object.keys(GL.GAME_MAPS) : ['free'];
+    })();
     const RULE_FLAGS = ['draft', 'landBuyout', 'lineMonopoly', 'publicGoods', 'beggarKing', 'serverShuffle', 'slightlyRandom'];
     const MAX_PLAYERS = 8;
 
@@ -285,11 +290,8 @@
             const valid = servers.map(c => this.game.board.indexOf(c));
             this._decide(this._current(), 'hack', {
                 ask: v => new Promise(r => {
-                    if (v.showSelectionGuide) {
-                        if (this.game.map === 'long') v.showSelectionGuide(this.game.cardName('hack'), '주인 없는 땅으로 되돌릴 상대 장문을 클릭하세요.');
-                        else if (this.game.map === 'mode') v.showSelectionGuide(this.game.cardName('hack'), '주인 없는 땅으로 되돌릴 상대 게임모드를 클릭하세요.');
-                        else v.showSelectionGuide(this.game.cardName('hack'), '파괴할 상대 서버를 클릭하세요.');
-                    }
+                    // 안내 글자는 wildcards.js hack의 guide (맵마다 다름)
+                    if (v.showSelectionGuide) v.showSelectionGuide(this.game.cardName('hack'), this.game.cardText('hack', 'guide'));
                     v.enableHackingSelection(servers, r);
                 }),
                 bot: r => pick(r, valid),

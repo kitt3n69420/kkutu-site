@@ -1,7 +1,7 @@
 /* =====================================================================
    맵마다 다른 게임 화면 — <html data-map="맵 이름">(ui.js startGame이 넣음)에 따라
    프리서버 맵(free)은 기본 모양(style.css·light.css·simple.css) 그대로이고, 그 밖의 맵은 여기서 꾸민다.
-   꾸민 맵은 다크/라이트 설정과 상관없이 늘 같은 색이거나(장문 맵), 테마를 따라 색이 바뀐다(끄투 게임모드 맵:
+   꾸민 맵은 다크/라이트 설정과 상관없이 늘 같은 색이거나(장문 맵), 테마를 따라 색이 바뀐다(끄투 게임모드 맵·키우기 맵:
    html[data-map="..."][data-theme="light"] 블록에 라이트 값을 따로 적음). 배치는 그대로 두고 색·바탕 무늬·작은 장식만 바꾼다.
    디자인(오리지널/심플)에 따라서는 모서리·애니메이션 정도만 다르고, 그라데이션·빛 같은 오리지널 디자인의
    꾸밈도 맵에 맞지 않으면 끈다 (3번).
@@ -12,11 +12,12 @@
      2. 맵별 변수 값
      3. 그라데이션·빛 없는 맵 (장문 맵, 끄투 게임모드 맵)
      4. 맵별 모양 (장문 맵: 가운데 틀의 개구리 눈. 체크무늬 바탕은 2번의 --mp-page /
-        끄투 게임모드 맵: 가운데 패널의 창 제목줄·파일 탭, 기록 줄 번호, 코드 글꼴)
+        끄투 게임모드 맵: 가운데 패널의 창 제목줄·파일 탭, 기록 줄 번호, 코드 글꼴 /
+        끄투 프리서버 키우기 맵: 굵은 외곽선과 도톰한 칸·카드, 가운데 패널 위의 명성 경험치 막대)
    새 맵을 넣을 때: 2번에 html[data-map="새 맵"] { --mp-...: ...; } 블록을 하나 더 만들고
      (안 만들면 1번 기본값의 회청색으로 보임), 맵마다 조금씩 모양이 다르도록 4번에 그 맵만의 장식을 한두 가지 더한다.
      그라데이션이 안 맞는 맵이면 3번 선택자의 :is() 목록에 넣는다.
-   칩(--mp-chip)이 밝은 맵은 --mp-chip-mix·--mp-chip-edge 등 칩 위 색도 어두운 쪽으로 바꿔 준다 (끄투 게임모드 맵 라이트).
+   칩(--mp-chip)이 밝은 맵은 --mp-chip-mix·--mp-chip-edge 등 칩 위 색도 어두운 쪽으로 바꿔 준다 (끄투 게임모드 맵·키우기 맵 라이트).
    선택자 앞의 [data-design][data-theme]는 light.css·simple.css의 테마별 규칙보다 앞서려고 붙인 것.
    ===================================================================== */
 
@@ -409,6 +410,104 @@ html[data-map="mode"][data-theme="light"] {
     --mp-bankrupt: #b42318;
 }
 
+/* ---------- 끄투 프리서버 키우기 맵: 모바일 '키우기' 게임 화면 — 다크/라이트 테마를 따름 ----------
+   굵은 남색 외곽선, 사탕 같은 색, 입체 초록 버튼(업그레이드 버튼), 가운데 패널 위의 명성 경험치 막대(4번).
+   다크 = 밤(24시간 운영: 별이 뜬 남색 하늘, 보라 틀, 남색 칸), 라이트 = 낮(물방울무늬 하늘, 주황 틀, 흰 칸).
+   특별한 칸은 두 테마 모두 같은 사탕 색으로 채움: 와일드카드 = 선물 상자 노랑, 출발 = 레벨 업 초록,
+   서버 이전(우주여행) = 보라, 컴퓨터 금지 = 빨강. 칸 선택은 분홍 */
+html[data-map="grow"] {
+    --mp-ink: #090c1d;            /* 외곽선 (4번의 칸·버튼·카드 테두리) */
+    --mp-lip: rgba(0, 0, 0, 0.35);   /* 칸·카드 아래 두께 */
+    --mp-page:
+        radial-gradient(circle, rgba(255, 255, 255, 0.55) 0 1px, transparent 1.6px) 0 0 / 46px 46px,
+        radial-gradient(circle, rgba(255, 226, 140, 0.45) 0 1.2px, transparent 1.8px) 23px 29px / 46px 46px,
+        linear-gradient(#0e1330, #1f2758) fixed;
+    --mp-frame: #5146c8;
+    --mp-frame-line: #3a319f;
+    --mp-frame-dark: var(--mp-ink);
+    --mp-well: #1b2149;
+    --mp-frame-width: 6px;
+    --mp-panel-drop: 0 6px 0 rgba(0, 0, 0, 0.45);
+
+    --mp-cell: #2a3264;
+    --mp-cell-side: #141a3a;
+    --mp-cell-line: var(--mp-ink);
+    --mp-cell-text: #eef1ff;
+    --mp-cell-gloss: rgba(255, 255, 255, 0.1);
+    --mp-price-filter: none;      /* 가격 색(ui.js)이 원래 어두운 바탕용 */
+    --mp-tour: #4fe0b0;
+    --mp-trans: #7cc0ff;
+    --mp-gold: #ffcf4a;
+    --mp-wild-fill: #ffd23f;      --mp-wild-ink: #4a3000;    --mp-wild-side: #b38a00;
+    --mp-start-fill: #74d96b;     --mp-start-ink: #10380d;   --mp-start-side: #3f9a37;
+    --mp-space-fill: #8e6cff;     --mp-space-ink: #ffffff;   --mp-space-side: #5a3fc0;
+    --mp-jail-fill: #f0525a;      --mp-jail-ink: #ffffff;    --mp-jail-side: #a5282e;
+    --mp-mark: #ff4fa0;
+    --mp-mark-rgb: 255, 79, 160;
+    --mp-mark-glow: 0 0 0 3px var(--mp-mark);
+
+    --mp-chip: #151a3c;
+    --mp-chip-text: #eef1ff;
+    --mp-chip-sub: #9ba5d6;
+    --mp-chip-line: rgba(255, 255, 255, 0.08);
+    --mp-card: #283063;
+    --mp-card-text: #eef1ff;
+    --mp-card-sub: #a9b2de;
+    --mp-card-active: #6a4c00;    /* 지금 차례: 어두운 금색 (글씨가 밝아서) */
+    --mp-button: #22a447;         /* 업그레이드 버튼 초록 */
+    --mp-button-hi: #36c25d;
+    --mp-button-rgb: 34, 164, 71;
+    --mp-button-bg: linear-gradient(var(--mp-button-hi), var(--mp-button));
+    --mp-button-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2), 0 0 0 2px var(--mp-ink), 0 4px 0 2px var(--mp-ink);
+    --mp-button-shadow-hover: inset 0 -3px 0 rgba(0, 0, 0, 0.2), 0 0 0 2px var(--mp-ink), 0 6px 0 2px var(--mp-ink);
+    --mp-msg: #ffd36b;
+    --mp-me: #7cc0ff;
+    --mp-bankrupt: #ff8a8a;
+    --mp-xp: #74d96b;             /* 경험치 막대 (4번) */
+    --mp-xp-hi: #ffe27a;
+}
+html[data-map="grow"][data-theme="light"] {
+    --mp-ink: #263159;
+    --mp-lip: rgba(38, 49, 89, 0.22);
+    --mp-page:
+        radial-gradient(circle, rgba(255, 255, 255, 0.6) 0 3px, transparent 3.5px) 0 0 / 30px 30px,
+        linear-gradient(#8fd3ff, #d6f1ff) fixed;
+    --mp-frame: #ffad1f;
+    --mp-frame-line: #e58f00;
+    --mp-well: #fff7e6;
+    --mp-panel-drop: 0 6px 0 rgba(38, 49, 89, 0.3);
+
+    --mp-cell: #ffffff;
+    --mp-cell-side: #9fb1d4;
+    --mp-cell-line: rgba(38, 49, 89, 0.7);
+    --mp-cell-text: #263159;
+    --mp-cell-gloss: rgba(255, 255, 255, 0.6);
+    --mp-price-filter: brightness(0.6) saturate(1.4);
+    --mp-tour: #0b8a63;
+    --mp-trans: #1a62d1;
+    --mp-gold: #b85f00;
+    --mp-mark-glow: 0 0 0 3px var(--mp-mark);
+
+    --mp-chip: #ffffff;
+    --mp-chip-text: #263159;
+    --mp-chip-sub: #5b6893;
+    --mp-chip-line: rgba(38, 49, 89, 0.18);
+    --mp-card: #ffffff;
+    --mp-card-text: #263159;
+    --mp-card-sub: #5b6893;
+    --mp-card-active: #ffe27a;
+    --mp-msg: #a34a00;
+    --mp-msg-shadow: none;
+    --mp-turn-filter: brightness(0.72) saturate(1.3);   /* 플레이어 색(노랑·연두 등)을 밝은 칩에서 읽히게 */
+    --mp-chip-mix: #000000;
+    --mp-chip-edge: rgba(38, 49, 89, 0.3);
+    --mp-scroll: rgba(38, 49, 89, 0.25);
+    --mp-effect-double: #b91c1c;
+    --mp-effect-hot: #c2410c;
+    --mp-me: #1a62d1;
+    --mp-bankrupt: #b42318;
+}
+
 
 /* =====================================================================
    3. 그라데이션·빛 없는 맵 — 오리지널 디자인이어도 납작한 단색 (심플 디자인처럼): 장문 맵, 끄투 게임모드 맵
@@ -568,4 +667,94 @@ html[data-map="mode"][data-design][data-theme] #log-box > div::before {
     text-align: right;
     color: var(--mp-chip-sub);
     opacity: 0.7;
+}
+
+/* ---------- 끄투 프리서버 키우기 맵: 굵은 외곽선과 두께 ----------
+   키우기 게임 버튼·카드처럼 모서리를 둥글게(칸 10px, 버튼·카드 12px), 칸과 카드 테두리는 외곽선 색으로 진하게,
+   칸·카드 아래쪽에 두께(안쪽 그늘)를 넣어 도톰하게. 버튼의 외곽선·두께는 2번의 --mp-button-shadow.
+   칸 두께는 눕혀보기에서는 box-shadow가 옆면이라 빼고, 칸 이름은 굵게 */
+html[data-map="grow"][data-design][data-theme] #board .cell,
+html[data-map="grow"][data-design][data-theme] #board .cell.has-aura::after { border-radius: 10px; }
+html[data-map="grow"][data-design][data-theme] #center-panel { border-radius: 20px; }
+html[data-map="grow"][data-design][data-theme] :is(#turn-box, .player-info, #log-box) { border-radius: 12px; }
+html[data-map="grow"][data-design][data-theme] #game-container button { border-radius: 12px; }
+html[data-map="grow"][data-design][data-theme] .effect-badge { border-radius: 999px; }
+html[data-map="grow"][data-design][data-theme] .player-token::after { border-radius: 999px; }
+html[data-map="grow"][data-design][data-theme] #board .cell-name { font-weight: 800; }
+html[data-map="grow"][data-design][data-theme]:not([data-iso="on"]) #board .cell:not(.clickable) { box-shadow: inset 0 -3px 0 var(--mp-lip); }
+@media not all and (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
+    html[data-map="grow"][data-design][data-theme] #board .cell:not(.clickable) { box-shadow: inset 0 -3px 0 var(--mp-lip); }
+}
+html[data-map="grow"][data-design][data-theme] :is(#turn-box, .player-info) {
+    border-color: var(--mp-ink);
+    box-shadow: inset 0 -3px 0 var(--mp-lip);
+}
+html[data-map="grow"][data-design][data-theme] .player-info.active { border-color: var(--mp-ink); box-shadow: inset 0 -3px 0 var(--mp-lip), 0 0 0 2px var(--pc, var(--mp-ink)); }
+html[data-map="grow"][data-design][data-theme] #log-box { border-color: color-mix(in srgb, var(--mp-ink) 45%, transparent); }
+html[data-map="grow"][data-design="classic"][data-theme] #game-container button:not(.btn-secondary):not(:disabled) { box-shadow: var(--mp-button-shadow); }
+@media (max-width: 600px), (max-height: 500px) {
+    html[data-map="grow"][data-design][data-theme] #board .cell,
+    html[data-map="grow"][data-design][data-theme] #board .cell.has-aura::after { border-radius: 6px; }
+    html[data-map="grow"][data-design][data-theme] #board .cell:not(.clickable) { box-shadow: inset 0 -2px 0 var(--mp-lip); }
+    html[data-map="grow"][data-design][data-theme] #center-panel { border-radius: 14px; }
+    html[data-map="grow"][data-design][data-theme] :is(#turn-box, .player-info) { border-radius: 9px; }
+}
+@media (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
+    html[data-map="grow"][data-design][data-theme][data-iso="on"] #board .cell { border-radius: 6px; }
+    html[data-map="grow"][data-iso="on"] #board::before { border-radius: 20px; }
+}
+
+/* ---------- 끄투 프리서버 키우기 맵: 명성 경험치 막대 ----------
+   가운데 패널 위쪽 틀을 두껍게 하고(대신 안쪽 위 여백을 줄여 내용 높이는 거의 그대로), 왼쪽에 '명성' 배지(::after),
+   그 오른쪽 끝까지 경험치 막대(::before)를 그림. 막대는 꾸밈이라 늘 같은 만큼 차 있고, 오리지널 디자인에서는 빗금이 흐름.
+   모바일·눕혀보기에서는 없음 */
+@media (min-width: 601px) and (min-height: 501px) {
+    html[data-map="grow"][data-design][data-theme] #center-panel {
+        --mp-frame-top: 26px;
+        padding-top: 12px;
+    }
+    html[data-map="grow"][data-design][data-theme] #center-panel::before,
+    html[data-map="grow"][data-design][data-theme] #center-panel::after {
+        content: '';
+        position: absolute;
+        box-sizing: border-box;
+        pointer-events: none;
+        z-index: 1;
+    }
+    html[data-map="grow"][data-design][data-theme] #center-panel::before {
+        top: -20px;
+        left: 66px;
+        right: 14px;
+        height: 14px;
+        border: 2px solid var(--mp-ink);
+        border-radius: 999px;
+        background:
+            repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.35) 0 5px, transparent 5px 10px) 0 0 / 62% 100% no-repeat,
+            linear-gradient(var(--mp-xp-hi, #ffe27a), var(--mp-xp, #74d96b)) 0 0 / 62% 100% no-repeat,
+            rgba(0, 0, 0, 0.35);
+    }
+    html[data-map="grow"][data-design][data-theme] #center-panel::after {
+        content: '명성';
+        top: -23px;
+        left: 8px;
+        height: 20px;
+        padding: 0 9px;
+        border: 2px solid var(--mp-ink);
+        border-radius: 999px;
+        background: #ffe27a;
+        color: #263159;
+        font: 800 11px/16px 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    }
+    html[data-map="grow"][data-design="modern"][data-theme] #center-panel::before { animation: mp-xp-flow 1.6s linear infinite; }
+}
+@keyframes mp-xp-flow {
+    from { background-position: 0 0, 0 0, 0 0; }
+    to { background-position: 14px 0, 0 0, 0 0; }
+}
+@media (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
+    html[data-map="grow"][data-design][data-theme][data-iso="on"] #center-panel::before,
+    html[data-map="grow"][data-design][data-theme][data-iso="on"] #center-panel::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html[data-map="grow"][data-design][data-theme] #center-panel::before { animation: none; }
 }

@@ -1226,9 +1226,32 @@ const serversData = [
                 operator: 'minjun1177',
                 description: `글자로 놀자! DE LZB 끄투
 
-minjun1177님이 운영하시는 끄투 서버였어요. 모스부호로 입력, 포네틱 입력 등 아마추어 무선 관련 규칙들이 있었고, 24시간 운영이었어요. 현재는 서버 도메인만 있고, 서버는 운영하지 않고 있어요.`,
+minjun1177님이 운영하시는 끄투 서버였어요. 모스부호로 입력, 포네틱 입력 등 아마추어 무선 관련 규칙들이 있었고, 24시간 운영이었어요. 한동안 서버를 닫았다가, 2026년 말에 코드를 새로 다듬은 리마스터드 버전으로 다시 문을 열었어요.`,
                 relatedLinks: [
                     { name: '개발자 블로그', url: 'https://daldal.so/w/minjun/delzbkkutu' }
+                ]
+            },
+            {
+                id: 'delzb_27',
+                tags: [
+                    '24시간',
+                    '언노운워드',
+                    '뜻추가',
+                    '우리말샘'
+                ],
+                url: 'https://kkutu.delzb.app/',
+                url2: '#',
+                bulletin: 'https://kkutu.delzb.app/kkutu_bulletin.html',
+                startYear: 2027,
+                endYear: null,
+                operator: 'minjun1177',
+                description: `글자로 놀자! DE LZB 끄투
+
+minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다가 2026년 말에 다시 열었어요. 한/영 전환 없이 친 글자를 바꿔 주는 "한영타" 규칙이 새로 생겼어요.`,
+                relatedLinks: [
+                    { name: '개발자 블로그', url: 'https://daldal.so/w/minjun/delzbkkutu' },
+                    { name: '깃허브 저장소', url: 'https://github.com/minjun1177/DE-LZB-KKuTu-Remastered' },
+                    { name: '어인정 단어 검색기', url: 'https://kkutu.delzb.app/search' }
                 ]
             }
         ]
