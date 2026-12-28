@@ -1,0 +1,54 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='660' height='594'>
+ <style>text{fill:#d4d4d4}.kw{fill:#569cd6}.ctl{fill:#c586c0}.str{fill:#ce9178}.fn{fill:#dcdcaa}.v{fill:#9cdcfe}.ty{fill:#4ec9b0}.com{fill:#6a9955}.num{fill:#b5cea8}.ln{fill:#858585}</style>
+ <g font-family='Consolas,Menlo,Monaco,monospace' font-size='15' opacity='.22'>
+ <text x='36' y='30' text-anchor='end' class='ln'>637</text>
+ <text x='62' y='30' xml:space='preserve'><tspan class='kw'>function</tspan> <tspan class='fn'>showChain</tspan>(<tspan class='v'>word</tspan>, <tspan class='v'>meta</tspan>){</text>
+ <text x='36' y='52' text-anchor='end' class='ln'>638</text>
+ <text x='94' y='52' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>len</tspan> = <tspan class='v'>word</tspan>.<tspan class='v'>length</tspan>;</text>
+ <text x='36' y='74' text-anchor='end' class='ln'>639</text>
+ <text x='94' y='74' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>rev</tspan> = <tspan class='v'>$room</tspan>.<tspan class='v'>rule</tspan>.<tspan class='v'>reverse</tspan>;</text>
+ <text x='36' y='96' text-anchor='end' class='ln'>640</text>
+ <text x='94' y='96' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>step</tspan> = <tspan class='v'>$room</tspan>.<tspan class='v'>turnTime</tspan> / (<tspan class='v'>len</tspan> * <tspan class='num'>8</tspan> + <tspan class='num'>16</tspan>);</text>
+ <text x='36' y='118' text-anchor='end' class='ln'>641</text>
+ <text x='94' y='118' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>$box</tspan> = <tspan class='v'>$ui</tspan>.<tspan class='v'>game</tspan>.<tspan class='v'>board</tspan>.<tspan class='fn'>empty</tspan>();</text>
+ <text x='36' y='140' text-anchor='end' class='ln'>642</text>
+ <text x='94' y='140' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>i</tspan>, <tspan class='v'>$c</tspan>;</text>
+ <text x='36' y='162' text-anchor='end' class='ln'>643</text>
+ <text x='36' y='184' text-anchor='end' class='ln'>644</text>
+ <text x='94' y='184' xml:space='preserve'><tspan class='ctl'>for</tspan>(<tspan class='v'>i</tspan>=<tspan class='num'>0</tspan>; <tspan class='v'>i</tspan>&lt;<tspan class='v'>len</tspan>; <tspan class='v'>i</tspan>++){</text>
+ <text x='36' y='206' text-anchor='end' class='ln'>645</text>
+ <text x='126' y='206' xml:space='preserve'><tspan class='v'>$box</tspan>.<tspan class='fn'>append</tspan>(<tspan class='v'>$c</tspan> = <tspan class='fn'>$</tspan>(<tspan class='str'>"&lt;span&gt;"</tspan>).<tspan class='fn'>addClass</tspan>(<tspan class='str'>"chain-char"</tspan>)</text>
+ <text x='36' y='228' text-anchor='end' class='ln'>646</text>
+ <text x='158' y='228' xml:space='preserve'>.<tspan class='fn'>text</tspan>(<tspan class='v'>rev</tspan> ? <tspan class='v'>word</tspan>[<tspan class='v'>len</tspan> - <tspan class='v'>i</tspan> - <tspan class='num'>1</tspan>] : <tspan class='v'>word</tspan>[<tspan class='v'>i</tspan>]).<tspan class='fn'>hide</tspan>());</text>
+ <text x='36' y='250' text-anchor='end' class='ln'>647</text>
+ <text x='126' y='250' xml:space='preserve'><tspan class='fn'>later</tspan>(<tspan class='kw'>function</tspan>(<tspan class='v'>$c</tspan>, <tspan class='v'>k</tspan>){</text>
+ <text x='36' y='272' text-anchor='end' class='ln'>648</text>
+ <text x='158' y='272' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>hit</tspan> = <tspan class='v'>$c</tspan>.<tspan class='fn'>text</tspan>() == <tspan class='v'>$room</tspan>.<tspan class='v'>mission</tspan>;</text>
+ <text x='36' y='294' text-anchor='end' class='ln'>649</text>
+ <text x='36' y='316' text-anchor='end' class='ln'>650</text>
+ <text x='158' y='316' xml:space='preserve'><tspan class='fn'>sfx</tspan>(<tspan class='v'>hit</tspan> ? <tspan class='str'>'mission'</tspan> : <tspan class='str'>'tick'</tspan> + <tspan class='ty'>Math</tspan>.<tspan class='fn'>min</tspan>(<tspan class='v'>k</tspan>, <tspan class='num'>4</tspan>));</text>
+ <text x='36' y='338' text-anchor='end' class='ln'>651</text>
+ <text x='158' y='338' xml:space='preserve'><tspan class='v'>$c</tspan>.<tspan class='fn'>toggleClass</tspan>(<tspan class='str'>"hit"</tspan>, <tspan class='v'>hit</tspan>).<tspan class='fn'>fadeIn</tspan>(<tspan class='v'>step</tspan> * <tspan class='num'>0.8</tspan>);</text>
+ <text x='36' y='360' text-anchor='end' class='ln'>652</text>
+ <text x='126' y='360' xml:space='preserve'>}, <tspan class='v'>i</tspan> * <tspan class='v'>step</tspan>, <tspan class='v'>$c</tspan>, <tspan class='v'>i</tspan>);</text>
+ <text x='36' y='382' text-anchor='end' class='ln'>653</text>
+ <text x='94' y='382' xml:space='preserve'>}</text>
+ <text x='36' y='404' text-anchor='end' class='ln'>654</text>
+ <text x='94' y='404' xml:space='preserve'><tspan class='fn'>later</tspan>(<tspan class='kw'>function</tspan>(){</text>
+ <text x='36' y='426' text-anchor='end' class='ln'>655</text>
+ <text x='126' y='426' xml:space='preserve'><tspan class='v'>$box</tspan>.<tspan class='fn'>children</tspan>().<tspan class='fn'>animate</tspan>({ <tspan class='v'>top</tspan>: -<tspan class='num'>4</tspan> }, <tspan class='v'>step</tspan>)</text>
+ <text x='36' y='448' text-anchor='end' class='ln'>656</text>
+ <text x='158' y='448' xml:space='preserve'>.<tspan class='fn'>animate</tspan>({ <tspan class='v'>top</tspan>: <tspan class='num'>0</tspan> }, <tspan class='v'>step</tspan>);</text>
+ <text x='36' y='470' text-anchor='end' class='ln'>657</text>
+ <text x='126' y='470' xml:space='preserve'><tspan class='fn'>addLog</tspan>(<tspan class='v'>word</tspan>, <tspan class='v'>meta</tspan>.<tspan class='v'>mean</tspan>, <tspan class='v'>meta</tspan>.<tspan class='v'>theme</tspan>);</text>
+ <text x='36' y='492' text-anchor='end' class='ln'>658</text>
+ <text x='126' y='492' xml:space='preserve'><tspan class='ctl'>if</tspan>(<tspan class='v'>meta</tspan>.<tspan class='v'>combo</tspan> &gt; <tspan class='num'>1</tspan>) <tspan class='fn'>flash</tspan>(<tspan class='str'>"combo"</tspan>, <tspan class='str'>"x"</tspan> + <tspan class='v'>meta</tspan>.<tspan class='v'>combo</tspan>);</text>
+ <text x='36' y='514' text-anchor='end' class='ln'>659</text>
+ <text x='94' y='514' xml:space='preserve'>}, <tspan class='v'>len</tspan> * <tspan class='v'>step</tspan> + <tspan class='v'>step</tspan> * <tspan class='num'>2</tspan>);</text>
+ <text x='36' y='536' text-anchor='end' class='ln'>660</text>
+ <text x='94' y='536' xml:space='preserve'><tspan class='ctl'>return</tspan> <tspan class='v'>len</tspan> * <tspan class='v'>step</tspan>;</text>
+ <text x='36' y='558' text-anchor='end' class='ln'>661</text>
+ <text x='62' y='558' xml:space='preserve'>}</text>
+ <text x='36' y='580' text-anchor='end' class='ln'>662</text>
+ </g>
+</svg>

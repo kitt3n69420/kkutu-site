@@ -1,0 +1,73 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 900' preserveAspectRatio='none'>
+ <style>text{fill:#d4d4d4}.kw{fill:#569cd6}.ctl{fill:#c586c0}.str{fill:#ce9178}.fn{fill:#dcdcaa}.v{fill:#9cdcfe}.ty{fill:#4ec9b0}.com{fill:#6a9955}.num{fill:#b5cea8}.ln{fill:#858585}</style>
+ <defs>
+  <radialGradient id='h'><stop offset='.6' stop-color='#000'/><stop offset='1' stop-color='#fff'/></radialGradient>
+  <mask id='m'><rect width='900' height='900' fill='#fff'/><circle cx='450' cy='450' r='270' fill='url(#h)'/></mask>
+  <clipPath id='c'><rect width='822' height='900'/></clipPath>
+ </defs>
+ <rect width='900' height='900' fill='#1e1e1e'/>
+ <g mask='url(#m)'>
+ <rect x='0' y='725' width='900' height='32' fill='#2a2d2e'/>
+ <rect x='826' y='0' width='74' height='900' fill='#858585' fill-opacity='.06'/>
+ <rect x='826' y='126' width='74' height='70' fill='#858585' fill-opacity='.12'/>
+ <g fill='#404040'><rect x='86' y='53' width='1.5' height='32'/><rect x='86' y='85' width='1.5' height='32'/><rect x='86' y='117' width='1.5' height='32'/><rect x='86' y='149' width='1.5' height='32'/><rect x='86' y='181' width='1.5' height='32'/><rect x='126' y='181' width='1.5' height='32'/><rect x='86' y='213' width='1.5' height='32'/><rect x='126' y='213' width='1.5' height='32'/><rect x='86' y='245' width='1.5' height='32'/><rect x='126' y='245' width='1.5' height='32'/><rect x='86' y='277' width='1.5' height='32'/><rect x='126' y='277' width='1.5' height='32'/><rect x='86' y='309' width='1.5' height='32'/><rect x='86' y='341' width='1.5' height='32'/><rect x='86' y='373' width='1.5' height='32'/><rect x='86' y='405' width='1.5' height='32'/><rect x='126' y='405' width='1.5' height='32'/><rect x='86' y='437' width='1.5' height='32'/><rect x='126' y='437' width='1.5' height='32'/><rect x='86' y='469' width='1.5' height='32'/><rect x='126' y='469' width='1.5' height='32'/><rect x='86' y='501' width='1.5' height='32'/><rect x='126' y='501' width='1.5' height='32'/><rect x='86' y='533' width='1.5' height='32'/><rect x='126' y='533' width='1.5' height='32'/><rect x='86' y='565' width='1.5' height='32'/><rect x='126' y='565' width='1.5' height='32'/><rect x='86' y='597' width='1.5' height='32'/><rect x='126' y='597' width='1.5' height='32'/><rect x='86' y='629' width='1.5' height='32'/><rect x='126' y='629' width='1.5' height='32'/><rect x='86' y='661' width='1.5' height='32'/><rect x='126' y='661' width='1.5' height='32'/><rect x='86' y='693' width='1.5' height='32'/><rect x='126' y='693' width='1.5' height='32'/><rect x='86' y='725' width='1.5' height='32'/><rect x='86' y='757' width='1.5' height='32'/><rect x='86' y='789' width='1.5' height='32'/><rect x='126' y='789' width='1.5' height='32'/><rect x='86' y='821' width='1.5' height='32'/></g>
+ <g style='fill-opacity:.7'><rect x='836' y='30' width='51' height='3' class='v'/><rect x='841' y='36' width='54' height='3' class='kw'/><rect x='841' y='42' width='54' height='3' class='kw'/><rect x='841' y='48' width='31.5' height='3' class='v'/><rect x='841' y='54' width='51' height='3' class='v'/><rect x='846' y='60' width='49.5' height='3' class='kw'/><rect x='846' y='66' width='36' height='3' class='ctl'/><rect x='846' y='72' width='33' height='3' class='v'/><rect x='846' y='78' width='54' height='3' class='v'/><rect x='841' y='84' width='4.5' height='3' class='p'/><rect x='841' y='90' width='54' height='3' class='v'/><rect x='841' y='96' width='42' height='3' class='v'/><rect x='846' y='102' width='30' height='3' class='kw'/><rect x='846' y='108' width='54' height='3' class='v'/><rect x='846' y='114' width='54' height='3' class='v'/><rect x='846' y='120' width='13.5' height='3' class='v'/><rect x='846' y='126' width='40.5' height='3' class='ctl'/><rect x='846' y='132' width='39' height='3' class='v'/><rect x='846' y='138' width='36' height='3' class='v'/><rect x='846' y='144' width='54' height='3' class='v'/><rect x='846' y='150' width='39' height='3' class='v'/><rect x='846' y='156' width='30' height='3' class='v'/><rect x='841' y='162' width='4.5' height='3' class='p'/><rect x='841' y='168' width='51' height='3' class='ty'/><rect x='846' y='174' width='54' height='3' class='v'/><rect x='841' y='180' width='4.5' height='3' class='p'/><rect x='836' y='186' width='3' height='3' class='p'/></g>
+ <g font-family='Consolas,Menlo,Monaco,monospace' font-size='22' opacity='.62' clip-path='url(#c)'>
+ <text x='58' y='44' text-anchor='end' class='ln'>1124</text>
+ <text x='86' y='44' xml:space='preserve'><tspan class='v'>my</tspan>.<tspan class='v'>finishRound</tspan> = <tspan class='kw'>function</tspan>(<tspan class='v'>reason</tspan>){</text>
+ <text x='58' y='76' text-anchor='end' class='ln'>1125</text>
+ <text x='126' y='76' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>list</tspan> = [], <tspan class='v'>board</tspan> = {}, <tspan class='v'>jobs</tspan> = [];</text>
+ <text x='58' y='108' text-anchor='end' class='ln'>1126</text>
+ <text x='126' y='108' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>total</tspan> = <tspan class='num'>0</tspan>, <tspan class='v'>last</tspan> = { <tspan class='v'>score</tspan>: -<tspan class='num'>1</tspan> };</text>
+ <text x='58' y='140' text-anchor='end' class='ln'>1127</text>
+ <text x='126' y='140' xml:space='preserve'><tspan class='v'>my</tspan>.<tspan class='fn'>stopTimer</tspan>(<tspan class='v'>reason</tspan>);</text>
+ <text x='58' y='172' text-anchor='end' class='ln'>1128</text>
+ <text x='126' y='172' xml:space='preserve'><tspan class='v'>my</tspan>.<tspan class='v'>turnOrder</tspan>.<tspan class='fn'>forEach</tspan>(<tspan class='kw'>function</tspan>(<tspan class='v'>id</tspan>){</text>
+ <text x='58' y='204' text-anchor='end' class='ln'>1129</text>
+ <text x='166' y='204' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>p</tspan> = <tspan class='v'>USERS</tspan>[<tspan class='v'>id</tspan>] || <tspan class='v'>my</tspan>.<tspan class='v'>bots</tspan>[<tspan class='v'>id</tspan>];</text>
+ <text x='58' y='236' text-anchor='end' class='ln'>1130</text>
+ <text x='166' y='236' xml:space='preserve'><tspan class='ctl'>if</tspan>(!<tspan class='v'>p</tspan> || <tspan class='v'>p</tspan>.<tspan class='v'>left</tspan>) <tspan class='ctl'>return</tspan>;</text>
+ <text x='58' y='268' text-anchor='end' class='ln'>1131</text>
+ <text x='166' y='268' xml:space='preserve'><tspan class='v'>total</tspan> += <tspan class='v'>p</tspan>.<tspan class='v'>game</tspan>.<tspan class='v'>score</tspan>;</text>
+ <text x='58' y='300' text-anchor='end' class='ln'>1132</text>
+ <text x='166' y='300' xml:space='preserve'><tspan class='v'>list</tspan>.<tspan class='fn'>push</tspan>({ <tspan class='v'>id</tspan>: <tspan class='v'>id</tspan>, <tspan class='v'>score</tspan>: <tspan class='v'>p</tspan>.<tspan class='v'>game</tspan>.<tspan class='v'>score</tspan> });</text>
+ <text x='58' y='332' text-anchor='end' class='ln'>1133</text>
+ <text x='126' y='332' xml:space='preserve'>});</text>
+ <text x='58' y='364' text-anchor='end' class='ln'>1134</text>
+ <text x='126' y='364' xml:space='preserve'><tspan class='v'>list</tspan>.<tspan class='fn'>sort</tspan>(<tspan class='kw'>function</tspan>(<tspan class='v'>a</tspan>, <tspan class='v'>b</tspan>){ <tspan class='ctl'>return</tspan> <tspan class='v'>b</tspan>.<tspan class='v'>score</tspan> - <tspan class='v'>a</tspan>.<tspan class='v'>score</tspan>; });</text>
+ <text x='58' y='396' text-anchor='end' class='ln'>1135</text>
+ <text x='126' y='396' xml:space='preserve'><tspan class='v'>list</tspan>.<tspan class='fn'>forEach</tspan>(<tspan class='kw'>function</tspan>(<tspan class='v'>r</tspan>, <tspan class='v'>i</tspan>){</text>
+ <text x='58' y='428' text-anchor='end' class='ln'>1136</text>
+ <text x='166' y='428' xml:space='preserve'><tspan class='kw'>var</tspan> <tspan class='v'>p</tspan> = <tspan class='v'>USERS</tspan>[<tspan class='v'>r</tspan>.<tspan class='v'>id</tspan>];</text>
+ <text x='58' y='460' text-anchor='end' class='ln'>1137</text>
+ <text x='166' y='460' xml:space='preserve'><tspan class='v'>r</tspan>.<tspan class='v'>rank</tspan> = <tspan class='v'>last</tspan>.<tspan class='v'>score</tspan> == <tspan class='v'>r</tspan>.<tspan class='v'>score</tspan> ? <tspan class='v'>last</tspan>.<tspan class='v'>rank</tspan> : <tspan class='v'>i</tspan>;</text>
+ <text x='58' y='492' text-anchor='end' class='ln'>1138</text>
+ <text x='166' y='492' xml:space='preserve'><tspan class='v'>r</tspan>.<tspan class='v'>prize</tspan> = <tspan class='fn'>reward</tspan>(<tspan class='v'>my</tspan>.<tspan class='v'>mode</tspan>, <tspan class='v'>r</tspan>, <tspan class='v'>list</tspan>.<tspan class='v'>length</tspan>, <tspan class='v'>total</tspan>);</text>
+ <text x='58' y='524' text-anchor='end' class='ln'>1139</text>
+ <text x='166' y='524' xml:space='preserve'><tspan class='v'>last</tspan> = <tspan class='v'>r</tspan>;</text>
+ <text x='58' y='556' text-anchor='end' class='ln'>1140</text>
+ <text x='166' y='556' xml:space='preserve'><tspan class='ctl'>if</tspan>(!<tspan class='v'>p</tspan>) <tspan class='ctl'>return</tspan>; <tspan class='com'>// 봇은 기록 안 함</tspan></text>
+ <text x='58' y='588' text-anchor='end' class='ln'>1141</text>
+ <text x='166' y='588' xml:space='preserve'><tspan class='v'>p</tspan>.<tspan class='v'>data</tspan>.<tspan class='v'>exp</tspan> += <tspan class='v'>r</tspan>.<tspan class='v'>prize</tspan>.<tspan class='v'>exp</tspan>;</text>
+ <text x='58' y='620' text-anchor='end' class='ln'>1142</text>
+ <text x='166' y='620' xml:space='preserve'><tspan class='v'>p</tspan>.<tspan class='v'>money</tspan> += <tspan class='v'>r</tspan>.<tspan class='v'>prize</tspan>.<tspan class='v'>ping</tspan>;</text>
+ <text x='58' y='652' text-anchor='end' class='ln'>1143</text>
+ <text x='166' y='652' xml:space='preserve'><tspan class='v'>p</tspan>.<tspan class='fn'>record</tspan>(<tspan class='v'>my</tspan>.<tspan class='v'>mode</tspan>, !<tspan class='v'>r</tspan>.<tspan class='v'>rank</tspan>, <tspan class='ty'>Date</tspan>.<tspan class='fn'>now</tspan>() - <tspan class='v'>p</tspan>.<tspan class='v'>since</tspan>);</text>
+ <text x='58' y='684' text-anchor='end' class='ln'>1144</text>
+ <text x='166' y='684' xml:space='preserve'><tspan class='v'>board</tspan>[<tspan class='v'>r</tspan>.<tspan class='v'>id</tspan>] = <tspan class='v'>p</tspan>.<tspan class='fn'>summary</tspan>();</text>
+ <text x='58' y='716' text-anchor='end' class='ln'>1145</text>
+ <text x='166' y='716' xml:space='preserve'><tspan class='v'>jobs</tspan>.<tspan class='fn'>push</tspan>(<tspan class='v'>p</tspan>.<tspan class='fn'>save</tspan>());</text>
+ <text x='58' y='748' text-anchor='end' class='ln'>1146</text>
+ <text x='126' y='748' xml:space='preserve'>});</text>
+ <text x='58' y='780' text-anchor='end' class='ln'>1147</text>
+ <text x='126' y='780' xml:space='preserve'><tspan class='ty'>Promise</tspan>.<tspan class='fn'>all</tspan>(<tspan class='v'>jobs</tspan>).<tspan class='fn'>then</tspan>(<tspan class='kw'>function</tspan>(){</text>
+ <text x='58' y='812' text-anchor='end' class='ln'>1148</text>
+ <text x='166' y='812' xml:space='preserve'><tspan class='v'>my</tspan>.<tspan class='fn'>notify</tspan>(<tspan class='str'>'roundEnd'</tspan>, { <tspan class='v'>rank</tspan>: <tspan class='v'>list</tspan>, <tspan class='v'>users</tspan>: <tspan class='v'>board</tspan> });</text>
+ <text x='58' y='844' text-anchor='end' class='ln'>1149</text>
+ <text x='126' y='844' xml:space='preserve'>});</text>
+ <text x='58' y='876' text-anchor='end' class='ln'>1150</text>
+ <text x='86' y='876' xml:space='preserve'>};</text>
+ </g>
+ </g>
+ <rect x='162.3' y='728' width='2.5' height='27' fill='#d4d4d4'/>
+</svg>

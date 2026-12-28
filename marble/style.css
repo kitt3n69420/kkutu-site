@@ -2097,6 +2097,11 @@ button.room-card:disabled {
 }
 
 /* ---------- 보드 눕혀보기 (프로토타입): 데스크탑·가로 화면만, 2D 아이소메트릭 ---------- */
+@keyframes iso-shine {   /* 칸 선택(눕혀보기): 윗면 색이 짙어졌다 옅어지고, 빛줄기가 왼쪽에서 오른쪽으로 */
+    0% { background-position: 160% 0; background-color: rgba(var(--iso-mark), 0.18); }
+    50% { background-color: rgba(var(--iso-mark), 0.5); }
+    100% { background-position: -60% 0; background-color: rgba(var(--iso-mark), 0.18); }
+}
 .iso-row { display: none; }
 .cell-in { display: contents; }
 @media (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
@@ -2134,7 +2139,22 @@ button.room-card:disabled {
     html[data-iso="on"] #board .cell { z-index: calc(var(--zo, 0) + 1); }
     html[data-iso="on"] #board .cell.left-row,
     html[data-iso="on"] #board .cell.right-row { transform: none; flex-direction: column; }
-    html[data-iso="on"] #board .cell.clickable { transform: none; animation: none; z-index: calc(var(--zo, 0) + 1); box-shadow: 1px 1px 0 var(--side, var(--iso-side)),2px 2px 0 var(--side, var(--iso-side)),3px 3px 0 var(--side, var(--iso-side)),4px 4px 0 var(--side, var(--iso-side)),5px 5px 0 var(--side, var(--iso-side)),6px 6px 0 var(--side, var(--iso-side)),7px 7px 0 var(--side, var(--iso-side)),8px 8px 0 var(--side, var(--iso-side)),9px 9px 0 var(--side, var(--iso-side)),10px 10px 0 var(--side, var(--iso-side)),11px 11px 0 var(--side, var(--iso-side)),12px 12px 0 var(--side, var(--iso-side)),13px 13px 0 var(--side, var(--iso-side)),14px 14px 0 var(--side, var(--iso-side)),15px 15px 0 var(--side, var(--iso-side)),16px 16px 0 var(--side, var(--iso-side)), 0 0 16px 2px rgba(0,229,255,0.7); }
+    html[data-iso="on"] #board .cell.clickable { transform: none; animation: none; z-index: calc(var(--zo, 0) + 1); box-shadow: 1px 1px 0 var(--side, var(--iso-side)),2px 2px 0 var(--side, var(--iso-side)),3px 3px 0 var(--side, var(--iso-side)),4px 4px 0 var(--side, var(--iso-side)),5px 5px 0 var(--side, var(--iso-side)),6px 6px 0 var(--side, var(--iso-side)),7px 7px 0 var(--side, var(--iso-side)),8px 8px 0 var(--side, var(--iso-side)),9px 9px 0 var(--side, var(--iso-side)),10px 10px 0 var(--side, var(--iso-side)),11px 11px 0 var(--side, var(--iso-side)),12px 12px 0 var(--side, var(--iso-side)),13px 13px 0 var(--side, var(--iso-side)),14px 14px 0 var(--side, var(--iso-side)),15px 15px 0 var(--side, var(--iso-side)),16px 16px 0 var(--side, var(--iso-side)); }
+    /* 칸 선택: 모든 맵·디자인 공통으로 윗면이 반짝임 — 윗면이 선택 색으로 밝아졌다 어두워지고 흰 빛줄기가 지나감 (옆면은 그대로)
+       선택 색은 --iso-mark (r, g, b: 프리서버 맵은 청록, 꾸민 맵은 maps.css에서 맵 색). 맵·디자인별 ::before(윤기·끔)보다 앞서려고 일부에 !important */
+    html[data-iso="on"] #board { --iso-mark: 0, 229, 255; }
+    html[data-iso="on"] #board .cell.clickable::before {
+        content: '' !important; display: block !important; position: absolute; inset: 0; z-index: 1;
+        border-radius: inherit; pointer-events: none;
+        /* 위치·색은 애니메이션이 정함 (!important 선언은 애니메이션보다 앞서므로 그 둘에는 붙이지 않음) */
+        background-image: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.85) 50%, transparent 62%) !important;
+        background-size: 250% 100% !important;
+        background-repeat: no-repeat !important;
+        animation: iso-shine 1.6s ease-in-out infinite !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        html[data-iso="on"] #board .cell.clickable::before { animation: none !important; background-image: none !important; background-color: rgba(var(--iso-mark), 0.4) !important; }
+    }
     /* 글자·가격·채널: 칸 한가운데에 똑바로 (판의 변형을 거꾸로 되돌림) */
     html[data-iso="on"] .cell-in {
         display: flex; flex-direction: column; align-items: center; justify-content: center;

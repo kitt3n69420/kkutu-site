@@ -381,7 +381,7 @@ class KkutuUI {
 
     startGame() {
         // PeerGame이 게임을 만든 직후(또는 다시 계산할 때) 호출
-        // <html data-map>: 맵마다 게임 화면 모양이 다름 (maps.css, 프리서버 맵은 기본 모양)
+        // <html data-map>: 맵마다 게임 화면 모양이 다름 (maps.css — 프리서버 맵은 칸·패널이 기본 모양이고 바탕만 꾸밈)
         document.documentElement.setAttribute('data-map', this.game.map);
         this.cancelInteraction();
         this.logBox.innerHTML = '';
