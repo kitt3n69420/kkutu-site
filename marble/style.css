@@ -894,6 +894,15 @@ button:not(.room-card) { white-space: nowrap; }
     line-height: 1.4;
     overflow-wrap: anywhere;
 }
+/* 끄투 게임모드 맵: 이름 아래의 게임 모드 설명 (끄투 백과) — 글자색은 툴팁 글자색을 따름 */
+.tt-desc {
+    font-size: 11px;
+    line-height: 1.5;
+    opacity: 0.82;
+    margin-bottom: 6px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
 .tt-row {
     display: flex;
     justify-content: space-between;
@@ -2093,8 +2102,10 @@ button.room-card:disabled {
 @media (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
     .iso-row { display: flex; }
     html[data-iso="on"] #game-container { padding: 0; overflow: hidden; }
+    /* 판은 받침의 앞쪽 테두리(칸 높이만큼 더 넓음)와 옆면만큼 아래로 더 길어 보임 — 위아래 끝의 가운데가 칸들의 가운데보다
+       화면에서 약 12.7px 아래((18 + 34 + 20 − 18)px × 0.354)이므로, 그 두 배만큼 아래를 비워 옆면까지 친 판이 화면 가운데에 오게 */
     html[data-iso="on"] #board-wrap {
-        position: fixed; inset: 0; z-index: 1; padding: 0;
+        position: fixed; inset: 0; z-index: 1; padding: 0 0 25px;
         display: flex; align-items: center; justify-content: center;
         overflow: hidden; pointer-events: none;
     }
@@ -2111,9 +2122,11 @@ button.room-card:disabled {
         box-shadow: 1px 1px 0 var(--side, var(--iso-side)),2px 2px 0 var(--side, var(--iso-side)),3px 3px 0 var(--side, var(--iso-side)),4px 4px 0 var(--side, var(--iso-side)),5px 5px 0 var(--side, var(--iso-side)),6px 6px 0 var(--side, var(--iso-side)),7px 7px 0 var(--side, var(--iso-side)),8px 8px 0 var(--side, var(--iso-side)),9px 9px 0 var(--side, var(--iso-side)),10px 10px 0 var(--side, var(--iso-side)),11px 11px 0 var(--side, var(--iso-side)),12px 12px 0 var(--side, var(--iso-side)),13px 13px 0 var(--side, var(--iso-side)),14px 14px 0 var(--side, var(--iso-side)),15px 15px 0 var(--side, var(--iso-side)),16px 16px 0 var(--side, var(--iso-side));
     }
     html[data-theme="light"][data-iso="on"] #board { --iso-side: #aab2c3; --iso-frame: rgba(0,0,0,0.04); --iso-edge: rgba(0,0,0,0.15); }
-    /* 판 테두리: 칸보다 한 단 낮은 받침대 (가운데는 움푹) */
+    /* 판 테두리: 칸보다 한 단 낮은 받침대 (가운데는 움푹)
+       칸 옆면(16px)이 앞쪽(오른쪽·아래 변 = 화면 아래)으로 늘어져 그쪽 테두리를 덮으므로, 앞쪽 테두리를 그만큼 넓혀
+       보이는 테두리가 네 변 모두 18px이 되게: 위·왼쪽 18px, 오른쪽·아래 18 + 16 = 34px */
     html[data-iso="on"] #board::before {
-        content: ''; position: absolute; inset: -18px; z-index: 0;
+        content: ''; position: absolute; inset: -18px -34px -34px -18px; z-index: 0;
         background: var(--iso-frame); border: 1px solid var(--iso-edge); border-radius: 6px;
         box-shadow: 1px 1px 0 var(--iso-side),2px 2px 0 var(--iso-side),3px 3px 0 var(--iso-side),4px 4px 0 var(--iso-side),5px 5px 0 var(--iso-side),6px 6px 0 var(--iso-side),7px 7px 0 var(--iso-side),8px 8px 0 var(--iso-side),9px 9px 0 var(--iso-side),10px 10px 0 var(--iso-side),11px 11px 0 var(--iso-side),12px 12px 0 var(--iso-side),13px 13px 0 var(--iso-side),14px 14px 0 var(--iso-side),15px 15px 0 var(--iso-side),16px 16px 0 var(--iso-side),17px 17px 0 var(--iso-side),18px 18px 0 var(--iso-side),19px 19px 0 var(--iso-side),20px 20px 0 var(--iso-side);
         pointer-events: none;

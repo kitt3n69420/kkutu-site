@@ -113,12 +113,20 @@ const GAME_COLORS = ['#FF4500', '#2979FF', '#8BC34A', '#EC4899', '#FACC15', '#A8
  */
 function josa(word, withBatchim, withoutBatchim) {
     const s = String(word);
-    const code = s.charCodeAt(s.length - 1);
+    const read = JOSA_READINGS[s] || s;   // 영어 이름은 읽는 소리의 받침으로
+    const code = read.charCodeAt(read.length - 1);
     if (!(code >= 0xAC00 && code <= 0xD7A3)) return `${s}${withBatchim}(${withoutBatchim})`;
     const jong = (code - 0xAC00) % 28;
     if (withBatchim === '으로') return s + (jong === 0 || jong === 8 ? '로' : '으로');
     return s + (jong === 0 ? withoutBatchim : withBatchim);
 }
+
+// 받침을 알 수 없는 영어 칸 이름의 읽는 소리 (끄투 게임모드 맵의 기술 칸) — josa('WebSocket', '을', '를') → 'WebSocket을'
+const JOSA_READINGS = {
+    'Node.js': '노드제이에스', 'PostgreSQL': '포스트그레스큐엘', 'Redis': '레디스',
+    'WebSocket': '웹소켓', 'Express': '익스프레스', 'Passport': '패스포트', 'Docker': '도커',
+    'DNS': '디엔에스', 'Cloudflare': '클라우드플레어'
+};
 
 /** 작은따옴표로 감싼 이름 + 조사: josaQ('골든카드', '을', '를') → "'골든카드'를" */
 function josaQ(word, withBatchim, withoutBatchim) {
@@ -265,6 +273,32 @@ const GAME_MAPS = {
         spaceTravel: "끄투 헬퍼",
         fixedTransport: "끄투 헬퍼",
         voice: false   // 칸 이름 음성 파일이 없음
+    },
+    // 끄투 프리서버를 개발하며 게임모드를 하나씩 추가하는 맵 (개발·IDE 테마). 타일 이름은 게임모드,
+    // 칸 설명은 끄투 백과(../data/encyclopedia.js)의 게임 모드 설명 — 제목이나 다른 이름으로 찾고, 못 찾는 이름은 encyclopedia에 적음
+    mode: {
+        label: '끄투 게임모드',
+        unit: '게임모드',
+        domain: '모드',
+        money: { name: '핑', noun: '핑', rate: 1 },
+        groups: {
+            A: ["스피드퀴즈", "대화", "일본어 끝말잇기", "영어 앞말잇기", "영어 그림퀴즈", "한국어 가온뎃말잇기", "워드스택", "모음퀴즈"],
+            B: ["수학 대결", "영어 단어대결", "한국어 끄투", "훈민정음", "전체", "영어 솎솎", "영어 타자대결"],
+            C: ["영어 끄투", "자유", "한국어 타자대결", "한국어 솎솎", "한국어 앞말잇기", "한국어 십자말풀이"],
+            D: ["영어 끝말잇기", "자음퀴즈", "한국어 쿵쿵따", "그림퀴즈"],
+            E: ["한국어 끝말잇기", "한국어 단어 대결"]
+        },
+        encyclopedia: { "워드스택": "한국어 워드스택" },   // 백과 항목 제목 (이름이 백과의 제목·다른 이름에 없을 때만)
+        // 관광지·이동수단은 끄투가 쓰는 기술 (docs/operation의 운영 문서): 끄투는 Node.js로 돌고, 유저·단어·상점은 PostgreSQL,
+        // 랭킹은 Redis에 저장해요 (관광지). 이동수단은 탈것에 빗댈 수 있는 것: 게임 서버·채널을 잇는 WebSocket,
+        // 웹 서버 Express(급행), 소셜 로그인 Passport(여권), 저장소에 설정이 있는 Docker(컨테이너를 나르는 고래)
+        // 30번은 DNS(도메인을 어느 서버로든 이어 줌 = 원하는 칸으로 감), 그 이용료를 받는 32번은 DNS를 맡는 Cloudflare
+        tourism: ["PostgreSQL", "Redis"],   // 5, 25번 (둘 다 나오고 자리만 섞임)
+        lastTourism: "Node.js",
+        transport: ["WebSocket", "Express", "Passport", "Docker"],   // 15, 28번 (4개 중 2개)
+        spaceTravel: "DNS",
+        fixedTransport: "Cloudflare",   // DNS 칸을 쓰면 이 칸 주인에게 이용료
+        voice: false
     }
 };
 
@@ -426,11 +460,12 @@ class ServerCell extends PropertyCell {
 // 와일드카드 이름·설명은 wildcards.js에 모여 있음 (브라우저: 먼저 불러온 전역 WILDCARD_TEXT, Node: require)
 const CARD_TEXT = typeof WILDCARD_TEXT !== 'undefined' ? WILDCARD_TEXT : require('./wildcards.js');
 
-/** 카드 글자 하나 고르기: 장문 맵에서 long에 적힌 값이 있으면 그것, 없으면 기본값. 표에 없는 ID는 ID 그대로 */
+/** 카드 글자 하나 고르기: 그 맵 이름(long, mode)으로 적힌 값이 있으면 그것, 없으면 기본값(프리서버 맵). 표에 없는 ID는 ID 그대로 */
 function wildcardText(id, map, field) {
     const t = CARD_TEXT[id];
     if (!t) return field === 'name' ? id : '';
-    return (map === 'long' && t.long && t.long[field]) || t[field] || (field === 'name' ? id : '');
+    const own = map && map !== 'free' && GAME_MAPS[map] ? t[map] : null;
+    return (own && own[field]) || t[field] || (field === 'name' ? id : '');
 }
 
 /** 핑 금액 → 맵 단위의 수 (장문 맵: 10핑 = 1점, 정수로 반올림) */
@@ -940,7 +975,7 @@ class KkutuMarbleGame {
         this.fundTax = 2000;
         this.globalDoubleToll = 0;
         this.deck = new WildcardDeck();
-        // 맵: 'free'(프리서버) | 'long'(장문) — 보드 이름을 만들기 전에 정해야 함
+        // 맵: 'free'(프리서버) | 'long'(장문) | 'mode'(끄투 게임모드) — 보드 이름을 만들기 전에 정해야 함
         this.map = GAME_MAPS[rules && rules.map] ? rules.map : 'free';
         this.board = this.initBoard();
         this.rule = rule;
@@ -1079,17 +1114,17 @@ class KkutuMarbleGame {
         });
     }
 
-    /** 카드·안내 문구에서 땅을 부르는 말 (프리서버 맵: 서버, 장문 맵: 장문) */
+    /** 카드·안내 문구에서 땅을 부르는 말 (프리서버 맵: 서버, 장문 맵: 장문, 끄투 게임모드 맵: 게임모드) */
     get unit() {
         return GAME_MAPS[this.map].unit;
     }
 
-    /** 구매·분배에서 땅을 부르는 말 (프리서버 맵: 도메인, 장문 맵: 단어) */
+    /** 구매·분배에서 땅을 부르는 말 (프리서버 맵: 도메인, 장문 맵: 단어, 끄투 게임모드 맵: 모드) */
     get domain() {
         return GAME_MAPS[this.map].domain;
     }
 
-    /** 30번 칸(우주여행) 이름 (프리서버 맵: 끄투 서버 목록, 장문 맵: 끄투 헬퍼) */
+    /** 30번 칸(우주여행) 이름 (프리서버 맵: 끄투 서버 목록, 장문 맵: 끄투 헬퍼, 끄투 게임모드 맵: DNS) */
     get spaceTravelName() {
         return GAME_MAPS[this.map].spaceTravel;
     }
@@ -1139,7 +1174,7 @@ class KkutuMarbleGame {
         this.board.forEach((cell, i) => {
             if (cell instanceof ServerCell) serverPos.push(i);
             else if (cell.type === 'TOURISM') tourismPos.push(i);
-            else if (cell.type === 'TRANSPORT' && cell.index !== 32) transportPos.push(i); // 32번(달달소)은 고정
+            else if (cell.type === 'TRANSPORT' && cell.index !== 32) transportPos.push(i); // 32번(달달소·끄투 헬퍼·Cloudflare)은 고정
         });
         shuffleAtPositions(serverPos);
         shuffleAtPositions(tourismPos);

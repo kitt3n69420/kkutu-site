@@ -495,13 +495,14 @@ const MODE_HINT = {
 // 맵 설명 (맵 선택 아래)
 const MAP_HINT = {
     free: '인터넷을 누비며 끄투 프리서버를 사고파는, 기본 맵입니다.',
-    long: '끄투에서 사용하는 아주아주 긴 단어들로 진행하는 맵입니다.'
+    long: '끄투에서 사용하는 아주아주 긴 단어들로 진행하는 맵입니다.',
+    mode: '끄투 프리서버를 개발하며 게임모드를 하나씩 추가해 나가는 맵입니다.'
 };
 
 function renderRoomSummary(rules) {
     $('game-mode-hint').textContent = MODE_HINT[rules.gameMode || 'solo'] || '';
     $('map-hint').textContent = MAP_HINT[rules.map || 'free'] || '';
-    // 맵마다 용어·돈 단위가 다름 (장문 맵: 도메인 → 단어, 핑 → 점, 10핑 = 1점)
+    // 맵마다 용어·돈 단위가 다름 (장문 맵: 도메인 → 단어, 핑 → 점, 10핑 = 1점 / 끄투 게임모드 맵: 도메인 → 모드)
     const GL = window.GameLogic;
     const mapDef = GL && GL.GAME_MAPS[rules.map] || GL && GL.GAME_MAPS.free;
     if (!mapDef) return;

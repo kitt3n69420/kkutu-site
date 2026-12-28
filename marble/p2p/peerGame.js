@@ -47,7 +47,7 @@
     const TIMEOUT = Symbol('timeout');
 
     const START_MONEYS = [50000, 75000, 100000, 150000, 200000];
-    const MAPS = ['free', 'long'];   // 프리서버 맵, 장문 맵 (gameLogic.js의 GAME_MAPS)
+    const MAPS = ['free', 'long', 'mode'];   // 프리서버 맵, 장문 맵, 끄투 게임모드 맵 (gameLogic.js의 GAME_MAPS)
     const RULE_FLAGS = ['draft', 'landBuyout', 'lineMonopoly', 'publicGoods', 'beggarKing', 'serverShuffle', 'slightlyRandom'];
     const MAX_PLAYERS = 8;
 
@@ -287,6 +287,7 @@
                 ask: v => new Promise(r => {
                     if (v.showSelectionGuide) {
                         if (this.game.map === 'long') v.showSelectionGuide(this.game.cardName('hack'), '주인 없는 땅으로 되돌릴 상대 장문을 클릭하세요.');
+                        else if (this.game.map === 'mode') v.showSelectionGuide(this.game.cardName('hack'), '주인 없는 땅으로 되돌릴 상대 게임모드를 클릭하세요.');
                         else v.showSelectionGuide(this.game.cardName('hack'), '파괴할 상대 서버를 클릭하세요.');
                     }
                     v.enableHackingSelection(servers, r);

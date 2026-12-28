@@ -1,0 +1,571 @@
+/* =====================================================================
+   맵마다 다른 게임 화면 — <html data-map="맵 이름">(ui.js startGame이 넣음)에 따라
+   프리서버 맵(free)은 기본 모양(style.css·light.css·simple.css) 그대로이고, 그 밖의 맵은 여기서 꾸민다.
+   꾸민 맵은 다크/라이트 설정과 상관없이 늘 같은 색이거나(장문 맵), 테마를 따라 색이 바뀐다(끄투 게임모드 맵:
+   html[data-map="..."][data-theme="light"] 블록에 라이트 값을 따로 적음). 배치는 그대로 두고 색·바탕 무늬·작은 장식만 바꾼다.
+   디자인(오리지널/심플)에 따라서는 모서리·애니메이션 정도만 다르고, 그라데이션·빛 같은 오리지널 디자인의
+   꾸밈도 맵에 맞지 않으면 끈다 (3번).
+   창(구매·매각 등)·툴팁은 바꾸지 않는다.
+
+   구성
+     1. 공통: 꾸민 맵 모두에 쓰는 규칙. 색·효과는 전부 --mp-* 변수로 읽음
+     2. 맵별 변수 값
+     3. 그라데이션·빛 없는 맵 (장문 맵, 끄투 게임모드 맵)
+     4. 맵별 모양 (장문 맵: 가운데 틀의 개구리 눈. 체크무늬 바탕은 2번의 --mp-page /
+        끄투 게임모드 맵: 가운데 패널의 창 제목줄·파일 탭, 기록 줄 번호, 코드 글꼴)
+   새 맵을 넣을 때: 2번에 html[data-map="새 맵"] { --mp-...: ...; } 블록을 하나 더 만들고
+     (안 만들면 1번 기본값의 회청색으로 보임), 맵마다 조금씩 모양이 다르도록 4번에 그 맵만의 장식을 한두 가지 더한다.
+     그라데이션이 안 맞는 맵이면 3번 선택자의 :is() 목록에 넣는다.
+   칩(--mp-chip)이 밝은 맵은 --mp-chip-mix·--mp-chip-edge 등 칩 위 색도 어두운 쪽으로 바꿔 준다 (끄투 게임모드 맵 라이트).
+   선택자 앞의 [data-design][data-theme]는 light.css·simple.css의 테마별 규칙보다 앞서려고 붙인 것.
+   ===================================================================== */
+
+/* ---------- 1. 공통: 변수 기본값 (아직 꾸미지 않은 새 맵) ----------
+   :where()로 우선순위를 0으로 — 2번의 맵별 블록(html[data-map="..."])이 늘 이김 */
+html:where([data-map]:not([data-map="free"])) {
+    --mp-page: #3d4f63;                      /* 게임 화면 바탕 (background 값: 무늬도 됨) */
+    --mp-frame: #9aa8b8;                     /* 가운데 패널 틀, 눕혀보기 받침 */
+    --mp-frame-line: #7d8b9b;                /* 틀 안쪽 선 */
+    --mp-frame-dark: #5c6876;                /* 틀 바깥 선, 눕혀보기 받침 옆면 */
+    --mp-well: #222b36;                      /* 틀 안 */
+    --mp-frame-width: 5px;                   /* 틀 두께 */
+    --mp-frame-top: var(--mp-frame-width);   /* 틀 위쪽 두께 (끄투 게임모드 맵: 창 제목줄) */
+    --mp-panel-drop: 0 12px 30px rgba(0, 0, 0, 0.3);   /* 가운데 패널 그림자 */
+
+    --mp-cell: #e9edf2;                      /* 칸 */
+    --mp-cell-side: #a9b2bd;                 /* 칸 옆면 (눕혀보기) */
+    --mp-cell-line: rgba(0, 0, 0, 0.12);
+    --mp-cell-text: #1f2933;
+    --mp-cell-gloss: rgba(255, 255, 255, 0.5);   /* 오리지널 디자인의 칸 윤기 */
+    --mp-cell-shadow: none;                  /* 칸 이름 그림자 (어두운 칸이면 0 2px 4px rgba(0,0,0,.5)) */
+    --mp-price-filter: brightness(0.6) saturate(1.4);   /* 가격 색(밝은 색, ui.js)을 칸 바탕에 맞춤. 어두운 칸이면 none */
+    --mp-tour: #2e7d32;                      /* 칸 종류 색: 관광지 (테두리·이름) */
+    --mp-trans: #1565c0;                     /* 이동수단 */
+    --mp-gold: #a86b00;                      /* 기금 금액 */
+    /* 특별한 칸: 채움(fill)·이름 색(ink)·옆면(side, 눕혀보기) — 채움은 칸 바탕 위에 덮음 (불투명하면 칸 색 대신) */
+    --mp-wild-ink: #a86b00;    --mp-wild-fill: color-mix(in srgb, var(--mp-wild-ink) 18%, transparent);    --mp-wild-side: var(--mp-wild-ink);
+    --mp-start-ink: #2e7d32;   --mp-start-fill: color-mix(in srgb, var(--mp-start-ink) 14%, transparent);  --mp-start-side: var(--mp-start-ink);
+    --mp-jail-ink: #c62828;    --mp-jail-fill: color-mix(in srgb, var(--mp-jail-ink) 14%, transparent);    --mp-jail-side: var(--mp-jail-ink);
+    --mp-space-ink: #6a3fc0;   --mp-space-fill: color-mix(in srgb, var(--mp-space-ink) 14%, transparent);  --mp-space-side: var(--mp-space-ink);
+    --mp-mark: #ff9800;                      /* 칸 선택 표시 */
+    --mp-mark-rgb: 255, 152, 0;
+    --mp-mark-glow: 0 0 16px 2px rgba(var(--mp-mark-rgb), 0.8);   /* 눕혀보기에서 선택한 칸 둘레 */
+
+    --mp-chip: #1f2731;                      /* 차례 카드, 기록, 보조 버튼, 모바일 위·아래 줄 */
+    --mp-chip-text: #eef2f6;
+    --mp-chip-sub: #9aa6b2;
+    --mp-chip-line: rgba(255, 255, 255, 0.08);
+    --mp-card: #dfe4ea;                      /* 플레이어 카드 */
+    --mp-card-text: #1f2933;
+    --mp-card-sub: #52606d;
+    --mp-card-active: #ffd166;               /* 지금 차례인 플레이어 카드 */
+    --mp-button: #2f6ad6;                    /* 버튼 (흰 글씨) */
+    --mp-button-hi: #3573e4;
+    --mp-button-rgb: 47, 106, 214;
+    --mp-button-bg: linear-gradient(135deg, var(--mp-button-hi), var(--mp-button));   /* 오리지널 디자인 */
+    --mp-button-shadow: 0 4px 15px rgba(var(--mp-button-rgb), 0.4);
+    --mp-button-shadow-hover: 0 8px 25px rgba(var(--mp-button-rgb), 0.55);
+    --mp-msg: #ffd166;                       /* 최근 메시지 (틀 안 바탕 위) */
+    --mp-msg-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    --mp-turn-filter: none;                  /* 차례 글자(플레이어 색). 밝은 칩이면 brightness(0.72) saturate(1.3) */
+    --mp-chip-mix: #ffffff;                  /* 칩 위 보조 버튼·꺼진 버튼을 칩에서 띄우는 색 (밝은 칩이면 #000000) */
+    --mp-chip-edge: rgba(255, 255, 255, 0.15);   /* 보조 버튼 테두리 */
+    --mp-scroll: rgba(255, 255, 255, 0.2);   /* 기록 스크롤 막대 */
+    --mp-effect-double: #fca5a5;             /* 효과 배지 글자: 묻고 더블로 / 핫타임 */
+    --mp-effect-hot: #fdba74;
+    --mp-me: var(--mp-button);               /* 플레이어 카드의 (나) */
+    --mp-bankrupt: #b42318;                  /* 파산한 플레이어 카드 글자 */
+}
+
+/* ---------- 1. 공통: 바탕 ---------- */
+html[data-map]:not([data-map="free"])[data-design][data-theme][data-screen="game"] body {
+    background: var(--mp-page);
+}
+
+/* ---------- 1. 공통: 칸 — 불투명한 바탕 위에 종류·주인 색을 덮음 (바탕 무늬가 비치지 않게) ---------- */
+html[data-map]:not([data-map="free"]) #board .cell {
+    --mp-tint: transparent;
+    background: linear-gradient(var(--mp-tint), var(--mp-tint)), var(--mp-cell) !important;
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell { border-color: var(--mp-cell-line); }
+html[data-map]:not([data-map="free"])[data-design="modern"][data-theme] #board .cell::before {
+    background: linear-gradient(135deg, var(--mp-cell-gloss) 0%, transparent 100%);
+}
+
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-TOURISM { border-bottom-color: var(--mp-tour); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-TRANSPORT { border-bottom-color: var(--mp-trans); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-WILDCARD { border-color: color-mix(in srgb, var(--mp-wild-side) 60%, transparent); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-START { border-color: color-mix(in srgb, var(--mp-start-side) 60%, transparent); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-JAIL { border-color: color-mix(in srgb, var(--mp-jail-side) 60%, transparent); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-SPACE_TRAVEL { border-color: color-mix(in srgb, var(--mp-space-side) 60%, transparent); }
+
+html[data-map]:not([data-map="free"]) #board .cell-type-WILDCARD { --mp-tint: var(--mp-wild-fill); }
+html[data-map]:not([data-map="free"]) #board .cell-type-START { --mp-tint: var(--mp-start-fill); }
+html[data-map]:not([data-map="free"]) #board .cell-type-JAIL { --mp-tint: var(--mp-jail-fill); }
+html[data-map]:not([data-map="free"]) #board .cell-type-SPACE_TRAVEL { --mp-tint: var(--mp-space-fill); }
+html[data-map]:not([data-map="free"]) #board .cell.owner-p0 { --mp-tint: rgba(var(--player-color-0-rgb), 0.22); }
+html[data-map]:not([data-map="free"]) #board .cell.owner-p1 { --mp-tint: rgba(var(--player-color-1-rgb), 0.22); }
+html[data-map]:not([data-map="free"]) #board .cell.owner-p2 { --mp-tint: rgba(var(--player-color-2-rgb), 0.22); }
+html[data-map]:not([data-map="free"]) #board .cell.owner-p3 { --mp-tint: rgba(var(--player-color-3-rgb), 0.22); }
+html[data-map]:not([data-map="free"]) #board .cell.owner-p4 { --mp-tint: rgba(var(--player-color-4-rgb), 0.22); }
+html[data-map]:not([data-map="free"]) #board .cell.owner-p5 { --mp-tint: rgba(var(--player-color-5-rgb), 0.22); }
+html[data-map]:not([data-map="free"]) #board .cell.owner-p6 { --mp-tint: rgba(var(--player-color-6-rgb), 0.22); }
+html[data-map]:not([data-map="free"]) #board .cell.owner-p7 { --mp-tint: rgba(var(--player-color-7-rgb), 0.22); }
+
+/* 칸 글씨 */
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-name { color: var(--mp-cell-text); text-shadow: var(--mp-cell-shadow); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-TOURISM .cell-name { color: var(--mp-tour); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-TRANSPORT .cell-name { color: var(--mp-trans); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-WILDCARD .cell-name { color: var(--mp-wild-ink); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-START .cell-name { color: var(--mp-start-ink); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-JAIL .cell-name { color: var(--mp-jail-ink); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-type-SPACE_TRAVEL .cell-name { color: var(--mp-space-ink); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-price { filter: var(--mp-price-filter); text-shadow: none !important; }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell-fund { color: var(--mp-gold); text-shadow: none; }
+
+/* 칸 선택 표시 */
+html[data-map]:not([data-map="free"])[data-design][data-theme] #board .cell.clickable { border-color: var(--mp-mark); }
+html[data-map]:not([data-map="free"])[data-design="modern"][data-theme] #board .cell.clickable { animation-name: mp-pulse; }
+html[data-map]:not([data-map="free"])[data-design="classic"][data-theme] #board .cell.clickable { box-shadow: 0 0 0 2px var(--mp-mark), var(--shadow-2); }
+html[data-map]:not([data-map="free"]) #board .cell.clickable:hover { --mp-tint: rgba(var(--mp-mark-rgb), 0.22); }
+
+@keyframes mp-pulse {
+    0% { box-shadow: 0 0 5px rgba(var(--mp-mark-rgb), 0.45); }
+    50% { box-shadow: 0 0 20px rgba(var(--mp-mark-rgb), 0.85), inset 0 0 15px rgba(var(--mp-mark-rgb), 0.3); }
+    100% { box-shadow: 0 0 5px rgba(var(--mp-mark-rgb), 0.45); }
+}
+
+/* ---------- 1. 공통: 말·돈 ---------- */
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-token { border-color: #ffffff; }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-token::after { background: color-mix(in srgb, var(--mp-chip) 92%, transparent); color: var(--mp-chip-text); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .floating-money { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .money-plus { color: #7dff8a; }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .money-minus { color: #ff6b6b; }
+
+/* ---------- 1. 공통: 가운데 패널 = 틀 ---------- */
+html[data-map]:not([data-map="free"])[data-design][data-theme] #center-panel {
+    position: relative;   /* 맵별 장식(::before·::after)의 기준 */
+    background: var(--mp-well);
+    border: var(--mp-frame-width) solid var(--mp-frame);
+    border-top-width: var(--mp-frame-top);
+    box-shadow: 0 0 0 2px var(--mp-frame-dark), inset 0 0 0 1px var(--mp-frame-line), var(--mp-panel-drop);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    color: var(--mp-chip-text);
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] #status-bar { border-bottom-color: color-mix(in srgb, var(--mp-frame) 40%, transparent); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #system-msg { color: var(--mp-msg); text-shadow: var(--mp-msg-shadow); }
+
+/* 차례 카드: 칩 (글씨는 플레이어 색) */
+html[data-map]:not([data-map="free"])[data-design][data-theme] #turn-box {
+    background: color-mix(in srgb, var(--pc, #ffffff) 15%, var(--mp-chip));
+    border-color: color-mix(in srgb, var(--pc, #ffffff) 45%, transparent);
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] #current-turn-text { filter: var(--mp-turn-filter); }
+html[data-map]:not([data-map="free"])[data-design="modern"][data-theme] #current-turn-text { text-shadow: 0 0 10px currentColor; }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #turn-sub { color: var(--mp-chip-sub); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #game-hud-wait.mine { color: var(--mp-msg); }
+
+/* 플레이어 카드 */
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info {
+    background: color-mix(in srgb, var(--pc, #ffffff) 12%, var(--mp-card));
+    border-color: color-mix(in srgb, var(--pc, #ffffff) 45%, transparent);
+    color: var(--mp-card-text);
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info strong { color: var(--mp-card-text); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info span { color: var(--mp-card-sub); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info.active {
+    background: var(--mp-card-active);
+    border-color: var(--pc, var(--mp-card-active));
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info.active span { color: var(--mp-card-text); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info .me-tag { color: var(--mp-me); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info.bankrupt {
+    background: color-mix(in srgb, #ff0000 12%, var(--mp-card)) !important;
+    border-color: rgba(200, 30, 30, 0.4) !important;
+    color: var(--mp-bankrupt);
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info.bankrupt strong { color: var(--mp-bankrupt); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info.item-golden { --item-1: #d99a00; }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info.item-free { --item-1: #2e9e4f; }
+html[data-map]:not([data-map="free"])[data-design][data-theme] .player-info.item-golden.item-free { --item-1: #d99a00; --item-2: #2e9e4f; }
+
+/* 기록·효과: 칩 */
+html[data-map]:not([data-map="free"])[data-design][data-theme] #log-box {
+    background: var(--mp-chip);
+    border-color: var(--mp-chip-line);
+    color: color-mix(in srgb, var(--mp-chip-text) 85%, var(--mp-chip));
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] #log-box::-webkit-scrollbar-thumb { background: var(--mp-scroll); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #active-effects .effect-badge { background: color-mix(in srgb, currentColor 16%, var(--mp-chip)); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #active-effects .effect-double { color: var(--mp-effect-double); border-color: rgba(239, 68, 68, 0.5); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #active-effects .effect-hot { color: var(--mp-effect-hot); border-color: rgba(251, 146, 60, 0.5); }
+
+/* ---------- 1. 공통: 버튼 / 보조 버튼은 칩 ---------- */
+html[data-map]:not([data-map="free"])[data-design="modern"][data-theme] #game-container button:not(.btn-secondary):not(:disabled) {
+    background: var(--mp-button-bg);
+    color: #ffffff;
+    box-shadow: var(--mp-button-shadow);
+}
+html[data-map]:not([data-map="free"])[data-design="modern"][data-theme] #game-container button:not(.btn-secondary):not(:disabled):hover {
+    box-shadow: var(--mp-button-shadow-hover);
+}
+html[data-map]:not([data-map="free"])[data-design="classic"][data-theme] #game-container button:not(.btn-secondary):not(:disabled) {
+    background: var(--mp-button);
+    color: #ffffff;
+}
+html[data-map]:not([data-map="free"])[data-design="classic"][data-theme] #game-container button:not(.btn-secondary):not(:disabled):hover {
+    background-color: var(--mp-button-hi);
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] #game-container button:not(.btn-secondary):disabled {
+    background: color-mix(in srgb, var(--mp-chip-mix) 12%, var(--mp-chip));
+    color: var(--mp-chip-sub);
+    box-shadow: none;
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] #game-container button.btn-secondary:not(:disabled) {
+    background: color-mix(in srgb, var(--mp-chip-mix) 8%, var(--mp-chip));
+    border-color: var(--mp-chip-edge);
+    color: var(--mp-chip-text);
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] #game-container button.btn-secondary:not(:disabled):hover {
+    background: color-mix(in srgb, var(--mp-chip-mix) 16%, var(--mp-chip));
+}
+html[data-map]:not([data-map="free"])[data-design][data-theme] #game-container button.chat-open[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--mp-button) 45%, var(--mp-chip));
+}
+
+/* ---------- 1. 공통: 모바일 — 위·아래 줄은 칩, 얇은 틀 ---------- */
+@media (max-width: 600px), (max-height: 500px) {
+    html[data-map]:not([data-map="free"])[data-design][data-theme] :is(#game-top, #game-bottom) {
+        background: var(--mp-chip);
+        border-color: var(--mp-chip-line);
+    }
+    html[data-map]:not([data-map="free"])[data-design][data-theme] #center-panel { border-width: 3px; }
+}
+
+/* ---------- 1. 공통: 보드 눕혀보기 — 받침 = 틀, 둘레 칸 안쪽은 틀 안 색, 옆면은 칸·종류 색 ---------- */
+@media (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
+    html[data-map]:not([data-map="free"])[data-design][data-theme][data-iso="on"] #board { --iso-side: var(--mp-cell-side); }
+    html[data-map]:not([data-map="free"])[data-design][data-theme][data-iso="on"] #board .cell-type-TOURISM { --side: var(--mp-tour); }
+    html[data-map]:not([data-map="free"])[data-design][data-theme][data-iso="on"] #board .cell-type-TRANSPORT { --side: var(--mp-trans); }
+    html[data-map]:not([data-map="free"])[data-design][data-theme][data-iso="on"] #board .cell-type-WILDCARD { --side: var(--mp-wild-side); }
+    html[data-map]:not([data-map="free"])[data-design][data-theme][data-iso="on"] #board .cell-type-START { --side: var(--mp-start-side); }
+    html[data-map]:not([data-map="free"])[data-design][data-theme][data-iso="on"] #board .cell-type-JAIL { --side: var(--mp-jail-side); }
+    html[data-map]:not([data-map="free"])[data-design][data-theme][data-iso="on"] #board .cell-type-SPACE_TRAVEL { --side: var(--mp-space-side); }
+    html[data-map]:not([data-map="free"])[data-iso="on"] #board::before {
+        --iso-side: var(--mp-frame-dark);
+        /* 틀 안 색 = 둘레 칸 안쪽 전체. 받침(style.css)은 판보다 위·왼쪽 18px, 오른쪽·아래 34px 크고 테두리 1px —
+           칸 폭 c = (S - 칸 사이 2px × 10) / 11, 안쪽 폭 = S - 2c에 2px 더해 둘레 칸 밑으로 1px씩 들어가게(틈이 안 보이게),
+           자리 = 받침 안쪽 왼쪽 끝에서 17px(판 왼쪽) + c - 1px */
+        --mp-well-size: calc(var(--S) - (var(--S) - 20px) * 2 / 11 + 2px);
+        --mp-well-at: calc(16px + (var(--S) - 20px) / 11);
+        background: linear-gradient(var(--mp-well), var(--mp-well)) var(--mp-well-at) var(--mp-well-at) / var(--mp-well-size) var(--mp-well-size) no-repeat, var(--mp-frame);
+        border-color: var(--mp-frame-line);
+    }
+    /* 선택 표시: 옆면 그림자 + 둘레 (style.css의 눕혀보기 .clickable과 같은 목록, 둘레만 맵 색) */
+    html[data-map]:not([data-map="free"])[data-design][data-theme][data-iso="on"] #board .cell.clickable { animation: none; box-shadow: 1px 1px 0 var(--side, var(--iso-side)),2px 2px 0 var(--side, var(--iso-side)),3px 3px 0 var(--side, var(--iso-side)),4px 4px 0 var(--side, var(--iso-side)),5px 5px 0 var(--side, var(--iso-side)),6px 6px 0 var(--side, var(--iso-side)),7px 7px 0 var(--side, var(--iso-side)),8px 8px 0 var(--side, var(--iso-side)),9px 9px 0 var(--side, var(--iso-side)),10px 10px 0 var(--side, var(--iso-side)),11px 11px 0 var(--side, var(--iso-side)),12px 12px 0 var(--side, var(--iso-side)),13px 13px 0 var(--side, var(--iso-side)),14px 14px 0 var(--side, var(--iso-side)),15px 15px 0 var(--side, var(--iso-side)),16px 16px 0 var(--side, var(--iso-side)), var(--mp-mark-glow); }
+}
+
+
+/* =====================================================================
+   2. 맵별 변수 값
+   ===================================================================== */
+
+/* ---------- 장문 맵: 원본 끄투 게임 화면 ----------
+   초록 체크무늬 바탕, 황토색 틀(안은 단어가 나오는 갈색 칸), 회색 카드 같은 칸, 검은 단어 칩,
+   타이머 막대의 노랑·파랑, 점수 칸의 주황 — 특별한 칸은 이 색들로 채움 */
+html[data-map="long"] {
+    --mp-page: repeating-conic-gradient(#55aa55 0 25%, #51a351 0 50%) 0 0 / 64px 64px;   /* 32px 체크 */
+    --mp-frame: #deaf56;
+    --mp-frame-line: #b69046;
+    --mp-frame-dark: #8e7037;
+    --mp-well: #42341a;
+    --mp-panel-drop: 0 5px 0 rgba(0, 0, 0, 0.18);
+
+    --mp-cell: #e6e6e6;
+    --mp-cell-side: #a6a6a6;
+    --mp-cell-line: rgba(0, 0, 0, 0.14);
+    --mp-cell-text: #232323;
+    --mp-tour: #5c7a00;           /* 제목 글씨의 연두(#bcd43b)를 회색 칸에서 읽히게 진하게 */
+    --mp-trans: #1f5fc9;
+    --mp-gold: #9a6300;
+    /* 특별한 칸: 와일드카드 = 점수 칸의 주황, 출발 = 타이머 막대의 노랑, 끄투 헬퍼(우주여행) = 타이머 막대의 파랑, 컴퓨터 금지 = 빨강 */
+    --mp-wild-fill: #ffbf30;      --mp-wild-ink: #3d2a00;    --mp-wild-side: #c98f12;
+    --mp-start-fill: #e6e846;     --mp-start-ink: #3a3c00;   --mp-start-side: #a9ab22;
+    --mp-space-fill: #3573e4;     --mp-space-ink: #ffffff;   --mp-space-side: #22509f;
+    --mp-jail-fill: #e25555;      --mp-jail-ink: #ffffff;    --mp-jail-side: #a33434;
+    --mp-mark: #ff8f00;
+    --mp-mark-rgb: 255, 143, 0;
+    --mp-mark-glow: 0 0 0 3px var(--mp-mark);
+
+    --mp-chip: #232323;
+    --mp-chip-text: #f2f2f2;
+    --mp-chip-sub: #a8a8a8;
+    --mp-card: #dddddd;
+    --mp-card-text: #232323;
+    --mp-card-sub: #555555;
+    --mp-card-active: #ffbf30;
+    --mp-button: #2f6ad6;         /* 타이머 막대의 파랑 #3573e4를 흰 글씨가 읽히게 조금 진하게 */
+    --mp-button-hi: #3573e4;
+    --mp-button-rgb: 47, 106, 214;
+    --mp-button-bg: var(--mp-button);
+    --mp-button-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+    --mp-button-shadow-hover: 0 3px 0 rgba(0, 0, 0, 0.25);
+    --mp-msg: #e6e846;
+}
+
+/* ---------- 끄투 게임모드 맵: 코드 에디터(IDE) — 다크/라이트 테마를 따름 ----------
+   바탕 = 에디터 밖(들여쓰기 안내선), 가운데 패널 = 에디터 창(제목줄·파일 탭은 4번), 칸 = 편집기 줄,
+   칸 종류는 문법 강조 색: 관광지 = 타입, 이동수단 = 변수, 와일드카드 = 함수, 출발 = 키워드, 명령 팔레트(우주여행) = 제어문,
+   컴퓨터 금지 = 오류, 기금 금액 = 문자열. 칸 선택은 포커스 테두리 파랑. 색을 채우지 않고 살짝만 물들임 */
+html[data-map="mode"] {
+    /* 코드 글꼴: 영문·숫자만 고정폭, 한글은 바로 뒤의 보통 고딕 (한글 고정폭 글꼴은 글자 사이가 벌어져 보여서) */
+    --mp-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    --mp-page: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 28px), #141414;
+    --mp-frame: #252526;          /* 제목줄·탭 줄 */
+    --mp-frame-line: #333333;
+    --mp-frame-dark: #0b0b0b;
+    --mp-well: #1e1e1e;           /* 에디터 */
+    --mp-frame-width: 1px;
+    --mp-panel-drop: 0 10px 28px rgba(0, 0, 0, 0.45);
+
+    --mp-cell: #252526;
+    --mp-cell-side: #111111;
+    --mp-cell-line: rgba(255, 255, 255, 0.09);
+    --mp-cell-text: #d4d4d4;
+    --mp-price-filter: none;      /* 가격 색(ui.js)이 원래 어두운 바탕용 */
+    --mp-tour: #4ec9b0;
+    --mp-trans: #9cdcfe;
+    --mp-gold: #ce9178;
+    --mp-wild-ink: #dcdcaa;    --mp-wild-fill: color-mix(in srgb, var(--mp-wild-ink) 13%, transparent);    --mp-wild-side: #8f8f6e;
+    --mp-start-ink: #569cd6;   --mp-start-fill: color-mix(in srgb, var(--mp-start-ink) 15%, transparent);  --mp-start-side: #36648a;
+    --mp-jail-ink: #f14c4c;    --mp-jail-fill: color-mix(in srgb, var(--mp-jail-ink) 15%, transparent);    --mp-jail-side: #9c3131;
+    --mp-space-ink: #c586c0;   --mp-space-fill: color-mix(in srgb, var(--mp-space-ink) 15%, transparent);  --mp-space-side: #80577d;
+    --mp-mark: #0078d4;
+    --mp-mark-rgb: 0, 120, 212;
+    --mp-mark-glow: 0 0 0 3px var(--mp-mark);
+
+    --mp-chip: #181818;           /* 터미널·사이드바 */
+    --mp-chip-text: #cccccc;
+    --mp-chip-sub: #9d9d9d;
+    --mp-chip-line: rgba(255, 255, 255, 0.07);
+    --mp-card: #2a2a2b;
+    --mp-card-text: #d4d4d4;
+    --mp-card-sub: #9d9d9d;
+    --mp-card-active: #04395e;    /* 목록에서 고른 줄 */
+    --mp-button: #0e639c;
+    --mp-button-hi: #1177bb;
+    --mp-button-rgb: 14, 99, 156;
+    --mp-button-bg: var(--mp-button);
+    --mp-button-shadow: none;
+    --mp-button-shadow-hover: none;
+    --mp-msg: #dcdcaa;
+    --mp-me: #3794ff;
+    --mp-bankrupt: #f48771;
+}
+html[data-map="mode"][data-theme="light"] {
+    --mp-page: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.045) 0 1px, transparent 1px 28px), #e9e9e9;
+    --mp-frame: #f3f3f3;
+    --mp-frame-line: #e0e0e0;
+    --mp-frame-dark: #c4c4c4;
+    --mp-well: #ffffff;
+    --mp-panel-drop: 0 8px 24px rgba(0, 0, 0, 0.12);
+
+    --mp-cell: #ffffff;
+    --mp-cell-side: #c4c4c4;
+    --mp-cell-line: rgba(0, 0, 0, 0.13);
+    --mp-cell-text: #3b3b3b;
+    --mp-price-filter: brightness(0.6) saturate(1.4);
+    --mp-tour: #267f99;
+    --mp-trans: #0070c1;
+    --mp-gold: #a31515;
+    --mp-wild-ink: #795e26;    --mp-wild-fill: color-mix(in srgb, var(--mp-wild-ink) 11%, transparent);    --mp-wild-side: var(--mp-wild-ink);
+    --mp-start-ink: #0000ff;   --mp-start-fill: color-mix(in srgb, var(--mp-start-ink) 8%, transparent);   --mp-start-side: var(--mp-start-ink);
+    --mp-jail-ink: #e51400;    --mp-jail-fill: color-mix(in srgb, var(--mp-jail-ink) 9%, transparent);    --mp-jail-side: var(--mp-jail-ink);
+    --mp-space-ink: #af00db;   --mp-space-fill: color-mix(in srgb, var(--mp-space-ink) 9%, transparent);  --mp-space-side: var(--mp-space-ink);
+    --mp-mark: #005fb8;
+    --mp-mark-rgb: 0, 95, 184;
+
+    --mp-chip: #f8f8f8;
+    --mp-chip-text: #3b3b3b;
+    --mp-chip-sub: #6e6e6e;
+    --mp-chip-line: rgba(0, 0, 0, 0.1);
+    --mp-card: #f3f3f3;
+    --mp-card-text: #3b3b3b;
+    --mp-card-sub: #616161;
+    --mp-card-active: #d6ebff;
+    --mp-button: #005fb8;
+    --mp-button-hi: #0258a8;
+    --mp-button-rgb: 0, 95, 184;
+    --mp-msg: #795e26;
+    --mp-msg-shadow: none;
+    --mp-turn-filter: brightness(0.72) saturate(1.3);   /* 플레이어 색(노랑·연두 등)을 밝은 칩에서 읽히게 */
+    --mp-chip-mix: #000000;
+    --mp-chip-edge: rgba(0, 0, 0, 0.15);
+    --mp-scroll: rgba(0, 0, 0, 0.2);
+    --mp-effect-double: #b91c1c;
+    --mp-effect-hot: #c2410c;
+    --mp-me: #005fb8;
+    --mp-bankrupt: #b42318;
+}
+
+
+/* =====================================================================
+   3. 그라데이션·빛 없는 맵 — 오리지널 디자인이어도 납작한 단색 (심플 디자인처럼): 장문 맵, 끄투 게임모드 맵
+      대상 맵은 선택자의 :is() 목록에
+   ===================================================================== */
+html[data-map]:is([data-map="long"], [data-map="mode"])[data-design="modern"][data-theme] #board .cell::before { display: none; }
+/* 칸 안쪽 그늘 끄기 — 눕혀보기에서는 box-shadow가 옆면이므로 눕혀보기가 꺼져 있거나 켤 수 없는 화면에서만 */
+html[data-map]:is([data-map="long"], [data-map="mode"])[data-design][data-theme]:not([data-iso="on"]) #board .cell { box-shadow: none; }
+@media not all and (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
+    html[data-map]:is([data-map="long"], [data-map="mode"])[data-design][data-theme] #board .cell { box-shadow: none; }
+}
+/* 선택 표시: 번지는 빛 대신 또렷한 테두리가 굵어졌다 가늘어졌다 */
+html[data-map]:is([data-map="long"], [data-map="mode"])[data-design="modern"][data-theme] #board .cell.clickable { animation-name: mp-ring; }
+@keyframes mp-ring {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(var(--mp-mark-rgb), 0.6); }
+    50% { box-shadow: 0 0 0 4px rgba(var(--mp-mark-rgb), 1); }
+}
+html[data-map]:is([data-map="long"], [data-map="mode"])[data-design][data-theme] #current-turn-text { text-shadow: none; }
+html[data-map]:is([data-map="long"], [data-map="mode"])[data-design][data-theme] .player-info.active { box-shadow: none; }
+html[data-map]:is([data-map="long"], [data-map="mode"])[data-design][data-theme] .player-token { box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35); }
+html[data-map]:is([data-map="long"], [data-map="mode"])[data-design][data-theme] .shape { box-shadow: none; }
+html[data-map]:is([data-map="long"], [data-map="mode"])[data-design][data-theme] .shape-naengi { filter: none; }
+html[data-map]:is([data-map="long"], [data-map="mode"])[data-design][data-theme] .effect-badge { animation: none; }
+
+
+/* =====================================================================
+   4. 맵별 모양
+   ===================================================================== */
+
+/* ---------- 장문 맵: 둥근 모양 ----------
+   원본 끄투의 둥근 카드·칩처럼 — 디자인(오리지널 8px / 심플 2px)과 상관없이 모서리를 크게, 버튼·효과는 알약 모양 */
+html[data-map="long"][data-design][data-theme] #board .cell,
+html[data-map="long"][data-design][data-theme] #board .cell.has-aura::after { border-radius: 12px; }
+html[data-map="long"][data-design][data-theme] #center-panel { border-radius: 22px; }
+html[data-map="long"][data-design][data-theme] :is(#turn-box, .player-info, #log-box) { border-radius: 12px; }
+html[data-map="long"][data-design][data-theme] #game-container button { border-radius: 999px; }
+html[data-map="long"][data-design][data-theme] .effect-badge { border-radius: 999px; }
+html[data-map="long"][data-design][data-theme] .player-token::after { border-radius: 999px; }
+@media (max-width: 600px), (max-height: 500px) {
+    html[data-map="long"][data-design][data-theme] #board .cell,
+    html[data-map="long"][data-design][data-theme] #board .cell.has-aura::after { border-radius: 7px; }
+    html[data-map="long"][data-design][data-theme] #center-panel { border-radius: 14px; }
+    html[data-map="long"][data-design][data-theme] :is(#turn-box, .player-info) { border-radius: 9px; }
+}
+@media (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
+    html[data-map="long"][data-design][data-theme][data-iso="on"] #board .cell { border-radius: 9px; }
+    html[data-map="long"][data-iso="on"] #board::before { border-radius: 22px; }
+}
+
+/* ---------- 장문 맵: 개구리 눈 ----------
+   틀 위 두 모서리에 튀어나온 둥근 귀, 가운데에 눈. 위쪽 반원에만 바깥 선을 그어 틀의 바깥 선과 이음
+   (회전한 테두리의 위·오른쪽 = 위쪽 반원). 귀의 가운데는 틀 바깥 선 높이. 모바일·눕혀보기에서는 없음 */
+html[data-map="long"][data-design][data-theme] #center-panel::before,
+html[data-map="long"][data-design][data-theme] #center-panel::after {
+    content: '';
+    position: absolute;
+    top: -18px;
+    width: 24px;
+    height: 24px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid;
+    border-color: var(--mp-frame-dark) var(--mp-frame-dark) transparent transparent;
+    background: radial-gradient(circle, #232323 0 2.5px, #ffffff 3px 5px, #232323 5.5px 6.5px, var(--mp-frame) 7px);
+    transform: rotate(-45deg);
+    pointer-events: none;
+    z-index: 1;
+}
+html[data-map="long"][data-design][data-theme] #center-panel::before { left: 14px; }
+html[data-map="long"][data-design][data-theme] #center-panel::after { right: 14px; }
+@media (max-width: 600px), (max-height: 500px) {
+    html[data-map="long"][data-design][data-theme] #center-panel::before,
+    html[data-map="long"][data-design][data-theme] #center-panel::after { display: none; }
+}
+@media (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
+    html[data-map="long"][data-design][data-theme][data-iso="on"] #center-panel::before,
+    html[data-map="long"][data-design][data-theme][data-iso="on"] #center-panel::after { display: none; }
+}
+
+/* ---------- 끄투 게임모드 맵: 반듯한 모서리, 코드 글꼴 ----------
+   에디터처럼 모서리를 작게(칸 4px, 버튼 2px), 칸 이름·가격·기금·기록은 코드 글꼴 (한글은 맑은 고딕 등으로 넘어감).
+   최근 메시지는 굵은 글씨라 코드 글꼴이면 글자 사이가 벌어져 보여서 원래 글꼴 */
+html[data-map="mode"][data-design][data-theme] #board .cell,
+html[data-map="mode"][data-design][data-theme] #board .cell.has-aura::after { border-radius: 4px; }
+html[data-map="mode"][data-design][data-theme] #center-panel { border-radius: 6px; }
+html[data-map="mode"][data-design][data-theme] :is(#turn-box, .player-info, #log-box) { border-radius: 4px; }
+html[data-map="mode"][data-design][data-theme] #game-container button { border-radius: 2px; }
+html[data-map="mode"][data-design][data-theme] .effect-badge { border-radius: 2px; }
+html[data-map="mode"][data-design][data-theme] .player-token::after { border-radius: 2px; }
+html[data-map="mode"][data-design][data-theme] :is(#board .cell-name, #board .cell-price, #board .cell-fund, #log-box) { font-family: var(--mp-mono); }
+@media (max-width: 600px), (max-height: 500px) {
+    html[data-map="mode"][data-design][data-theme] #board .cell,
+    html[data-map="mode"][data-design][data-theme] #board .cell.has-aura::after { border-radius: 3px; }
+}
+@media (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
+    html[data-map="mode"][data-design][data-theme][data-iso="on"] #board .cell { border-radius: 3px; }
+    html[data-map="mode"][data-iso="on"] #board::before { border-radius: 6px; }
+}
+
+/* ---------- 끄투 게임모드 맵: 에디터 창 ----------
+   가운데 패널 위쪽 틀을 창 제목줄로 두껍게 하고(대신 안쪽 위 여백을 줄여 내용 높이는 거의 그대로),
+   왼쪽에 창 단추 세 개(::before), 그 옆에 열린 파일 탭(::after, 에디터와 같은 색이라 아래로 이어짐)을 그림.
+   모바일·눕혀보기에서는 없음 */
+@media (min-width: 601px) and (min-height: 501px) {
+    html[data-map="mode"][data-design][data-theme] #center-panel {
+        --mp-frame-top: 26px;
+        padding-top: 10px;
+    }
+    html[data-map="mode"][data-design][data-theme] #center-panel::before,
+    html[data-map="mode"][data-design][data-theme] #center-panel::after {
+        position: absolute;
+        top: -26px;
+        height: 26px;
+        box-sizing: border-box;
+        pointer-events: none;
+        z-index: 1;
+    }
+    html[data-map="mode"][data-design][data-theme] #center-panel::before {
+        content: '';
+        left: 4px;
+        width: 50px;
+        background:
+            radial-gradient(circle at 9px 50%, #ff5f57 0 4.5px, transparent 5px),
+            radial-gradient(circle at 25px 50%, #febc2e 0 4.5px, transparent 5px),
+            radial-gradient(circle at 41px 50%, #28c840 0 4.5px, transparent 5px);
+    }
+    html[data-map="mode"][data-design][data-theme] #center-panel::after {
+        content: 'modes.js';
+        left: 60px;
+        height: 27px;             /* 1px 더 내려 탭 아래의 틀 안쪽 선을 덮음 */
+        padding: 0 14px;
+        border-top: 2px solid var(--mp-mark);
+        border-right: 1px solid var(--mp-frame-line);
+        background: var(--mp-well);
+        color: var(--mp-chip-text);
+        font: 12px/24px var(--mp-mono);
+    }
+}
+@media (min-width: 601px) and (min-height: 501px) and (orientation: landscape) {
+    html[data-map="mode"][data-design][data-theme][data-iso="on"] #center-panel::before,
+    html[data-map="mode"][data-design][data-theme][data-iso="on"] #center-panel::after { display: none; }
+}
+
+/* ---------- 끄투 게임모드 맵: 기록 줄 번호 ----------
+   에디터 왼쪽 여백처럼 기록 한 줄마다 번호 (게임을 새로 그리면 기록을 비우므로 1부터) */
+html[data-map="mode"][data-design][data-theme] #log-box { counter-reset: mp-line; padding-left: 6px; }
+html[data-map="mode"][data-design][data-theme] #log-box > div {
+    counter-increment: mp-line;
+    position: relative;
+    padding-left: 3.4em;
+}
+html[data-map="mode"][data-design][data-theme] #log-box > div::before {
+    content: counter(mp-line);
+    position: absolute;
+    left: 0;
+    width: 2.4em;
+    text-align: right;
+    color: var(--mp-chip-sub);
+    opacity: 0.7;
+}
