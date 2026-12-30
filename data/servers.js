@@ -145,7 +145,9 @@ const serversData = [
                 ],
                 url: 'https://kkutu.io/',
                 url2: '#',
-                bulletin: false, // 소개 페이지라 업데이트 로그를 찾지 않음
+                // kkutu.site용으로 만든 소식판. 내용을 스크립트로 불러와서 HTML만으로는 읽을 수 없으므로 피드에는 넣지 않음
+                bulletin: 'https://kkutu.io/kkutu_bulletin.html',
+                feed: false,
                 startYear: 2022,
                 endYear: null,
                 operator: '김도훈',

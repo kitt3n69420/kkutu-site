@@ -217,7 +217,8 @@ function parseBulletinEntries(doc, baseUrl, outDoc) {
 
     function getSources() {
         if (sources) return sources;
-        const all = (window.servers || []).filter(s => s.bulletin || getBulletinGuesses(s).length > 0);
+        // feed: false인 서버는 업데이트 로그를 상세 카드에서만 보여주고 피드에는 넣지 않음
+        const all = (window.servers || []).filter(s => s.feed !== false && (s.bulletin || getBulletinGuesses(s).length > 0));
         // 같은 업데이트 로그를 여러 서버(옛 인스턴스 등)가 가리키면 지금 운영 중인 서버 것으로 침
         sources = [
             ...all.filter(s => s.endYear == null),
