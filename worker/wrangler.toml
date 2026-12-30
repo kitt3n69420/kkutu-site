@@ -24,3 +24,9 @@ simple = { limit = 6, period = 60 }
 # id를 비워 두면 첫 `wrangler deploy` 때 KV 네임스페이스를 자동으로 만들어 연결함
 [[kv_namespaces]]
 binding = "BULLETINS"
+
+# 끄투 생방송(/lives) 목록 저장본. 받아온 지 10분이 안 됐으면 데이터센터가 달라도 이걸 내줌
+# BULLETINS처럼 id를 비워 두면 첫 `wrangler deploy` 때 자동으로 만들어 연결함
+# 유튜브 방송도 넣으려면 (선택): npx wrangler secret put YOUTUBE_API_KEY
+[[kv_namespaces]]
+binding = "LIVES"

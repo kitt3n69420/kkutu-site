@@ -59,11 +59,12 @@
             } catch (e) { }
         })();
     </script>
-    <link rel="stylesheet" href="style.css?v=20261226b">
+    <link rel="stylesheet" href="style.css?v=20261230a">
     <link rel="stylesheet" href="classic.css?v=20261214b">
     <link rel="stylesheet" href="encyclopedia.css?v=20261214b">
     <link rel="stylesheet" href="operation.css?v=20261214a">
     <link rel="stylesheet" href="feed.css?v=20261221a">
+    <link rel="stylesheet" href="live.css?v=20261230a">
     <link rel="stylesheet" href="marble.css?v=20261226e">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,6 +96,7 @@
             <button class="category-tab" data-category="특수 규칙">특수 규칙</button>
             <button class="category-tab" data-category="끄투 운영">끄투 운영</button>
             <span class="category-group-label">재미</span>
+            <button class="category-tab" data-category="끄투 생방송">끄투 생방송</button>
             <!-- 화면을 바꾸지 않고 유니버스를 엶 (script.js) -->
             <button class="category-tab category-tab-universe" type="button" data-action="universe">유니버스</button>
             <!-- 로딩 화면을 거쳐 끄투마블을 엶 (marble.js) -->
@@ -186,6 +188,15 @@
             <!-- 끄투 운영 문서 (operation.js가 채움, 원본은 docs/operation/*.md) -->
             <div class="view-section" id="operation-view">
                 <div class="ency-root ops-root" id="operationRoot"></div>
+            </div>
+
+            <!-- 끄투 생방송 (live.js가 워커의 /lives에서 받아와 채움) -->
+            <div class="view-section" id="live-view">
+                <section class="live-section">
+                    <h2>끄투 생방송</h2>
+                    <p class="live-status" id="liveStatus"></p>
+                    <div class="live-grid" id="liveGrid"></div>
+                </section>
             </div>
         </div>
 
@@ -306,8 +317,9 @@
     <script src="data/encyclopedia.js?v=20261214i"></script>
     <script src="data/operation.js?v=20261214a"></script>
 
-    <script src="script.js?v=20261226a"></script>
+    <script src="script.js?v=20261230a"></script>
     <script src="feed.js?v=20261221a"></script>
+    <script src="live.js?v=20261230a"></script>
     <script src="encyclopedia.js?v=20261214c"></script>
     <script src="operation.js?v=20261214a"></script>
 

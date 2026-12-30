@@ -6,6 +6,7 @@
 //   &auto=1: 업데이트 로그가 있는지 모르는 서버를 확인할 때. 아무 주소에나 200으로
 //   같은 페이지를 내주는 서버는 그 페이지를 업데이트 로그로 치지 않음
 // 끄투마블 입장권: POST https://<워커 주소>/marble/ticket  (아래 "끄투마블 입장권" 참고)
+// 끄투 생방송: GET https://<워커 주소>/lives  (아래 "끄투 생방송" 참고)
 
 // 인원수 API 경로만 허용 (아무 URL이나 대신 요청해주는 열린 프록시가 되지 않도록)
 const ALLOWED_PATHS = new Set(['/servers', '/o/servers', '/api/online']);
@@ -245,6 +246,193 @@ async function handleBulletin(target, auto, env, ctx) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// 끄투 생방송
+//   GET /lives  →  { checkedAt, sources, failed, lives: [{ platform, id, title, channel, channelImage,
+//                    thumbnail, viewers, startedAt, category, url }] }  (시청자 많은 순)
+//   - 치지직: 끄투 카테고리 + "끄투" 검색. SOOP: "끄투" 검색. 유튜브: "끄투" 라이브 검색 (YOUTUBE_API_KEY가 있을 때만)
+//   - 치지직·SOOP은 공식 API에 검색이 없어서 각 사이트가 쓰는 비공식 주소를 씀.
+//     주소가 바뀌어 못 받아오면 그 플랫폼만 failed에 넣고 나머지는 그대로 보여줌
+//   - 받아온 목록은 10분만 씀: 마지막으로 받아온 지 10분이 넘은 뒤 처음 온 요청이 그때 새로 받아옴.
+//     KV(LIVES)에 받아온 시각과 함께 저장해서, 데이터센터가 달라도 10분 안에는 다시 받아오지 않음
+//     (유튜브 검색은 하루 100회 제한이 있음)
+// secret (선택): npx wrangler secret put YOUTUBE_API_KEY   ← Google Cloud의 YouTube Data API v3 키
+// ─────────────────────────────────────────────────────────────
+const LIVES_KV_KEY = 'lives';
+const LIVES_CACHE_MS = 10 * 60 * 1000;
+// 모든 플랫폼을 못 받아왔을 때는 저장하지 않고 1분 뒤에 다시 시도
+const LIVES_RETRY_SECONDS = 60;
+const LIVE_KEYWORD = '끄투';
+// 검색 결과 중 끄투 방송만 남김 (채널 이름에만 "끄투"가 들어간 다른 게임 방송 등을 뺌)
+const LIVE_MATCH = /끄투|kkutu/i;
+
+// stale-while-revalidate 없이 캐시: 시간이 지나면 옛 목록을 대신 내주지 않고 그 요청이 새로 받아옴
+function livesJson(body, cacheSeconds) {
+    const res = json(body, 200, 0);
+    res.headers.set('Cache-Control', `public, max-age=${cacheSeconds}`);
+    return res;
+}
+
+async function fetchLiveJson(url) {
+    const res = await fetch(url, {
+        headers: { 'Accept': 'application/json', 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
+function liveMatches(...texts) {
+    return LIVE_MATCH.test(texts.flat().filter(Boolean).join(' '));
+}
+
+// 치지직·SOOP의 "2026-12-30 18:34:08"(한국 시간) → ISO 문자열
+function kstToIso(text) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(String(text || '').trim());
+    return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+09:00` : null;
+}
+
+// 유튜브 검색 결과의 제목은 HTML 문자 참조(&amp; &#39; 등)로 옴
+function decodeEntities(text) {
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+    return String(text || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+        if (e[0] === '#') {
+            const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+            return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+        }
+        return named[e.toLowerCase()] ?? m;
+    });
+}
+
+function chzzkLive(live, channel) {
+    if (!live || !channel || !channel.channelId || live.adult || live.blindType) return null;
+    return {
+        platform: 'chzzk',
+        id: String(live.liveId),
+        title: live.liveTitle || '',
+        channel: channel.channelName || '',
+        channelImage: channel.channelImageUrl || null,
+        // 썸네일 주소의 {type} 자리에 크기를 넣어야 함
+        thumbnail: live.liveImageUrl ? live.liveImageUrl.replace('{type}', '480') : (live.defaultThumbnailImageUrl || null),
+        viewers: Number(live.concurrentUserCount) || 0,
+        startedAt: kstToIso(live.openDate),
+        category: live.liveCategoryValue || '',
+        url: `https://chzzk.naver.com/live/${encodeURIComponent(channel.channelId)}`,
+    };
+}
+
+async function fetchChzzkLives() {
+    const keyword = encodeURIComponent(LIVE_KEYWORD);
+    const [category, search] = await Promise.allSettled([
+        fetchLiveJson('https://api.chzzk.naver.com/service/v2/categories/GAME/kkutu/lives?size=50'),
+        fetchLiveJson(`https://api.chzzk.naver.com/service/v1/search/lives?keyword=${keyword}&offset=0&size=50`),
+    ]);
+    if (category.status === 'rejected' && search.status === 'rejected') throw category.reason;
+
+    const lives = new Map(); // 같은 방송이 카테고리와 검색 양쪽에 나오면 한 번만
+    const add = item => { if (item && !lives.has(item.url)) lives.set(item.url, item); };
+    if (category.status === 'fulfilled') {
+        // 끄투 카테고리 방송은 제목에 "끄투"가 없어도 넣음
+        ((category.value.content || {}).data || []).forEach(live => add(chzzkLive(live, live.channel)));
+    }
+    if (search.status === 'fulfilled') {
+        ((search.value.content || {}).data || []).forEach(({ live, channel }) => {
+            if (live && liveMatches(live.liveTitle, live.tags, live.liveCategory, live.liveCategoryValue)) add(chzzkLive(live, channel));
+        });
+    }
+    return [...lives.values()];
+}
+
+async function fetchSoopLives() {
+    const keyword = encodeURIComponent(LIVE_KEYWORD);
+    const data = await fetchLiveJson(`https://sch.sooplive.co.kr/api.php?m=liveSearch&v=1.0&szOrder=&c=UTF-8&szKeyword=${keyword}&nPageNo=1&nListCnt=60&tab=LIVE`);
+    if (String(data.RESULT) !== '1' || !Array.isArray(data.REAL_BROAD)) throw new Error('unexpected response');
+    return data.REAL_BROAD
+        // 비밀번호 방송과 19세 방송은 뺌
+        .filter(b => b.user_id && b.broad_no && b.is_password !== 'Y' && Number(b.broad_grade) < 19)
+        .filter(b => liveMatches(b.broad_title, b.hash_tags, b.category_tags, b.broad_cate_name))
+        .map(b => ({
+            platform: 'soop',
+            id: String(b.broad_no),
+            title: b.broad_title || '',
+            channel: b.user_nick || b.station_name || b.user_id,
+            channelImage: null,
+            thumbnail: b.broad_img || null,
+            viewers: Number(b.total_view_cnt) || 0,
+            startedAt: kstToIso(b.broad_start),
+            category: b.broad_cate_name || '',
+            url: `https://play.sooplive.co.kr/${encodeURIComponent(b.user_id)}/${encodeURIComponent(b.broad_no)}`,
+        }));
+}
+
+async function fetchYoutubeLives(key) {
+    const search = await fetchLiveJson('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
+        part: 'snippet', type: 'video', eventType: 'live', q: LIVE_KEYWORD,
+        regionCode: 'KR', relevanceLanguage: 'ko', safeSearch: 'moderate', maxResults: '25', key,
+    }));
+    const items = (search.items || []).filter(it => it.id && it.id.videoId && it.snippet
+        && liveMatches(decodeEntities(it.snippet.title), decodeEntities(it.snippet.description)));
+    if (items.length === 0) return [];
+
+    // 시청자 수와 시작 시각 (videos.list는 검색과 다른 할당량을 씀). 못 받아오면 그것만 빼고 보여줌
+    const details = new Map();
+    try {
+        const videos = await fetchLiveJson('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({
+            part: 'liveStreamingDetails', id: items.map(it => it.id.videoId).join(','), key,
+        }));
+        (videos.items || []).forEach(v => details.set(v.id, v.liveStreamingDetails || {}));
+    } catch { /* 없이 진행 */ }
+
+    return items.map(it => {
+        const id = it.id.videoId;
+        const detail = details.get(id) || {};
+        const thumbs = it.snippet.thumbnails || {};
+        return {
+            platform: 'youtube',
+            id,
+            title: decodeEntities(it.snippet.title),
+            channel: decodeEntities(it.snippet.channelTitle),
+            channelImage: null,
+            thumbnail: (thumbs.medium || thumbs.high || thumbs.default || {}).url || null,
+            viewers: detail.concurrentViewers != null ? Number(detail.concurrentViewers) || 0 : null,
+            startedAt: detail.actualStartTime || it.snippet.publishedAt || null,
+            category: '',
+            url: `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
+        };
+    });
+}
+
+async function handleLives(env, ctx) {
+    const kv = env.LIVES;
+    const now = Date.now();
+
+    let saved = null;
+    if (kv) {
+        try { saved = await kv.get(LIVES_KV_KEY, 'json'); } catch { saved = null; }
+    }
+    // 10분 안에 받아온 게 있으면 그대로 내주고, 남은 시간만큼만 캐시
+    if (saved && saved.checkedAt && now - saved.checkedAt >= 0 && now - saved.checkedAt < LIVES_CACHE_MS) {
+        return livesJson(saved, Math.max(1, Math.ceil((LIVES_CACHE_MS - (now - saved.checkedAt)) / 1000)));
+    }
+
+    const tasks = [['chzzk', fetchChzzkLives()], ['soop', fetchSoopLives()]];
+    if (env.YOUTUBE_API_KEY) tasks.push(['youtube', fetchYoutubeLives(env.YOUTUBE_API_KEY)]);
+    const results = await Promise.allSettled(tasks.map(([, task]) => task));
+
+    const lives = [];
+    const failed = [];
+    results.forEach((r, i) => {
+        if (r.status === 'fulfilled') lives.push(...r.value);
+        else failed.push(tasks[i][0]);
+    });
+    lives.sort((a, b) => (b.viewers || 0) - (a.viewers || 0));
+    const body = { checkedAt: now, sources: tasks.map(([name]) => name), failed, lives };
+
+    if (failed.length === tasks.length) return livesJson(body, LIVES_RETRY_SECONDS);
+    if (kv) ctx.waitUntil(kv.put(LIVES_KV_KEY, JSON.stringify(body)).catch(() => {}));
+    return livesJson(body, LIVES_CACHE_MS / 1000);
+}
+
+// ─────────────────────────────────────────────────────────────
 // 끄투마블 입장권
 // 공식 사이트(kkutu.site)에서 연 페이지만 끄투마블 P2P 네트워크에 들어올 수 있게 함
 //   POST /marble/ticket   본문(text/plain, JSON): { token: Turnstile 토큰, x, y: 브라우저 신원 공개키(P-256) }
@@ -394,6 +582,7 @@ export default {
         if (request.method !== 'GET' && request.method !== 'HEAD') {
             return json({ error: 'Method not allowed' }, 405, 0);
         }
+        if (new URL(request.url).pathname === '/lives') return handleLives(env, ctx);
 
         const { target, error } = parseTarget(request);
         if (error) return error;

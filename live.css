@@ -1,0 +1,265 @@
+/* =====================================================================
+   끄투 생방송 (live.js)
+   치지직·SOOP·유튜브에서 끄투 방송 중인 채널을 카드로 보여줌. 카드를 누르면 방송이 새 탭으로 열림
+   ===================================================================== */
+
+.live-section {
+    width: 100%;
+    padding: 0 24px 20px;
+    box-sizing: border-box;
+}
+
+.live-section h2 {
+    margin-bottom: 8px;
+    font-size: 1.5rem;
+    text-align: center;
+}
+
+.live-status {
+    max-width: 640px;
+    margin: 0 auto 18px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.live-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+}
+
+.live-empty {
+    grid-column: 1 / -1;
+    margin: 8px 0 0;
+    padding: 36px 16px;
+    border-radius: 14px;
+    background: var(--bg-card);
+    color: var(--text-muted);
+    text-align: center;
+}
+
+/* ---------- 방송 카드 ---------- */
+.live-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: 14px;
+    background: var(--bg-card);
+    color: var(--text-color);
+    text-decoration: none;
+    overflow: hidden;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+    transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+
+.live-card:hover {
+    transform: translateY(-4px);
+    background: var(--bg-card-hover);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
+}
+
+.live-card:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+/* 플랫폼 표시 색 */
+.live-card[data-platform="chzzk"] {
+    --live-platform-bg: #00d68f;
+    --live-platform-text: #0d0d0f;
+}
+
+.live-card[data-platform="soop"] {
+    --live-platform-bg: #2563eb;
+    --live-platform-text: #ffffff;
+}
+
+.live-card[data-platform="youtube"] {
+    --live-platform-bg: #e11d2e;
+    --live-platform-text: #ffffff;
+}
+
+.live-thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: var(--bg-secondary);
+    overflow: hidden;
+}
+
+.live-thumb img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.live-platform,
+.live-viewers {
+    position: absolute;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.live-platform {
+    top: 8px;
+    left: 8px;
+    background: var(--live-platform-bg, var(--accent-primary));
+    color: var(--live-platform-text, #ffffff);
+    font-weight: 700;
+}
+
+.live-viewers {
+    right: 8px;
+    bottom: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #ffffff;
+    font-weight: 500;
+}
+
+/* 방송 중 표시 점 */
+.live-viewers::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ff4040;
+}
+
+.live-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 14px 14px;
+}
+
+.live-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.live-channel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 0.85rem;
+}
+
+.live-avatar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--accent-primary);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.live-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.live-channel-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.live-meta {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.live-meta:empty {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .live-section {
+        padding: 0 4px 20px;
+    }
+
+    .live-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+}
+
+/* ---------- 클래식 디자인 ---------- */
+[data-design="classic"] #live-view {
+    padding: 0 var(--page-pad);
+}
+
+[data-design="classic"] .live-section {
+    padding: 0 0 20px;
+}
+
+[data-design="classic"] .live-section h2 {
+    margin: 24px 0 8px;
+    font-size: 1.2rem;
+    font-weight: 500;
+    text-align: left;
+}
+
+[data-design="classic"] .live-status {
+    max-width: none;
+    margin: 0 0 16px;
+    text-align: left;
+}
+
+[data-design="classic"] .live-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+}
+
+[data-design="classic"] .live-card,
+[data-design="classic"] .live-empty {
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-1);
+}
+
+/* 들어 올리는 대신 그림자만 깊어짐 */
+[data-design="classic"] .live-card {
+    transition: box-shadow 0.2s var(--ease-standard), background-color 0.2s;
+}
+
+[data-design="classic"] .live-card:hover {
+    transform: none;
+    background: var(--bg-card);
+    box-shadow: var(--shadow-2);
+}
+
+[data-design="classic"] .live-platform,
+[data-design="classic"] .live-viewers {
+    border-radius: var(--radius);
+}
+
+[data-design="classic"] .live-title {
+    font-weight: 500;
+}

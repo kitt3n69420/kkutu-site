@@ -1403,12 +1403,26 @@ const gamesSection = document.querySelector('.utility-section[data-section="game
 const unknownView = document.getElementById('unknown-view');
 const encyclopediaView = document.getElementById('encyclopedia-view');
 const operationView = document.getElementById('operation-view');
+const liveView = document.getElementById('live-view');
+
+// 좁은 화면(600px 이하): 메뉴 탭을 서랍으로 옮기고, 유틸리티와 게임 탭을 나눠서 보여줌 (style.css의 .tab-mobile-only)
+const narrowQuery = window.matchMedia('(max-width: 600px)');
 
 let currentView = 'servers';
+let currentCategory = null;
+
+// 넓은 화면에는 "유틸리티 및 게임" 탭만, 좁은 화면에는 "유틸리티"와 "다른 끝말잇기 웹게임" 탭만 있으므로
+// 저장해 둔 탭이나 화면 크기가 바뀌기 전의 탭을 지금 화면에 있는 탭으로 바꿈
+function fitCategoryToScreen(category) {
+    if (narrowQuery.matches) return category === '유틸리티 및 게임' ? '유틸리티' : category;
+    return category === '유틸리티' || category === '다른 끝말잇기 웹게임' ? '유틸리티 및 게임' : category;
+}
 
 function switchView(category) {
     // 예전 '모드·규칙 백과' 탭은 '게임 모드'와 '특수 규칙'으로 나뉨
     if (category === '모드·규칙 백과') category = '게임 모드';
+    category = fitCategoryToScreen(category);
+    currentCategory = category;
 
     // Remove active from all tabs
     categoryTabs.forEach(t => t.classList.remove('active'));
@@ -1427,6 +1441,7 @@ function switchView(category) {
     unknownView.classList.remove('active');
     if (encyclopediaView) encyclopediaView.classList.remove('active');
     if (operationView) operationView.classList.remove('active');
+    if (liveView) liveView.classList.remove('active');
 
     // Handle view switching based on category
     if (category === '끄투 서버') {
@@ -1458,6 +1473,11 @@ function switchView(category) {
     } else if (category === '끄투 운영' && operationView) {
         operationView.classList.add('active');
         currentView = 'operation';
+    } else if (category === '끄투 생방송' && liveView) {
+        // 처음 열 때(또는 받아온 지 10분이 지났을 때) live.js가 방송 목록을 받아옴
+        liveView.classList.add('active');
+        currentView = 'live';
+        if (window.LiveView) window.LiveView.show();
     }
 
     // Save preference
@@ -1477,7 +1497,6 @@ const navToggle = document.getElementById('navToggle');
 const navDrawer = document.getElementById('navDrawer');
 const navDrawerPanel = document.getElementById('navDrawerPanel');
 const navDrawerBody = document.getElementById('navDrawerBody');
-const narrowQuery = window.matchMedia('(max-width: 600px)');
 const tabsHome = document.createComment(' 넓은 화면에서 메뉴 탭이 놓이는 자리 ');
 categoryTabsBar.parentNode.insertBefore(tabsHome, categoryTabsBar);
 
@@ -1504,6 +1523,8 @@ function placeTabs() {
         setNavOpen(false);
         if (categoryTabsBar.previousSibling !== tabsHome) tabsHome.parentNode.insertBefore(categoryTabsBar, tabsHome.nextSibling);
     }
+    // 유틸리티·게임 탭을 보던 중에 화면 크기가 바뀌면 그 화면에 있는 탭으로 옮김
+    if (currentCategory && fitCategoryToScreen(currentCategory) !== currentCategory) switchView(currentCategory);
     refreshTabsScroll();
 }
 

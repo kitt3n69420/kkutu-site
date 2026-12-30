@@ -443,13 +443,21 @@ h1 {
     color: #ffffff;
 }
 
-/* Tab visibility classes */
+/* 화면 크기별 탭: 넓은 화면은 "유틸리티 및 게임" 하나(.tab-desktop-only),
+   좁은 화면(600px 이하)은 "유틸리티"와 "다른 끝말잇기 웹게임" 둘(.tab-mobile-only).
+   디자인마다 .category-tab에 display를 정해 두므로(넓은 화면 사이드바의 display: block 등) !important로 숨김 */
 .tab-mobile-only {
-    display: none;
+    display: none !important;
 }
 
-.tab-desktop-only {
-    display: inline-block;
+@media (max-width: 600px) {
+    .tab-mobile-only {
+        display: inline-block !important;
+    }
+
+    .tab-desktop-only {
+        display: none !important;
+    }
 }
 
 /* 메뉴가 한 줄 가로 스크롤일 때(클래식의 좁은 화면) 넘친 쪽 끝을 흐리게 (script.js가 클래스를 붙임) */
@@ -1239,14 +1247,6 @@ footer {
         padding-bottom: 10px;
     }
 
-    .tab-mobile-only {
-        display: none;
-    }
-
-    .tab-desktop-only {
-        display: inline-block;
-    }
-
     #extras-container {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -1293,14 +1293,6 @@ footer {
 
 /* Mobile Responsive */
 @media (max-width: 600px) {
-    .tab-mobile-only {
-        display: inline-block;
-    }
-
-    .tab-desktop-only {
-        display: none;
-    }
-
     #extras-container {
         display: block;
     }
