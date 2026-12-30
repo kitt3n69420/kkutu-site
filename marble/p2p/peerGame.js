@@ -47,6 +47,9 @@
     const TIMEOUT = Symbol('timeout');
 
     const START_MONEYS = [50000, 75000, 100000, 150000, 200000];
+    // 시간 제한(분)·턴 제한(한 사람당 차례 수). 0 = 무제한
+    const TIME_LIMITS = [0, 10, 15, 20, 30];
+    const TURN_LIMITS = [0, 10, 15, 20, 30];
     // 고를 수 있는 맵: gameLogic.js의 GAME_MAPS 키 (프리서버 맵, 장문 맵, 끄투 게임모드 맵 …). 브라우저에서는 gameLogic.js를 먼저 불러옴
     const MAPS = (() => {
         let GL = typeof self !== 'undefined' && self.GameLogic;
@@ -86,7 +89,9 @@
         const out = {
             gameMode: ['solo', 'double', 'team'].includes(r.gameMode) ? r.gameMode : 'solo',
             startMoney: START_MONEYS.includes(Number(r.startMoney)) ? Number(r.startMoney) : 100000,
-            map: MAPS.includes(r.map) ? r.map : 'free'
+            map: MAPS.includes(r.map) ? r.map : 'free',
+            timeLimit: TIME_LIMITS.includes(Number(r.timeLimit)) ? Number(r.timeLimit) : 0,
+            turnLimit: TURN_LIMITS.includes(Number(r.turnLimit)) ? Number(r.turnLimit) : 0
         };
         RULE_FLAGS.forEach(k => { out[k] = r[k] === true; });
         // 도메인 분배와 라인 독점은 동시에 켤 수 없다 (분배가 우선)
@@ -151,7 +156,8 @@
             b: game.board.map(c => [c.name, c.owner ? c.owner.id : -1, c.tollMultiplier === undefined ? null : c.tollMultiplier,
                 c.channels ? [c.channels.potato, c.channels.naengi, c.channels.darae] : null, c.powerOutage ? 1 : 0]),
             g: [game.fundAmount, game.fundTax, game.globalDoubleToll, game.hotTimeTurns, game.hotTimeAnchor, game.hotTimeFirstTransition,
-                game.currentPlayerIndex, game.randomEventCount, game.gameEnded, game.awaitingEndTurn, game.draftIndex, game.draftDirection, game.draftTurnsUsed],
+                game.currentPlayerIndex, game.randomEventCount, game.gameEnded, game.awaitingEndTurn, game.draftIndex, game.draftDirection, game.draftTurnsUsed,
+                game.round, game.clockReports, game.clockBase, game.finalLapFrom, game.turnFresh],
             d: [game.deck.undrawnCount, game.deck.cards.map(c => c.id)]
         });
     }
@@ -192,11 +198,11 @@
         playBGM(name) { const a = this.audio; if (a) a.playBGM(name); }
         stopBGM() { const a = this.audio; if (a) a.stopBGM(); }
         hideControls() { const v = this.view; if (v) v.hideControls(); }
-        showWinner(name, color, note) {
+        showWinner(name, color, note, detail) {
             if (!this.live) return;
-            this.pg._winner = { name, color, note };
+            this.pg._winner = { name, color, note, detail };
             const v = this.view;
-            if (v) v.showWinner(name, color, note);
+            if (v) v.showWinner(name, color, note, detail);
         }
         showDiceAnimation(d1, d2) {
             if (!this.live) return dead();
@@ -496,6 +502,10 @@
             this.onEvent = o.onEvent || (() => {});
             this.onHashHook = o.onHashHook || null;   // 테스트용: (단계 번호, 상태 해시)
             this.auth = o.auth || null;
+            // 시간 제한용 시계 (테스트에서 빨리 돌릴 수 있게 바꿀 수 있음). 게임을 처음부터 본 사람만 clockStart가 있다
+            this.clockFn = o.clock || Date.now;
+            this.clockStart = 0;
+            this._clockSeen = null;          // 늦게 들어온 관전자 화면용: 마지막으로 계산한 게임 시간과 그때의 내 시각
 
             const prep = o.prep;
             this.prep = { gid: prep.gid, host: prep.host, roster: prep.roster.map(r => ({ peer: r.peer, name: r.name })), rules: sanitizeRules(prep.rules) };
@@ -566,6 +576,7 @@
         // 시작
         // ─────────────────────────────────────────────────────────
         async begin() {
+            this.clockStart = this.clockFn();
             this.ticker = setInterval(() => this._tick(), 500);
             if (this.ticker.unref) this.ticker.unref();
             if (this.isPlayer) {
@@ -838,6 +849,8 @@
 
                 const v = await this._phaseDecision(epoch, ph);
                 if (epoch !== this.epoch || game.gameEnded) return;
+                // 차례의 첫 선택 뒤: 시간 제한이 지났으면 이 사람부터 마지막 바퀴 (모두에게 같은 시점)
+                if (ph.kind === 'roll' && v !== GONE) game.checkTimeLimit();
 
                 if (ph.kind === 'draft') {
                     const val = (v === GONE) ? 'skip' : v;
@@ -857,37 +870,73 @@
             }
         }
 
-        _phaseDecision(epoch, ph) {
+        /**
+         * 차례 선택(주사위·턴 넘기기·분배). 시간 제한이 있으면 선택에 [선택, 내 경과 시간(초)]을 담아 서명하고,
+         * 모두가 같은 순서로 game.reportClock에 넣는다 (gameLogic.js gameClock 참고).
+         */
+        async _phaseDecision(epoch, ph) {
             const game = this.game;
             const owner = game.players[game.currentPlayerIndex];
             if (this.view && !this.fast && !this.controls(owner) && this.view.disableControls) this.view.disableControls();
+            const timed = game.timeLimit > 0;
+            const stamp = (c) => timed ? [c, this._clock()] : c;
+            const unstamp = (x, ok, fallback) => {
+                const c = Array.isArray(x) ? x[0] : x;
+                const t = Array.isArray(x) && Number.isInteger(x[1]) && x[1] >= 0 && x[1] <= 1e7 ? x[1] : null;
+                return { c: ok(c) ? c : fallback, t };
+            };
+            let res;
             if (ph.kind === 'roll' || ph.kind === 'end') {
                 const allowed = ph.kind === 'roll' ? ['roll', 'build'] : ['end', 'build'];
                 const ServerCell = this.logic.ServerCell;
                 const buildable = owner.properties.some(p => p instanceof ServerCell && !p.isFull());
-                return this.decide(epoch, owner, 'phase:' + ph.kind, {
+                res = await this.decide(epoch, owner, 'phase:' + ph.kind, {
                     ask: v => new Promise(r => {
                         v.onCommand = (c) => { if (allowed.includes(c)) { v.onCommand = null; r(c); } };
                         if (ph.kind === 'roll') v.enableRollDice(); else v.enableEndTurn();
-                    }),
-                    bot: r => (buildable && r() < 0.15) ? 'build' : allowed[0],
-                    sanitize: x => allowed.includes(x) ? x : allowed[0],
-                    def: allowed[0]
+                    }).then(stamp),
+                    bot: r => stamp((buildable && r() < 0.15) ? 'build' : allowed[0]),
+                    sanitize: x => unstamp(x, c => allowed.includes(c), allowed[0]),
+                    def: { c: allowed[0], t: null },
+                    tdef: () => stamp(allowed[0])
                 }, { phase: true, timeout: this.timeouts[ph.kind] });
+            } else {
+                // 분배 대상은 서버 칸만 (관광지·이동수단 등 특수 칸 제외)
+                const ServerCellCls = this.logic.ServerCell;
+                const free = [];
+                game.board.forEach((c, i) => { if (c instanceof ServerCellCls && !c.owner) free.push(i); });
+                res = await this.decide(epoch, owner, 'phase:draft', {
+                    ask: v => new Promise(r => {
+                        v.onCommand = (c) => { if (c === 'skip') { v.onCommand = null; r('skip'); } };
+                        v.enableDraftMode(idx => { v.onCommand = null; r(idx); });
+                    }).then(stamp),
+                    bot: r => stamp((r() < 0.1 || !free.length) ? 'skip' : pick(r, free)),
+                    sanitize: x => unstamp(x, c => free.includes(c), 'skip'),
+                    def: { c: 'skip', t: null },
+                    tdef: () => stamp('skip')
+                }, { phase: true, timeout: this.timeouts.draft });
             }
-            // 분배 대상은 서버 칸만 (관광지·이동수단 등 특수 칸 제외)
-            const ServerCellCls = this.logic.ServerCell;
-            const free = [];
-            game.board.forEach((c, i) => { if (c instanceof ServerCellCls && !c.owner) free.push(i); });
-            return this.decide(epoch, owner, 'phase:draft', {
-                ask: v => new Promise(r => {
-                    v.onCommand = (c) => { if (c === 'skip') { v.onCommand = null; r('skip'); } };
-                    v.enableDraftMode(idx => { v.onCommand = null; r(idx); });
-                }),
-                bot: r => (r() < 0.1 || !free.length) ? 'skip' : pick(r, free),
-                sanitize: x => free.includes(x) ? x : 'skip',
-                def: 'skip'
-            }, { phase: true, timeout: this.timeouts.draft });
+            if (res === GONE) return GONE;
+            if (timed && res.t !== null) {
+                game.reportClock(owner.id, res.t);
+                this._clockSeen = { t: game.gameClock(), at: Date.now() };
+            }
+            return res.c;
+        }
+
+        /** 내 경과 시간(초) — 내 차례 선택에 담아 보냄 */
+        _clock() {
+            return Math.max(0, Math.floor((this.clockFn() - (this.clockStart || this.clockFn())) / 1000));
+        }
+
+        /**
+         * 화면에 보일 경과 시간(초): 처음부터 본 사람은 내 시계, 늦게 들어온 관전자는 마지막으로 계산한
+         * 게임 시간에서 이어 센다. 모르면 null. 게임 결과에는 쓰지 않는다 (결과는 game.gameClock)
+         */
+        clockNow() {
+            if (this.clockStart) return (this.clockFn() - this.clockStart) / 1000;
+            if (!this._clockSeen) return null;
+            return this._clockSeen.t + (Date.now() - this._clockSeen.at) / 1000;
         }
 
         _setPhase(epoch, ph) {
@@ -965,7 +1014,7 @@
             v.updateStatus();
             for (const m of this.logBuffer) v.log(m);
             this.logBuffer = [];
-            if (this.ended && this._winner) v.showWinner(this._winner.name, this._winner.color, this._winner.note);
+            if (this.ended && this._winner) v.showWinner(this._winner.name, this._winner.color, this._winner.note, this._winner.detail);
             this.onEvent('caughtup', null);
         }
 
@@ -1764,5 +1813,5 @@
         };
     }
 
-    return { PeerGame, FlowUI, sanitizeRules, checkStart, setupGame, stateSnapshot, makePrep, GONE, MAX_PLAYERS, START_MONEYS, MAPS };
+    return { PeerGame, FlowUI, sanitizeRules, checkStart, setupGame, stateSnapshot, makePrep, GONE, MAX_PLAYERS, START_MONEYS, TIME_LIMITS, TURN_LIMITS, MAPS };
 });

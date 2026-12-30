@@ -688,7 +688,9 @@ class KkutuUI {
             if (this.game.hotTimeTurns > 0) {
                 html += `<div class="effect-badge effect-hot">${this.game.cardName('hotTime')} 진행 중! 통행료 2배 (남은 ${this.game.hotTimeTurns}바퀴)</div>`;
             }
+            if (this.game.timeLimit || this.game.turnLimit) html += '<div class="effect-badge effect-limit" id="limit-badge"></div>';
             effectsEl.innerHTML = html;
+            this.updateLimitBadge();
         }
 
         arrangedPlayers.forEach(p => {
@@ -709,6 +711,41 @@ class KkutuUI {
             container.appendChild(el);
         });
         this.updateBoard();
+    }
+
+    /**
+     * 시간·턴 제한 배지 (#limit-badge). 남은 시간은 client.js가 1초마다 다시 부른다.
+     * 화면의 시계는 내 시계로 어림한 값이고, 마지막 바퀴는 모두가 같은 게임 시간(gameLogic.js gameClock)으로 정해진다.
+     */
+    updateLimitBadge() {
+        const el = document.getElementById('limit-badge');
+        const g = this.game;
+        if (!el || !g) return;
+        const parts = [];
+        let urgent = false;
+        if (g.finalLapFrom >= 0) {
+            parts.push('시간 종료 · 마지막 바퀴');
+            urgent = true;
+        } else if (g.timeLimit) {
+            const now = typeof window.marbleClockNow === 'function' ? window.marbleClockNow() : null;
+            const played = g.clockBase < 0 ? 0 : (now === null ? g.playedSeconds() : Math.max(0, now - g.clockBase));
+            const left = Math.ceil(g.timeLimit - played);
+            if (left <= 0) {
+                parts.push('시간 종료 · 다음 차례부터 마지막 바퀴');
+                urgent = true;
+            } else {
+                parts.push(`남은 시간 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+                if (left <= 60) urgent = true;
+            }
+        }
+        if (g.turnLimit) {
+            const last = g.round >= g.turnLimit;
+            parts.push(last ? `마지막 턴 (${g.turnLimit}/${g.turnLimit})` : `${g.round}/${g.turnLimit}턴`);
+            if (last) urgent = true;
+        }
+        const text = parts.join(' · ');
+        if (el.textContent !== text) el.textContent = text;
+        el.classList.toggle('urgent', urgent);
     }
 
     log(msg) {
@@ -740,6 +777,8 @@ class KkutuUI {
         if (rules.beggarKing) active.push('거지왕');
         if (rules.serverShuffle) active.push('타일 섞기');
         if (rules.slightlyRandom) active.push('약간 랜덤');
+        if (rules.timeLimit) active.push(`시간 ${rules.timeLimit}분`);
+        if (rules.turnLimit) active.push(`${rules.turnLimit}턴`);
         parts.push(active.length > 0 ? `룰: ${active.join(', ')}` : '룰: 기본 설정');
         el.innerText = parts.join(' | ');
     }
@@ -962,8 +1001,17 @@ class KkutuUI {
     }
 
     // note가 있으면 승자 없는 결과(전원 파산 등): "승리!" 대신 제목만 보여준다
-    showWinner(winnerName, playerColor, note) {
-        const html = note ? `
+    // detail이 있으면 시간·턴 제한으로 끝난 결과: { title?, sub, ranks: [{ rank, name, money, color }] } (gameLogic.js declareLimitWinner)
+    showWinner(winnerName, playerColor, note, detail) {
+        const html = detail ? `
+            <div style="text-align: center; padding: 20px 20px 12px;">
+                <h2 style="color: ${playerColor}; margin-bottom: 10px;">${detail.title ? nameWithTag(detail.title) : `${nameWithTag(winnerName)} 승리!`}</h2>
+                <p>${nameWithTag(detail.sub)}</p>
+                <ol class="final-ranks">${detail.ranks.map(r => `
+                    <li style="--pc: ${r.color}"><span class="final-rank">${r.rank}위</span><span class="final-name">${nameWithTag(r.name)}</span><span class="final-money">${nameWithTag(r.money)}</span></li>`).join('')}
+                </ol>
+            </div>
+        ` : note ? `
             <div style="text-align: center; padding: 20px;">
                 <h2 style="color: ${playerColor}; margin-bottom: 10px;">${winnerName}</h2>
                 <p>${note}</p>

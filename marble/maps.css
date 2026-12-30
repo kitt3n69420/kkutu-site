@@ -207,6 +207,8 @@ html[data-map]:not([data-map="free"])[data-design][data-theme] #log-box::-webkit
 html[data-map]:not([data-map="free"])[data-design][data-theme] #active-effects .effect-badge { background: color-mix(in srgb, currentColor 16%, var(--mp-chip)); }
 html[data-map]:not([data-map="free"])[data-design][data-theme] #active-effects .effect-double { color: var(--mp-effect-double); border-color: rgba(239, 68, 68, 0.5); }
 html[data-map]:not([data-map="free"])[data-design][data-theme] #active-effects .effect-hot { color: var(--mp-effect-hot); border-color: rgba(251, 146, 60, 0.5); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #active-effects .effect-limit { color: var(--mp-chip-sub); border-color: color-mix(in srgb, currentColor 45%, transparent); }
+html[data-map]:not([data-map="free"])[data-design][data-theme] #active-effects .effect-limit.urgent { color: var(--mp-msg); }
 
 /* ---------- 1. 공통: 버튼 / 보조 버튼은 칩 ---------- */
 html[data-map]:not([data-map="free"])[data-design="modern"][data-theme] #game-container button:not(.btn-secondary):not(:disabled) {

@@ -454,6 +454,9 @@ html[data-design="classic"] #log-box {
 html[data-design="classic"] .effect-badge { border-radius: var(--radius); animation: none; }
 html[data-design="classic"] .effect-double { color: var(--sp-red); background: transparent; border-color: currentColor; }
 html[data-design="classic"] .effect-hot { color: #ef6c00; background: transparent; border-color: currentColor; }
+html[data-design="classic"] .effect-limit { color: var(--text-muted); background: transparent; border-color: currentColor; }
+html[data-design="classic"] .effect-limit.urgent { color: var(--sp-gold); }
+html[data-design="classic"] .final-ranks li { border-radius: var(--radius); }
 
 /* 말 */
 html[data-design="classic"] .player-token {

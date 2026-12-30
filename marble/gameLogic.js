@@ -1081,13 +1081,23 @@ class KkutuMarbleGame {
         this.map = GAME_MAPS[rules && rules.map] ? rules.map : 'free';
         this.board = this.initBoard();
         this.rule = rule;
-        this.rules = { landBuyout: false, lineMonopoly: false, publicGoods: false, beggarKing: false, serverShuffle: false, slightlyRandom: false, ...rules, map: this.map };
+        this.rules = { landBuyout: false, lineMonopoly: false, publicGoods: false, beggarKing: false, serverShuffle: false, slightlyRandom: false, timeLimit: 0, turnLimit: 0, ...rules, map: this.map };
         // 도메인 분배와 라인 독점은 함께 쓸 수 없다 (분배가 우선)
         if (rule === 'draft') this.rules.lineMonopoly = false;
         this.gameEnded = false;
         this.hotTimeTurns = 0;          // 핫타임 남은 바퀴 수
         this.hotTimeAnchor = -1;        // 핫타임 카드를 뽑은 플레이어(이 사람의 차례를 지나갈 때마다 1바퀴)
         this.hotTimeFirstTransition = false;
+
+        // 시간·턴 제한 (0 = 무제한). 끝나면 돈이 가장 많은 쪽이 승리 (declareLimitWinner)
+        //   시간: 다 되면 다음 차례인 사람부터 마지막 한 바퀴 / 턴: 모두가 그 횟수만큼 차례를 돌면 끝
+        this.timeLimit = (Number(this.rules.timeLimit) || 0) * 60;   // 초
+        this.turnLimit = Number(this.rules.turnLimit) || 0;           // 한 사람당 차례 수
+        this.round = 1;                 // 지금 몇 번째 바퀴인지 (1번 플레이어 차례가 돌아올 때마다 +1)
+        this.clockReports = this.players.map(() => 0);   // 플레이어마다 마지막으로 알린 경과 시간(초, reportClock)
+        this.clockBase = -1;            // 본 게임이 시작된 시각 (분배 시간은 빼고 셈). -1: 아직
+        this.finalLapFrom = -1;         // 시간이 다 돼 마지막 바퀴를 시작한 자리. 이 자리 차례가 다시 오면 끝
+        this.turnFresh = true;          // 이번 차례의 시간 확인을 아직 안 함 (checkTimeLimit)
 
         if (this.rules.slightlyRandom) this.applySlightlyRandom();
         if (this.rules.serverShuffle) this.applyServerShuffle();
@@ -1392,6 +1402,108 @@ class KkutuMarbleGame {
         if (this.onGameEnd) this.onGameEnd(null, '전원 파산');
     }
 
+    // ── 시간·턴 제한 ──
+    // 시계는 사람마다 따로라 게임 결과에 바로 쓰지 않는다. P2P 구동기(peerGame.js)가 차례 선택
+    // (주사위·턴 넘기기·분배)마다 그 선택을 한 사람의 시계로 잰 경과 시간을 서명된 선택에 담아 보내고,
+    // 모두가 같은 순서로 reportClock → gameClock을 계산하므로 결과가 같다.
+
+    /** 플레이어(자리)가 알린 경과 시간(초). 줄어드는 값은 무시 */
+    reportClock(playerIndex, sec) {
+        if (!(playerIndex >= 0 && playerIndex < this.clockReports.length)) return;
+        if (!Number.isInteger(sec) || sec < 0) return;
+        this.clockReports[playerIndex] = Math.max(this.clockReports[playerIndex], Math.min(sec, 1e7));
+    }
+
+    /**
+     * 모두가 같은 값으로 보는 경과 시간(초): 살아 있는 플레이어가 알린 시간 중 두 번째로 큰 값.
+     * 가장 큰 값을 빼므로 한 사람이 시계를 앞당겨 보내도 게임이 일찍 끝나지 않는다.
+     * 차례의 첫 선택 때 재므로 바로 앞 사람이 턴을 넘긴 시각이 들어가 실제 시간과 거의 같다.
+     */
+    gameClock() {
+        const t = this.players.filter(p => !p.isBankrupt).map(p => this.clockReports[p.id]).sort((a, b) => b - a);
+        return t.length > 1 ? t[1] : (t[0] || 0);
+    }
+
+    /** 본 게임에서 흐른 시간(초, 분배 시간 제외) */
+    playedSeconds() {
+        return this.clockBase < 0 ? 0 : Math.max(0, this.gameClock() - this.clockBase);
+    }
+
+    /** 끝날 때 견주는 돈 이름에 조사: '핑이' / '점수가' / '명성이' */
+    get moneySubject() {
+        return josa(GAME_MAPS[this.map].money.noun, '이', '가');
+    }
+
+    /** 제한으로 끝날 때 이기는 쪽: '핑이 가장 많은 사람이' (팀전은 '팀이', 거지왕 룰은 '가장 적은') */
+    get limitWinnerText() {
+        return `${this.moneySubject} ${this.rules.beggarKing ? '가장 적은' : '가장 많은'} ${this.gameMode === 'team' ? '팀이' : '사람이'}`;
+    }
+
+    /**
+     * 차례마다 첫 선택(주사위 굴리기·채널 건설) 뒤에 한 번 (peerGame.js _drive).
+     * 첫 차례에서 본 게임 시작 시각을 정하고, 제한 시간이 지났으면 지금 플레이어부터 마지막 한 바퀴를 시작한다.
+     */
+    checkTimeLimit() {
+        if (!this.turnFresh || this.gameEnded) return;
+        this.turnFresh = false;
+        if (this.clockBase < 0) this.clockBase = this.gameClock();
+        if (!this.timeLimit || this.finalLapFrom >= 0 || this.playedSeconds() < this.timeLimit) return;
+        this.finalLapFrom = this.currentPlayerIndex;
+        const p = this.players[this.currentPlayerIndex];
+        this.ui.playSFX('specialcard');
+        this.ui.log(`[시간 제한] ${this.timeLimit / 60}분이 지났습니다! ${p.name}님부터 마지막 한 바퀴를 돌고, ${this.limitWinnerText} 승리합니다.`);
+        this.ui.updateStatus();
+    }
+
+    /**
+     * 시간·턴 제한으로 끝: 남은 플레이어(팀전은 팀원 합계) 중 가진 돈이 가장 많은 쪽이 승리.
+     * 거지왕 룰이면 거꾸로 가장 적은 쪽. 돈이 같으면 땅·채널 값을 더한 총자산으로 가리고, 그것도 같으면 공동 승리.
+     * @param {'time'|'turn'} kind
+     */
+    declareLimitWinner(kind) {
+        if (this.gameEnded) return;
+        this.gameEnded = true;
+        const reason = kind === 'time' ? '시간 종료' : '턴 종료';
+        const beggar = !!this.rules.beggarKing;
+        const worth = p => p.money + p.properties.reduce((s, c) => s + c.getTotalValue(), 0);
+        const alive = this.players.filter(p => !p.isBankrupt);
+        let sides;
+        if (this.gameMode === 'team') {
+            const byTeam = new Map();
+            alive.forEach(p => { if (!byTeam.has(p.teamId)) byTeam.set(p.teamId, []); byTeam.get(p.teamId).push(p); });
+            sides = [...byTeam.entries()].map(([teamId, ps]) => ({
+                players: ps, color: GAME_COLORS[teamId % GAME_COLORS.length],
+                money: ps.reduce((s, p) => s + p.money, 0), worth: ps.reduce((s, p) => s + worth(p), 0)
+            }));
+        } else {
+            sides = alive.map(p => ({ players: [p], color: GAME_COLORS[p.id % GAME_COLORS.length], money: p.money, worth: worth(p) }));
+        }
+        const order = beggar ? 1 : -1;   // 보통은 많은 순, 거지왕은 적은 순
+        sides.sort((a, b) => order * ((a.money - b.money) || (a.worth - b.worth)));
+        const top = sides.filter(s => s.money === sides[0].money && s.worth === sides[0].worth);
+        const sideName = s => s.players.map(p => p.name).join(' & ');
+        const winnerName = top.map(sideName).join(', ');
+
+        this.ui.stopBGM();
+        this.ui.playSFX('winner');
+        const most = beggar ? '가장 적은' : '가장 많은';
+        this.ui.log(`\n게임 종료! [${reason}] ${this.moneySubject} ${most} ${winnerName}님이 ${top.length > 1 ? '공동 ' : ''}승리했습니다!`);
+        let rank = 0;
+        const ranks = sides.map((s, i) => {
+            if (i === 0 || s.money !== sides[i - 1].money || s.worth !== sides[i - 1].worth) rank = i + 1;
+            return { rank, name: sideName(s), money: this.money(s.money, true), color: s.color };
+        });
+        this.ui.log(`최종 순위: ${ranks.map(r => `${r.rank}위 ${r.name} ${r.money}`).join(' · ')}`);
+        this.ui.hideControls();
+        const what = kind === 'time' ? '제한 시간이 지나 마지막 바퀴까지 돌았어요.' : `모두 ${this.turnLimit}턴씩 차례를 돌았어요.`;
+        this.ui.showWinner(winnerName, top[0].color, null, {
+            title: top.length > 1 ? `${winnerName} 공동 승리!` : null,
+            sub: `${what} ${this.limitWinnerText} 승리해요.`,
+            ranks
+        });
+        if (this.onGameEnd) this.onGameEnd(top[0].players[0], reason);
+    }
+
     declareWinner(player, reason = '') {
         if (this.gameEnded) return;
         this.gameEnded = true;
@@ -1428,9 +1540,19 @@ class KkutuMarbleGame {
         } else {
             this.ui.playBGM('bgm');
             await this.ui.log(`게임이 시작되었습니다. ${this.players[0].name}의 턴입니다.`);
+            this.logLimits();
             this.ui.playVoice('dice');
             this.ui.enableRollDice();
         }
+    }
+
+    /** 본 게임을 시작할 때 시간·턴 제한 안내 (분배 시간은 제한 시간에 들지 않음) */
+    logLimits() {
+        const parts = [];
+        if (this.timeLimit) parts.push(`시간 제한 ${this.timeLimit / 60}분: 시간이 다 되면 다음 차례인 사람부터 마지막 한 바퀴를 돌고 끝납니다.`);
+        if (this.turnLimit) parts.push(`턴 제한 ${this.turnLimit}턴: 모두 ${this.turnLimit}턴씩 차례를 돌면 끝납니다.`);
+        if (!parts.length) return;
+        this.ui.log(`[제한] ${parts.join(' ')} 끝날 때 ${this.limitWinnerText} 승리합니다.`);
     }
 
     async processDraftTurn() {
@@ -1450,6 +1572,7 @@ class KkutuMarbleGame {
                 : `모든 ${josa(this.unit, '이', '가')} 분배되었습니다. 본 게임을 시작합니다.`);
             this.currentPlayerIndex = 0;
             this.ui.updateStatus();
+            this.logLimits();
             this.ui.playVoice('dice');
             this.ui.enableRollDice();
             return;
@@ -2154,6 +2277,7 @@ class KkutuMarbleGame {
             return;
         }
 
+        let lapDone = false, newRound = false;
         do {
             // 핫타임: 카드를 뽑은 사람의 자리를 지나갈 때마다 1바퀴 (그 사람이 파산해도 자리는 그대로 센다)
             // 카드를 뽑은 직후 첫 전환은 "다음 플레이어부터" 시작이므로 세지 않는다.
@@ -2162,7 +2286,18 @@ class KkutuMarbleGame {
                 else this.hotTimeTurns--;
             }
             this.currentPlayerIndex = (this.currentPlayerIndex + 1) % this.players.length;
+            // 바퀴·마지막 바퀴도 자리로 센다 (그 자리 사람이 파산했어도 지나가면 셈)
+            if (this.currentPlayerIndex === 0) { this.round++; newRound = true; }
+            if (this.currentPlayerIndex === this.finalLapFrom) lapDone = true;
         } while (this.players[this.currentPlayerIndex].isBankrupt);
+        this.turnFresh = true;
+
+        // 시간 제한: 마지막 바퀴를 시작한 자리로 돌아옴 / 턴 제한: 모두 정해진 턴을 다 돎
+        if (lapDone) { this.declareLimitWinner('time'); return; }
+        if (this.turnLimit && this.round > this.turnLimit) { this.declareLimitWinner('turn'); return; }
+        if (newRound && this.turnLimit && this.round === this.turnLimit) {
+            this.ui.log(`[턴 제한] 마지막 턴입니다 (${this.round}/${this.turnLimit}턴). 이번 바퀴가 끝나면 ${this.limitWinnerText} 승리합니다.`);
+        }
 
         this.ui.playVoice('dice');
         this.ui.updateStatus();

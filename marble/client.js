@@ -457,6 +457,8 @@ function renderRoom() {
     document.querySelectorAll('#rule-checkboxes input[type="checkbox"]').forEach(input => input.disabled = !isHost);
     $('game-mode').disabled = !isHost;
     $('start-money').disabled = !isHost;
+    $('time-limit').disabled = !isHost;
+    $('turn-limit').disabled = !isHost;
     $('map-select').disabled = !isHost;
     $('rule-checkboxes').classList.toggle('locked', !isHost);
 
@@ -511,6 +513,18 @@ function renderRoomSummary(rules) {
     $('rule-draft-name').textContent = `${mapDef.domain} 분배`;
     $('start-money-unit').textContent = mapDef.money.name;
     for (const opt of $('start-money').options) opt.textContent = GL.formatMoney(Number(opt.value), rules.map);
+    $('limit-hint').textContent = limitHint(rules, mapDef);
+}
+
+// 게임 제한 설명 (시간·턴 고르는 칸 아래). 끝날 때 견주는 돈 이름은 맵을 따름 (핑 / 점수 / 명성)
+function limitHint(rules, mapDef) {
+    if (!rules.timeLimit && !rules.turnLimit) return '마지막 한 명(팀)이 남을 때까지 해요.';
+    const parts = [];
+    if (rules.timeLimit) parts.push(`${rules.timeLimit}분이 지나면 다음 차례부터 마지막 한 바퀴를 돌고 끝나요.`);
+    if (rules.turnLimit) parts.push(`모두 ${rules.turnLimit}턴씩 돌면 끝나요.`);
+    const noun = window.GameLogic.josa(mapDef.money.noun, '이', '가');
+    parts.push(`끝날 때 ${noun} ${rules.beggarKing ? '가장 적은' : '가장 많은'} ${rules.gameMode === 'team' ? '팀이' : '사람이'} 승리해요.`);
+    return parts.join(' ');
 }
 
 function emitRulesUpdate() {
@@ -529,6 +543,8 @@ document.addEventListener('change', (e) => {
 
 function applyRulesToUI(rules) {
     if (rules.startMoney) $('start-money').value = rules.startMoney;
+    $('time-limit').value = String(rules.timeLimit || 0);
+    $('turn-limit').value = String(rules.turnLimit || 0);
     $('game-mode').value = rules.gameMode || 'solo';
     $('map-select').value = rules.map || 'free';
     const setChecked = (id, val) => { const el = $(id); if (el) el.checked = !!val; };
@@ -544,6 +560,8 @@ function applyRulesToUI(rules) {
 function gatherRulesFromUI() {
     return PeerGameLib.sanitizeRules({
         startMoney: parseInt($('start-money').value, 10) || 100000,
+        timeLimit: parseInt($('time-limit').value, 10) || 0,
+        turnLimit: parseInt($('turn-limit').value, 10) || 0,
         gameMode: $('game-mode').value || 'solo',
         map: $('map-select').value || 'free',
         draft: $('rule-draft').checked,
@@ -1071,7 +1089,7 @@ function botStep() {
 }
 let botStarted = Date.now();
 
-// 봇 방장의 규칙: ?mode=team&money=50000&map=long&rules=draft,landBuyout
+// 봇 방장의 규칙: ?mode=team&money=50000&map=long&time=10&turns=10&rules=draft,landBuyout
 function applyBotRules() {
     if (!BOT) return;
     const r = {};
@@ -1081,6 +1099,10 @@ function applyBotRules() {
     if (money) r.startMoney = money;
     const map = QUERY.get('map');
     if (map) r.map = map;
+    const time = parseInt(QUERY.get('time'), 10);   // 시간 제한(분): ?time=10
+    if (time) r.timeLimit = time;
+    const turns = parseInt(QUERY.get('turns'), 10); // 턴 제한: ?turns=10
+    if (turns) r.turnLimit = turns;
     (QUERY.get('rules') || '').split(',').filter(Boolean).forEach(k => { r[k] = true; });
     applyRulesToUI(PeerGameLib.sanitizeRules(r));
 }
@@ -1115,6 +1137,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     $('game-mode').addEventListener('change', () => { if (amHost()) emitRulesUpdate(); });
     $('start-money').addEventListener('change', () => { if (amHost()) emitRulesUpdate(); });
+    $('time-limit').addEventListener('change', () => { if (amHost()) emitRulesUpdate(); });
+    $('turn-limit').addEventListener('change', () => { if (amHost()) emitRulesUpdate(); });
     $('map-select').addEventListener('change', () => { if (amHost()) emitRulesUpdate(); });
 
     $('btn-start-game').addEventListener('click', hostStart);
@@ -1130,6 +1154,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setInterval(heartbeat, HEARTBEAT_MS);
     setInterval(() => { if (pg && waitInfo) renderWait(); }, 500);
+    // 시간 제한 배지의 남은 시간 (ui.js updateLimitBadge가 window.marbleClockNow로 경과 시간을 읽음)
+    window.marbleClockNow = () => (pg && !pg.destroyed) ? pg.clockNow() : null;
+    setInterval(() => { if (pg && ui && ui.game && currentScreen === 'game') ui.updateLimitBadge(); }, 1000);
 
     // 창을 닫으면 바로 알림 (안 보내져도 연결이 끊기면 다른 사람이 알아챔)
     window.addEventListener('pagehide', () => {

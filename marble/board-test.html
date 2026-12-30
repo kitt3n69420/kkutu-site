@@ -7,7 +7,8 @@
     <title>끄투마블 보드 테스트</title>
     <link rel="icon" href="data:,">
     <!-- 게임 없이 보드만 보는 테스트 페이지: index.html의 게임 화면 마크업·CSS·ui.js를 그대로 씀
-         주소로 고를 수 있음: ?map=free|long|mode|grow&iso=on|off&design=modern|classic&theme=dark|light&players=1~8&at=칸번호(말을 모두 그 칸에)&select=on(칸 선택 표시) (저장하지 않음)
+         주소로 고를 수 있음: ?map=free|long|mode|grow&iso=on|off&design=modern|classic&theme=dark|light&players=1~8&at=칸번호(말을 모두 그 칸에)&select=on(칸 선택 표시)
+         &time=10|15|20|30(시간 제한 배지, &elapsed=초로 흐른 시간)&turns=10|15|20|30(턴 제한 배지, &round=지금 턴) (저장하지 않음)
          게임 화면 마크업은 index.html에서 복사한 것 — index.html의 #game-container를 바꾸면 여기도 맞춰 줄 것 -->
     <script>
         (function () {
@@ -54,6 +55,7 @@
         <button type="button" class="btn-secondary" id="test-move">말 이동</button>
         <button type="button" class="btn-secondary" id="test-stack">말 한 칸에</button>
         <button type="button" class="btn-secondary" id="test-select">칸 선택 표시</button>
+        <button type="button" class="btn-secondary" id="test-limit-result">제한 결과 창</button>
     </div>
 
     <!-- 게임 화면 (싱글플레이어와 같음) -->
@@ -190,9 +192,12 @@
             let game;
             // 게임을 새로 만들어 그림 — 맵을 바꾸면 칸 이름·돈 단위가 달라서 처음부터 다시
             function newGame(map) {
-                game = new KkutuMarbleGame(ui, count, 100000, 'instant', names, { map }, 'solo', null, { seed: q.get('seed') || 'iso-test' });
+                const limits = { timeLimit: Number(q.get('time')) || 0, turnLimit: Number(q.get('turns')) || 0 };
+                game = new KkutuMarbleGame(ui, count, 100000, 'instant', names, { map, ...limits }, 'solo', null, { seed: q.get('seed') || 'iso-test' });
                 window.game = game;
                 ui.game = game;
+                game.clockBase = 0;                                   // 시간 제한 배지: 페이지를 연 때부터 셈
+                game.round = Math.max(1, parseInt(q.get('round'), 10) || 1);
                 const at = parseInt(q.get('at'), 10);
                 game.players.forEach((p, i) => { p.position = at >= 0 && at < 40 ? at : (i * 7) % 40; });
                 fillBoard(game);
@@ -228,6 +233,17 @@
                 else requestAnimationFrame(() => ui.updateTokens());
             }));
             document.getElementById('test-shuffle').addEventListener('click', () => { fillBoard(game); ui.updateBoard(); });
+            // 시간 제한 배지의 남은 시간 (게임에서는 client.js가 P2P 시계로 줌)
+            const opened = Date.now() - (Number(q.get('elapsed')) || 0) * 1000;
+            window.marbleClockNow = () => (Date.now() - opened) / 1000;
+            setInterval(() => ui.updateLimitBadge(), 1000);
+            // 시간·턴 제한으로 끝났을 때의 결과 창 (돈을 무작위로 나눠서)
+            document.getElementById('test-limit-result').addEventListener('click', () => {
+                if (!ui.playSFX) ui.playSFX = () => { };              // KkutuUI에는 효과음 함수가 없음 (게임에서는 peerGame.js FlowUI)
+                game.players.forEach(p => { p.money = rand(30) * 5000; });
+                game.gameEnded = false;
+                game.declareLimitWinner(game.turnLimit && !game.timeLimit ? 'turn' : 'time');
+            });
             document.getElementById('test-move').addEventListener('click', () => {
                 game.players.forEach(p => { p.position = (p.position + 1 + rand(6)) % 40; });
                 game.currentPlayerIndex = (game.currentPlayerIndex + 1) % game.players.length;

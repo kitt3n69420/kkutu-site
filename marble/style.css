@@ -47,6 +47,49 @@
     --pulse-color: rgba(251, 146, 60, 0.3);
 }
 
+/* 시간·턴 제한 (ui.js updateLimitBadge) — 평소엔 조용히, 끝이 가까우면(urgent) 노랗게 깜빡임 */
+.effect-limit {
+    background: rgba(148, 163, 184, 0.12);
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    color: #cbd5e1;
+    font-variant-numeric: tabular-nums;
+    animation: none;
+}
+
+.effect-limit.urgent {
+    background: rgba(250, 204, 21, 0.14);
+    border-color: rgba(250, 204, 21, 0.5);
+    color: #fde68a;
+    --pulse-color: rgba(250, 204, 21, 0.25);
+    animation: effect-pulse 1.8s ease-in-out infinite;
+}
+
+/* 게임 결과: 시간·턴 제한으로 끝났을 때의 순위 (ui.js showWinner) */
+.final-ranks {
+    list-style: none;
+    margin: 14px auto 0;
+    padding: 0;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+}
+
+.final-ranks li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border-left: 4px solid var(--pc);
+    background: color-mix(in srgb, var(--pc) 12%, transparent);
+}
+
+.final-rank { font-weight: 700; min-width: 2.5em; }
+.final-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.final-money { font-weight: 600; font-variant-numeric: tabular-nums; }
+
 @keyframes effect-pulse {
     0%, 100% { box-shadow: 0 0 0 0 var(--pulse-color); }
     50% { box-shadow: 0 0 8px 3px var(--pulse-color); }
@@ -137,6 +180,13 @@ h1, h2, h3, .cell-name {
 
 .setting-group select:focus, .player-name-input:focus {
     border-color: #00E5FF;
+}
+
+/* 게임 제한: 시간·턴 두 칸 나란히 */
+.limit-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
 }
 
 .setting-group select option {

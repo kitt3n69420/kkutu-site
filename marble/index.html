@@ -129,6 +129,28 @@
                     </select>
                 </div>
 
+                <!-- 시간·턴 제한: 값은 peerGame.js TIME_LIMITS·TURN_LIMITS와 같아야 함. 설명은 client.js renderRoomSummary -->
+                <div class="setting-group">
+                    <label for="time-limit">게임 제한:</label>
+                    <div class="limit-row">
+                        <select id="time-limit" aria-label="시간 제한">
+                            <option value="0" selected>시간 무제한</option>
+                            <option value="10">10분</option>
+                            <option value="15">15분</option>
+                            <option value="20">20분</option>
+                            <option value="30">30분</option>
+                        </select>
+                        <select id="turn-limit" aria-label="턴 제한">
+                            <option value="0" selected>턴 무제한</option>
+                            <option value="10">10턴</option>
+                            <option value="15">15턴</option>
+                            <option value="20">20턴</option>
+                            <option value="30">30턴</option>
+                        </select>
+                    </div>
+                    <span class="rule-hint" id="limit-hint"></span>
+                </div>
+
                 <div id="team-mode-warning" class="lobby-warning" style="display: none;"></div>
             </div>
 
@@ -259,7 +281,7 @@
                     <li>돈은 <b>핑</b>을 써요. 시작 자본은 방에서 고를 수 있어요. 장문 맵에서는 <b>점수</b>로 보여요 (1점 = 10핑, 숫자만 10분의 1이고 실제 값은 같아요). 끄투 프리서버 키우기 맵에서는 <b>명성</b>으로 보여요 (1명성 = 100핑). 배율로 계산한 금액에 소수점이 생기면 1점·1명성 단위로 반올림해요. 이 안내의 금액은 핑 기준이에요.</li>
                     <li>도시는 <b>타일(도메인)</b>, 건물은 <b>채널</b>, 통행료는 <b>도메인료</b>예요.</li>
                     <li>방에서 <b>맵</b>을 골라요. 프리서버 맵은 끄투 프리서버가, 장문 맵은 끄투 장문이, 끄투 게임모드 맵은 끄투 게임모드가, 끄투 프리서버 키우기 맵은 서버를 키우는 일(업그레이드)이 타일이 돼요.</li>
-                    <li>기본 승리 조건은 <b>마지막까지 파산하지 않고 살아남기</b>예요. 룰을 켜면 승리 조건이 더 생겨요.</li>
+                    <li>기본 승리 조건은 <b>마지막까지 파산하지 않고 살아남기</b>예요. 룰을 켜면 승리 조건이 더 생겨요. 시간·턴 제한을 정하면 끝날 때 <b>돈이 가장 많은 사람</b>이 이겨요.</li>
                     <li>2~8명이 플레이하고, 방장이 룰을 정해 시작해요.</li>
                 </ul>
 
@@ -332,7 +354,14 @@
                     <tr><th>거지왕 룰</th><td>파산하는 사람이 승리해요</td></tr>
                     <tr><th>타일 섞기</th><td>같은 종류의 타일끼리 위치가 뒤바뀌어요</td></tr>
                     <tr><th>약간 랜덤</th><td>타일 배치가 조금씩 달라져요</td></tr>
+                    <tr><th>시간 제한</th><td>10·15·20·30분 중에 골라요. 시간이 다 되면 다음 차례인 사람부터 마지막으로 한 바퀴를 돌고 끝나요. 도메인 분배 시간은 세지 않아요</td></tr>
+                    <tr><th>턴 제한</th><td>10·15·20·30턴 중에 골라요. 모든 플레이어가 그 횟수만큼 차례를 돌면 끝나요. 더블로 한 번 더 굴리는 건 같은 턴이에요</td></tr>
                 </table>
+                <ul>
+                    <li>시간·턴 제한으로 끝나면 <b>가진 돈이 가장 많은 사람</b>이 승리해요 (팀전은 팀원 돈의 합). 돈이 같으면 땅·채널 값까지 더한 총자산으로 가려요.</li>
+                    <li>거지왕 룰이 켜져 있으면 거꾸로 돈이 가장 적은 사람이 승리해요.</li>
+                    <li>둘 다 정하면 먼저 닿는 쪽에서 끝나요. 남은 시간과 턴은 게임 화면의 배지에 보여요.</li>
+                </ul>
 
                 <h4>채팅</h4>
                 <ul>
