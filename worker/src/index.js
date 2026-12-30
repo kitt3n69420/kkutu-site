@@ -249,9 +249,10 @@ async function handleBulletin(target, auto, env, ctx) {
 // 끄투 생방송
 //   GET /lives  →  { checkedAt, sources, failed, lives: [{ platform, id, title, channel, channelImage,
 //                    thumbnail, viewers, startedAt, category, url }] }  (시청자 많은 순)
-//   - 치지직: 끄투 카테고리 + "끄투" 검색. SOOP: "끄투" 검색.
+//   - 치지직: 끄투 카테고리 + "끄투" 검색. SOOP·씨미: "끄투" 검색.
+//     킥: 한국어 방송 목록에서 끄투 방송만 고름 (검색 API가 없음).
 //     유튜브: "끄투|끄투코리아|끄투리오|끄투온라인" 라이브 검색 (YOUTUBE_API_KEY가 있을 때만). 아래 LIVE_KEYWORDS 참고
-//   - 치지직·SOOP은 공식 API에 검색이 없어서 각 사이트가 쓰는 비공식 주소를 씀.
+//   - 치지직·SOOP·씨미·킥은 공식 API에 검색이 없거나 키가 필요해서 각 사이트가 쓰는 비공식 주소를 씀.
 //     주소가 바뀌어 못 받아오면 그 플랫폼만 failed에 넣고 나머지는 그대로 보여줌
 //   - 받아온 목록은 10분만 씀: 마지막으로 받아온 지 10분이 넘은 뒤 처음 온 요청이 그때 새로 받아옴.
 //     KV(LIVES)에 받아온 시각과 함께 저장해서, 데이터센터가 달라도 10분 안에는 다시 받아오지 않음
@@ -267,6 +268,7 @@ const LIVES_RETRY_SECONDS = 60;
 // - 치지직·SOOP: 한 검색에 여러 검색어를 넣으면 OR이 아니라 결과 대부분이 빠짐 (2026-12-30 확인).
 //   대신 짧은 검색어가 긴 말 속도 찾아 주므로("발로"로 "발로란트" 제목도 나옴)
 //   "끄투" 하나로 끄투코리아·끄투리오·끄투온라인이 든 제목까지 찾음
+// - 씨미: 낱말 앞부분으로도 찾아 주고("랭"으로 "랭겜") 방송 태그도 검색됨 (2026-12-30 확인). 그래서 "끄투" 하나로 충분함
 const LIVE_KEYWORDS = ['끄투', '끄투코리아', '끄투리오', '끄투온라인'];
 const LIVE_KEYWORD = LIVE_KEYWORDS[0];
 // 검색 결과 중 끄투 방송만 남김 (채널 이름에만 "끄투"가 들어간 다른 게임 방송 등을 뺌)
@@ -279,11 +281,12 @@ function livesJson(body, cacheSeconds) {
     return res;
 }
 
-async function fetchLiveJson(url) {
-    const res = await fetch(url, {
-        headers: { 'Accept': 'application/json', 'User-Agent': USER_AGENT },
-        signal: AbortSignal.timeout(5000),
-    });
+// browserAgent: false면 브라우저 User-Agent를 붙이지 않음
+// (킥은 브라우저가 아닌 곳에서 브라우저 User-Agent를 보내면 403으로 막음. 안 붙이면 받아 줌, 2026-12-30 확인)
+async function fetchLiveJson(url, { browserAgent = true } = {}) {
+    const headers = { 'Accept': 'application/json' };
+    if (browserAgent) headers['User-Agent'] = USER_AGENT;
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
 }
@@ -371,6 +374,68 @@ async function fetchSoopLives() {
         }));
 }
 
+// 씨미: 방송 검색. 결과는 sections 안에 방송이 바로 들어 있음 ([{ type: 'LIVE', items: [방송, ...] }])
+async function fetchCimeLives() {
+    const keyword = encodeURIComponent(LIVE_KEYWORD);
+    const data = await fetchLiveJson(`https://ci.me/api/app/search?query=${keyword}&filter=LIVE`);
+    if (!data || data.code !== 200 || !data.data || !Array.isArray(data.data.sections)) throw new Error('unexpected response');
+
+    const lives = new Map();
+    data.data.sections
+        .filter(section => section.type === 'LIVE' && Array.isArray(section.items))
+        .forEach(section => section.items.forEach(l => {
+            // 19세 방송과 구독자 전용 같은 시청 제한 방송(viewAccess)은 뺌
+            if (!l || !l.id || !l.channel || !l.channel.slug || l.isAdult || l.viewAccess) return;
+            const tags = (Array.isArray(l.tags) ? l.tags : []).map(t => t && (t.displayName || t.name));
+            if (!liveMatches(l.title, tags, l.category && l.category.name) || lives.has(l.id)) return;
+            lives.set(l.id, {
+                platform: 'cime',
+                id: String(l.id),
+                title: l.title || '',
+                channel: l.channel.name || l.channel.slug,
+                channelImage: l.channel.imageUrl || null,
+                thumbnail: l.imageUrl || null,
+                viewers: Number(l.curViewerCnt) || 0,
+                startedAt: l.openedAt || null,
+                category: (l.category && l.category.name) || '',
+                url: `https://ci.me/@${encodeURIComponent(l.channel.slug)}/live`,
+            });
+        }));
+    return [...lives.values()];
+}
+
+// 킥 썸네일은 여러 크기가 srcset으로 옴. 카드 크기에 맞는 480px 폭을 고르고, 없으면 기본(720p)
+function kickThumbnail(thumb) {
+    if (!thumb) return null;
+    const small = String(thumb.srcset || '').split(',').map(s => s.trim().split(/\s+/)).find(([, w]) => w === '480w');
+    return (small && small[0]) || thumb.src || null;
+}
+
+// 킥: 검색이 채널·카테고리 이름만 찾아서, 한국어 방송 목록(시청자 많은 순)을 받아 끄투 방송만 고름.
+// 한 번에 100개까지 받을 수 있는데, 한국어 방송은 2026-12-30 기준 30개 남짓이라 한 번이면 다 들어옴
+async function fetchKickLives() {
+    const data = await fetchLiveJson('https://web.kick.com/api/v1/livestreams?limit=100&sort=viewer_count_desc&language=ko', { browserAgent: false });
+    const list = data && data.data && data.data.livestreams;
+    if (!Array.isArray(list)) throw new Error('unexpected response');
+    return list
+        // 성인 방송은 뺌
+        .filter(s => s && s.id && s.channel && s.channel.slug && !s.is_mature)
+        .filter(s => liveMatches(s.title, s.tags, s.category && s.category.name))
+        .map(s => ({
+            platform: 'kick',
+            id: String(s.id),
+            title: s.title || '',
+            channel: s.channel.username || s.channel.slug,
+            channelImage: s.channel.profile_pic || null,
+            thumbnail: kickThumbnail(s.thumbnail),
+            // 스트리머가 시청자 수를 숨겼으면 보여주지 않음
+            viewers: s.show_view_count === false ? null : Number(s.viewer_count) || 0,
+            startedAt: s.start_time || null,
+            category: (s.category && s.category.name) || '',
+            url: `https://kick.com/${encodeURIComponent(s.channel.slug)}`,
+        }));
+}
+
 async function fetchYoutubeLives(key) {
     const search = await fetchLiveJson('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
         part: 'snippet', type: 'video', eventType: 'live', q: LIVE_KEYWORDS.join('|'),
@@ -422,7 +487,12 @@ async function handleLives(env, ctx) {
         return livesJson(saved, Math.max(1, Math.ceil((LIVES_CACHE_MS - (now - saved.checkedAt)) / 1000)));
     }
 
-    const tasks = [['chzzk', fetchChzzkLives()], ['soop', fetchSoopLives()]];
+    const tasks = [
+        ['chzzk', fetchChzzkLives()],
+        ['soop', fetchSoopLives()],
+        ['cime', fetchCimeLives()],
+        ['kick', fetchKickLives()],
+    ];
     if (env.YOUTUBE_API_KEY) tasks.push(['youtube', fetchYoutubeLives(env.YOUTUBE_API_KEY)]);
     const results = await Promise.allSettled(tasks.map(([, task]) => task));
 

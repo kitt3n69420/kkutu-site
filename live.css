@@ -1,6 +1,6 @@
 /* =====================================================================
    끄투 생방송 (live.js)
-   치지직·SOOP·유튜브에서 끄투 방송 중인 채널을 카드로 보여줌. 카드를 누르면 방송이 새 탭으로 열림
+   치지직·SOOP·씨미·킥·유튜브에서 끄투 방송 중인 채널을 카드로 보여줌. 카드를 누르면 방송이 새 탭으로 열림
    ===================================================================== */
 
 .live-section {
@@ -74,6 +74,16 @@
 .live-card[data-platform="soop"] {
     --live-platform-bg: #2563eb;
     --live-platform-text: #ffffff;
+}
+
+.live-card[data-platform="cime"] {
+    --live-platform-bg: #8b3dff;
+    --live-platform-text: #ffffff;
+}
+
+.live-card[data-platform="kick"] {
+    --live-platform-bg: #53fc18;
+    --live-platform-text: #0d0d0f;
 }
 
 .live-card[data-platform="youtube"] {
