@@ -249,7 +249,8 @@ async function handleBulletin(target, auto, env, ctx) {
 // 끄투 생방송
 //   GET /lives  →  { checkedAt, sources, failed, lives: [{ platform, id, title, channel, channelImage,
 //                    thumbnail, viewers, startedAt, category, url }] }  (시청자 많은 순)
-//   - 치지직: 끄투 카테고리 + "끄투" 검색. SOOP: "끄투" 검색. 유튜브: "끄투" 라이브 검색 (YOUTUBE_API_KEY가 있을 때만)
+//   - 치지직: 끄투 카테고리 + "끄투" 검색. SOOP: "끄투" 검색.
+//     유튜브: "끄투|끄투코리아|끄투리오|끄투온라인" 라이브 검색 (YOUTUBE_API_KEY가 있을 때만). 아래 LIVE_KEYWORDS 참고
 //   - 치지직·SOOP은 공식 API에 검색이 없어서 각 사이트가 쓰는 비공식 주소를 씀.
 //     주소가 바뀌어 못 받아오면 그 플랫폼만 failed에 넣고 나머지는 그대로 보여줌
 //   - 받아온 목록은 10분만 씀: 마지막으로 받아온 지 10분이 넘은 뒤 처음 온 요청이 그때 새로 받아옴.
@@ -261,7 +262,13 @@ const LIVES_KV_KEY = 'lives';
 const LIVES_CACHE_MS = 10 * 60 * 1000;
 // 모든 플랫폼을 못 받아왔을 때는 저장하지 않고 1분 뒤에 다시 시도
 const LIVES_RETRY_SECONDS = 60;
-const LIVE_KEYWORD = '끄투';
+// 검색어. 요청 횟수를 늘리지 않도록 플랫폼마다 검색은 한 번만 함
+// - 유튜브: 한 번의 검색에 OR(|)로 모두 넣음 (공식 문서에 있는 문법)
+// - 치지직·SOOP: 한 검색에 여러 검색어를 넣으면 OR이 아니라 결과 대부분이 빠짐 (2026-12-30 확인).
+//   대신 짧은 검색어가 긴 말 속도 찾아 주므로("발로"로 "발로란트" 제목도 나옴)
+//   "끄투" 하나로 끄투코리아·끄투리오·끄투온라인이 든 제목까지 찾음
+const LIVE_KEYWORDS = ['끄투', '끄투코리아', '끄투리오', '끄투온라인'];
+const LIVE_KEYWORD = LIVE_KEYWORDS[0];
 // 검색 결과 중 끄투 방송만 남김 (채널 이름에만 "끄투"가 들어간 다른 게임 방송 등을 뺌)
 const LIVE_MATCH = /끄투|kkutu/i;
 
@@ -366,11 +373,12 @@ async function fetchSoopLives() {
 
 async function fetchYoutubeLives(key) {
     const search = await fetchLiveJson('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
-        part: 'snippet', type: 'video', eventType: 'live', q: LIVE_KEYWORD,
+        part: 'snippet', type: 'video', eventType: 'live', q: LIVE_KEYWORDS.join('|'),
         regionCode: 'KR', relevanceLanguage: 'ko', safeSearch: 'moderate', maxResults: '25', key,
     }));
+    // 제목으로만 거름 (설명에는 "끄투, 롤, 배그 방송합니다" 같은 소개 문구가 흔해서 다른 게임 방송이 섞임)
     const items = (search.items || []).filter(it => it.id && it.id.videoId && it.snippet
-        && liveMatches(decodeEntities(it.snippet.title), decodeEntities(it.snippet.description)));
+        && liveMatches(decodeEntities(it.snippet.title)));
     if (items.length === 0) return [];
 
     // 시청자 수와 시작 시각 (videos.list는 검색과 다른 할당량을 씀). 못 받아오면 그것만 빼고 보여줌
