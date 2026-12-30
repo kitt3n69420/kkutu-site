@@ -29,6 +29,12 @@ window.events = {
             link: 'https://team-lument.notion.site/2027-42b2e7be8ea0806c9f39d1603e0737a7'
         },
         {
+            title: '교신! 다른 별의 조우',
+            startDate: '2027-01-06',
+            endDate:   '2027-02-05',
+            link: 'https://game.naver.com/lounge/kkutu/board/detail/8636606'
+        },
+        {
             title: '순위전 베타 시즌',
             startDate: '2026-09-04',
             endDate:   '2026-11-27',
