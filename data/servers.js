@@ -1316,7 +1316,7 @@ minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다
                 startYear: 2026,
                 endYear: 2027,
                 operator: '티에프지이',
-                description: '이카리 신지! 티에프끄투\n\n티에프지이님이 운영을 시작한 서버예요. 운영자님이 이카리 신지를 정말 좋아하시는 모양이에요. 현재는 사실상 서버를 열지 않고 있어요.',
+                description: '이카리 신지! 티에프끄투\n\n티에프지이님이 운영하셨던 서버에요. 산성비 및 한컴타자연습과 관련된 요소들이 있었어요. 운영자님이 이카리 신지를 정말 좋아하시는 모양이에요.',
                 relatedLinks: [
                     { name: '깃허브 저장소', url: 'https://github.com/tgfwgeg/TFKKuTu' }
                 ]
@@ -1410,9 +1410,9 @@ minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다
                 url: 'http://whatthekkutu.kro.kr/',
                 url2: '#',
                 startYear: 2026.5,
-                endYear: null,
+                endYear: 2027,
                 operator: 'juakus81',
-                description: 'juakus81님이 운영 중인 끄투 프리서버예요.',
+                description: 'juakus81님이 운영하였던 끄투 프리서버예요.',
                 relatedLinks: []
             }
         ]
@@ -1429,9 +1429,9 @@ minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다
                 url2: '#',
                 bulletin: 'https://zkt.kro.kr/kkutu_bulletin.html',
                 startYear: 2026.5,
-                endYear: null,
+                endYear: 2027,
                 operator: 'lugid12431',
-                description: 'lugid12431님이 운영 중인 끄투 프리서버예요. 자체 디자인을 사용하고, 러시아어(!)와 아랍어(?!) 끝말잇기를 지원해요.',
+                description: 'lugid12431님이 운영하셨던 끄투 프리서버예요. 자체 디자인을 사용하고, 러시아어(!)와 아랍어(?!) 끝말잇기를 지원했어요. 현재는 서버를 열고 있지 않아요.',
                 relatedLinks: []
             }
         ]
