@@ -1371,7 +1371,7 @@ minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다
                 url: 'https://kkutugame.kr/',
                 url2: 'https://kkutugame.kro.kr/',
                 startYear: 2026.5,
-                endYear: 2027,
+                endYear: null,
                 operator: 'OP_Noob',
                 description: 'OP_Noob님이 만든 프리서버에요. 다른 서버들과는 성격이 판이하게 다르고, UI도 독자적 디자인을 사용하고, 한극어 끝말잇기 및 아무말잇기 모드가 있어요.',
                 relatedLinks: [
