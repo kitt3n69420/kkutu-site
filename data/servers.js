@@ -1392,7 +1392,7 @@ minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다
                 url: 'https://kkutu.parkeolru.com/',
                 url2: 'https://testserver.kkutu.pe.kr/',
                 startYear: 2026.5,
-                endYear: 2027,
+                endYear: null,
                 operator: '박얼루',
                 description: '박얼루님이 운영 중이신 끄투 프리서버에요. 다양한 규칙을 지원하고, 자신이 원하는 사운드를 설정할 수 있어요. ',
                 relatedLinks: []
