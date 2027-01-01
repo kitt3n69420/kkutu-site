@@ -1409,6 +1409,7 @@ minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다
                 tags: ['우리말샘'],
                 url: 'http://whatthekkutu.kro.kr/',
                 url2: '#',
+                bulletin: 'https://whatthekkutu.kro.kr/kkutu_bulletin.html',
                 startYear: 2026.5,
                 endYear: null,
                 operator: 'juakus81',
