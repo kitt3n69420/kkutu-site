@@ -1429,9 +1429,9 @@ minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다
                 url2: '#',
                 bulletin: 'https://zkt.kro.kr/kkutu_bulletin.html',
                 startYear: 2026.5,
-                endYear: 2027,
+                endYear: null,
                 operator: 'lugid12431',
-                description: 'lugid12431님이 운영하셨던 끄투 프리서버예요. 자체 디자인을 사용하고, 러시아어(!)와 아랍어(?!) 끝말잇기를 지원했어요. 현재는 서버를 열고 있지 않아요.',
+                description: 'lugid12431님이 운영하시는 끄투 프리서버예요. 자체 디자인을 사용하고, 러시아어(!)와 아랍어(?!) 끝말잇기를 지원해요.',
                 relatedLinks: []
             }
         ]
