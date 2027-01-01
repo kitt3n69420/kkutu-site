@@ -20,7 +20,7 @@ const serversData = [
 모든 것이 시작된 쪼리핑님의 원조 끄투예요. 전성기 때는 몇천 명의 사람이 있었지만 운영의 어려움 등으로 끄투가 오픈소스화 되었고, 그래서 지금처럼 여러 프리 서버가 생겼답니다.`,
                 relatedLinks: [
                     { name: '샌드박스', url: 'https://cafe.naver.com/sdbx' },
-                    { name: '공식 디스코드', url: 'https://discord.com/invite/daldalso-809809541385682964' },
+                    { name: '달달소', url: 'https://discord.com/invite/daldalso-809809541385682964' },
                     { name: '개발자 블로그', url: 'https://m.blog.naver.com/PostList.naver?blogId=dosel1005&tab=1' },
                     { name: '깃허브 저장소', url: 'https://github.com/jjoriping/kkutu' }
                 ]
@@ -44,9 +44,10 @@ const serversData = [
 원조 끄투 개발자, 쪼리핑님이 직접 개발하신 새로운 버전의 끄투 공식 서버예요. 이전 버전인 끄투 2와는 시스템적으로 많이 달라요.`,
                 relatedLinks: [
                     { name: '공식 라운지', url: 'https://game.naver.com/lounge/kkutu/home' },
-                    { name: '공식 디스코드', url: 'https://discord.com/invite/daldalso-809809541385682964' },
+                    { name: '공식 디스코드', url: 'https://discord.com/invite/yanPqb3vcq' },
                     { name: '공식 블로그', url: 'https://daldal.so/w/JJoriping/%EB%81%84%ED%88%AC' },
-                    { name: '전적 검색 사이트', url: 'https://morae.me/' }
+                    { name: '전적 검색 사이트', url: 'https://morae.me/' },
+                    { name: '달달소', url: 'https://discord.com/invite/daldalso-809809541385682964' }
                 ]
             }
         ]
