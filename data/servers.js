@@ -1410,9 +1410,9 @@ minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다
                 url: 'http://whatthekkutu.kro.kr/',
                 url2: '#',
                 startYear: 2026.5,
-                endYear: 2027,
+                endYear: null,
                 operator: 'juakus81',
-                description: 'juakus81님이 운영하였던 끄투 프리서버예요.',
+                description: 'juakus81님이 운영하시는 끄투 프리서버예요.',
                 relatedLinks: []
             }
         ]
