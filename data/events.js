@@ -51,7 +51,7 @@ window.events = {
         {
             title: '모레미의 편지 배달 작전!',
             startDate: '2026-12-08',
-            endDate:   '2027-01-01',
+            endDate:   '2026-12-31',
             link: 'https://cafe.naver.com/f-e/cafes/30131388/articles/3978'
         },
         {
@@ -59,7 +59,12 @@ window.events = {
             startDate: '2026-12-08',
             endDate:   '2026-12-22',
             link: 'https://cafe.naver.com/f-e/cafes/30131388/articles/3979'
-        }
+        },
+        {
+            title: '2027년의 나는...',
+            startDate: '2027-01-01',
+            endDate: '2027-01-25',
+            link: 'https://m.cafe.naver.com/ca-fe/web/cafes/30131388/articles/4065'
     ],
     'kkutun': [
         {
