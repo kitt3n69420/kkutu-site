@@ -61,7 +61,7 @@ window.events = {
             link: 'https://cafe.naver.com/f-e/cafes/30131388/articles/3979'
         },
         {
-            title: '2027년의 나는...',
+            title: '올해도 새해 다짐!',
             startDate: '2027-01-01',
             endDate: '2027-01-25',
             link: 'https://m.cafe.naver.com/ca-fe/web/cafes/30131388/articles/4065'
