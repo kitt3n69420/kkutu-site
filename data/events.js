@@ -65,6 +65,7 @@ window.events = {
             startDate: '2027-01-01',
             endDate: '2027-01-25',
             link: 'https://m.cafe.naver.com/ca-fe/web/cafes/30131388/articles/4065'
+        }
     ],
     'kkutun': [
         {
