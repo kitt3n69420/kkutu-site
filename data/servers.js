@@ -1456,5 +1456,28 @@ minjun1177님이 운영하시는 끄투 서버예요. 한동안 문을 닫았다
                  ]
             }
         ]
+    },
+    /*
+    {
+        name: '10초 끄투',
+        color: '#1155c6',
+        textColor: '#ffffff',
+        instances: [
+            {
+                id: 'tenkkutu',
+                tags: [],
+                url: 'https://10kkutu.com/',
+                url2: '#',
+                startYear: 2027,
+                endYear: null,
+                operator: 'michan5893',
+                description: `10초를 사랑하는 사람들의 모임, 10초 끄투
+
+michan5893님이 운영을 시작한 끄투 프리서버예요. 제한 시간을 유저가 직접 자유롭게 정할 수 있어요.`,
+                relatedLinks: []
+            }
+            
+        ]
     }
+        */
 ];
